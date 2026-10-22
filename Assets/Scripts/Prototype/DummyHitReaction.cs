@@ -3,6 +3,7 @@ using UnityEngine;
 namespace JujutsuDuel.Prototype
 {
     [DisallowMultipleComponent]
+    [RequireComponent(typeof(Health))]
     public sealed class DummyHitReaction : MonoBehaviour
     {
         [SerializeField] private Transform visual;
@@ -17,12 +18,14 @@ namespace JujutsuDuel.Prototype
         private Vector3 recoilDirection;
         private Color restColor;
         private float hitAt;
+        private Health health;
 
         public int HitCount { get; private set; }
         public bool IsReacting { get; private set; }
 
         private void Awake()
         {
+            health = GetComponent<Health>();
             if (visual != null)
             {
                 restPosition = visual.localPosition;
@@ -40,19 +43,46 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        public void ReceivePunch(Vector3 direction)
+        private void OnEnable()
         {
-            if (!isActiveAndEnabled)
+            health.Changed += OnHealthChanged;
+            OnHealthChanged();
+        }
+
+        private void OnHealthChanged()
+        {
+            if (health.IsDefeated)
             {
-                return;
+                RestoreVisual();
+
+                if (bodyRenderer != null)
+                {
+                    flashProperties.SetColor(BaseColor, new Color(0.22f, 0.25f, 0.30f));
+                    bodyRenderer.SetPropertyBlock(flashProperties);
+                }
+            }
+        }
+
+        public bool ReceivePunch(int damage, Vector3 direction)
+        {
+            if (!isActiveAndEnabled || !health.ApplyDamage(damage))
+            {
+                return false;
             }
 
             HitCount++;
+
+            if (health.IsDefeated)
+            {
+                return true;
+            }
+
             IsReacting = true;
             hitAt = Time.time;
             direction.y = 0f;
             recoilDirection = transform.InverseTransformDirection(direction.normalized);
             ApplyReaction(0f);
+            return true;
         }
 
         private void Update()
@@ -105,6 +135,7 @@ namespace JujutsuDuel.Prototype
 
         private void OnDisable()
         {
+            health.Changed -= OnHealthChanged;
             RestoreVisual();
         }
     }

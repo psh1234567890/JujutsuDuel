@@ -10,6 +10,11 @@ var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
 var punch = player.GetComponent<JujutsuDuel.Prototype.PunchAttack>();
 var dummy = GameObject.Find("TargetDummy");
 var reaction = dummy.GetComponent<JujutsuDuel.Prototype.DummyHitReaction>();
+var health = dummy.GetComponent<JujutsuDuel.Prototype.Health>();
+var hud = GameObject.Find("Prototype HUD/Dummy Health");
+var fill = hud.transform.Find("Track/Fill").GetComponent<RectTransform>();
+var healthLabel = hud.transform.Find("Health Value").GetComponent<TMPro.TMP_Text>();
+var statusLabel = hud.transform.Find("Status").GetComponent<TMPro.TMP_Text>();
 var dummyCollider = dummy.GetComponent<CapsuleCollider>();
 var body = dummy.transform.Find("Visual");
 var bodyRenderer = body.GetComponent<Renderer>();
@@ -18,7 +23,7 @@ var camera = Camera.main;
 var previousKeyboard = UnityEngine.InputSystem.Keyboard.current;
 var previousMouse = UnityEngine.InputSystem.Mouse.current;
 var results = new System.Collections.Generic.List<object>();
-string reportPath = System.IO.Path.GetFullPath("Logs/Punch-playtest.json");
+string reportPath = System.IO.Path.GetFullPath("Logs/Combat-playtest.json");
 
 if (reportPath.IndexOf("OneDrive", StringComparison.OrdinalIgnoreCase) >= 0)
 {
@@ -70,34 +75,49 @@ System.Collections.IEnumerator Verify()
     {
         Check("scene_references", new SerializedObject(reader).FindProperty("punchAttack")
             .objectReferenceValue == punch && fist != null && dummyCollider != null
-            && body.GetComponent<Collider>() == null,
+            && body.GetComponent<Collider>() == null && health != null
+            && new SerializedObject(hud.GetComponent<JujutsuDuel.Prototype.DummyHealthBar>())
+                .FindProperty("targetHealth").objectReferenceValue == health,
             "Input, fist, dummy reaction and fixed root collider are connected.");
 
         Place(new Vector3(0f, 0f, 2.6f), dummy.transform.position);
         yield return new WaitForSeconds(0.2f);
+        Check("health_and_hud_start_full", health.CurrentHealth == 100
+            && health.MaximumHealth == 100 && !health.IsDefeated
+            && Mathf.Approximately(fill.anchorMax.x, 1f) && healthLabel.text == "100 / 100"
+            && statusLabel.text == "DUMMY" && healthLabel.font != null && fill.rect.width > 0f,
+            new { health.CurrentHealth, health.MaximumHealth, label = healthLabel.text,
+                fillRatio = fill.anchorMax.x, width = fill.rect.width });
         int before = reaction.HitCount;
         Mouse(true, dummy.transform.position);
         yield return null;
-        Check("click_starts_windup", punch.IsAttacking && reaction.HitCount == before,
+        Check("click_starts_windup", punch.IsAttacking && reaction.HitCount == before
+            && health.CurrentHealth == 100,
             new { punch.IsAttacking, hits = reaction.HitCount - before });
         Mouse(false, dummy.transform.position);
         yield return new WaitForSeconds(0.15f);
         var properties = new MaterialPropertyBlock();
         bodyRenderer.GetPropertyBlock(properties);
         Check("front_hit_and_feedback", reaction.HitCount == before + 1
+            && health.CurrentHealth == 80
             && reaction.IsReacting && fist.localPosition.z > restFist.z + 0.25f
             && body.localPosition != restBody
             && properties.GetColor("_BaseColor") != materialColor,
             new { hits = reaction.HitCount - before, reaction.IsReacting,
                 fistZ = fist.localPosition.z, recoil = Vector3.Distance(body.localPosition, restBody) });
-        UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/Punch-hit.png"));
+        Check("hud_tracks_damage", Mathf.Abs(fill.anchorMax.x - 0.8f) < 0.001f
+            && healthLabel.text == "80 / 100" && statusLabel.text == "DUMMY",
+            new { fillRatio = fill.anchorMax.x, label = healthLabel.text });
+        UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/Combat-partial.png"));
 
         Mouse(true, dummy.transform.position);
         yield return new WaitForSeconds(0.12f);
-        Check("recovery_rejects_extra_click", reaction.HitCount == before + 1,
+        Check("recovery_rejects_extra_click", reaction.HitCount == before + 1
+            && health.CurrentHealth == 80,
             new { hits = reaction.HitCount - before });
         yield return new WaitForSeconds(0.7f);
-        Check("holding_does_not_repeat", reaction.HitCount == before + 1 && !punch.IsAttacking,
+        Check("holding_does_not_repeat", reaction.HitCount == before + 1 && !punch.IsAttacking
+            && health.CurrentHealth == 80,
             new { hits = reaction.HitCount - before });
         Check("visuals_restore_without_moving_collider", !reaction.IsReacting
             && Vector3.Distance(body.localPosition, restBody) < 0.001f
@@ -111,7 +131,8 @@ System.Collections.IEnumerator Verify()
         yield return new WaitForSeconds(0.05f);
         Mouse(true, dummy.transform.position);
         yield return new WaitForSeconds(0.5f);
-        Check("next_click_can_hit_again", reaction.HitCount == before + 2,
+        Check("next_click_can_hit_again", reaction.HitCount == before + 2
+            && health.CurrentHealth == 60,
             new { hits = reaction.HitCount - before });
 
         var misses = new[]
@@ -126,9 +147,11 @@ System.Collections.IEnumerator Verify()
             Place(item.position, item.aim);
             yield return new WaitForSeconds(0.15f);
             before = reaction.HitCount;
+            int previousHealth = health.CurrentHealth;
             Mouse(true, item.aim);
             yield return new WaitForSeconds(0.5f);
-            Check(item.name, reaction.HitCount == before, new { hits = reaction.HitCount - before });
+            Check(item.name, reaction.HitCount == before && health.CurrentHealth == previousHealth,
+                new { hits = reaction.HitCount - before, damage = previousHealth - health.CurrentHealth });
         }
 
         Place(new Vector3(0f, 0f, 2.6f), dummy.transform.position);
@@ -140,7 +163,8 @@ System.Collections.IEnumerator Verify()
         before = reaction.HitCount;
         Mouse(true, dummy.transform.position);
         yield return new WaitForSeconds(0.5f);
-        Check("multiple_colliders_only_one_hit", reaction.HitCount == before + 1,
+        Check("multiple_colliders_only_one_hit", reaction.HitCount == before + 1
+            && health.CurrentHealth == 40,
             new { hits = reaction.HitCount - before });
         UnityEngine.Object.Destroy(extraCollider);
         yield return null;
@@ -155,7 +179,8 @@ System.Collections.IEnumerator Verify()
         before = reaction.HitCount;
         Mouse(true, dummy.transform.position);
         yield return new WaitForSeconds(0.5f);
-        Check("wall_blocks_punch", reaction.HitCount == before, new { hits = reaction.HitCount - before });
+        Check("wall_blocks_punch", reaction.HitCount == before && health.CurrentHealth == 40,
+            new { hits = reaction.HitCount - before, health.CurrentHealth });
         UnityEngine.Object.Destroy(wall);
         yield return null;
 
@@ -166,7 +191,7 @@ System.Collections.IEnumerator Verify()
         before = reaction.HitCount;
         Mouse(true, dummy.transform.position);
         yield return new WaitForSeconds(0.5f);
-        Check("trigger_volume_not_hittable", reaction.HitCount == before,
+        Check("trigger_volume_not_hittable", reaction.HitCount == before && health.CurrentHealth == 40,
             new { hits = reaction.HitCount - before });
         dummyCollider.isTrigger = false;
 
@@ -189,9 +214,60 @@ System.Collections.IEnumerator Verify()
         before = reaction.HitCount;
         Mouse(true, dummy.transform.position);
         yield return new WaitForSeconds(0.5f);
-        Check("disabled_attack_rejects_input", reaction.HitCount == before && !punch.IsAttacking,
+        Check("disabled_attack_rejects_input", reaction.HitCount == before && !punch.IsAttacking
+            && health.CurrentHealth == 40,
             new { hits = reaction.HitCount - before });
         punch.enabled = true;
+
+        Check("invalid_damage_does_not_heal_or_hurt", !health.ApplyDamage(0)
+            && !health.ApplyDamage(-20) && health.CurrentHealth == 40,
+            new { health.CurrentHealth });
+
+        Mouse(false, dummy.transform.position);
+        yield return new WaitForSeconds(0.06f);
+        Mouse(true, dummy.transform.position);
+        yield return new WaitForSeconds(0.5f);
+        Check("repeated_damage_reaches_low_health", health.CurrentHealth == 20
+            && Mathf.Abs(fill.anchorMax.x - 0.2f) < 0.001f && healthLabel.text == "20 / 100",
+            new { health.CurrentHealth, fillRatio = fill.anchorMax.x });
+
+        Mouse(false, dummy.transform.position);
+        yield return new WaitForSeconds(0.06f);
+        Mouse(true, dummy.transform.position);
+        yield return new WaitForSeconds(0.5f);
+        Check("fifth_punch_defeats_dummy", health.CurrentHealth == 0 && health.IsDefeated
+            && reaction.HitCount == 5,
+            new { health.CurrentHealth, health.IsDefeated, reaction.HitCount });
+        Check("defeated_hud", Mathf.Approximately(fill.anchorMax.x, 0f)
+            && healthLabel.text == "0 / 100" && statusLabel.text == "DEFEATED",
+            new { fillRatio = fill.anchorMax.x, label = healthLabel.text, status = statusLabel.text });
+        properties.Clear();
+        bodyRenderer.GetPropertyBlock(properties);
+        Color defeatedColor = properties.GetColor("_BaseColor");
+        Check("defeated_visual_stays_still", health.IsDefeated && !reaction.IsReacting
+            && Vector3.Distance(body.localPosition, restBody) < 0.001f
+            && properties.HasColor(Shader.PropertyToID("_BaseColor"))
+            && Mathf.Abs(defeatedColor.r - defeatedColor.g) < 0.1f
+            && defeatedColor.maxColorComponent < 0.5f,
+            new { reaction.IsReacting, red = defeatedColor.r, green = defeatedColor.g });
+        UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/Combat-defeated.png"));
+
+        before = reaction.HitCount;
+        Mouse(false, dummy.transform.position);
+        yield return new WaitForSeconds(0.06f);
+        Mouse(true, dummy.transform.position);
+        yield return new WaitForSeconds(0.65f);
+        Check("defeated_dummy_rejects_further_hits", health.CurrentHealth == 0
+            && reaction.HitCount == before && !reaction.IsReacting && !health.ApplyDamage(1),
+            new { health.CurrentHealth, additionalHits = reaction.HitCount - before });
+
+        var boundaryObject = new GameObject("Verification-only health boundary");
+        var boundaryHealth = boundaryObject.AddComponent<JujutsuDuel.Prototype.Health>();
+        bool overkillApplied = boundaryHealth.ApplyDamage(int.MaxValue);
+        Check("overkill_clamps_at_zero", overkillApplied && boundaryHealth.CurrentHealth == 0
+            && boundaryHealth.IsDefeated && !boundaryHealth.ApplyDamage(1),
+            new { boundaryHealth.CurrentHealth, boundaryHealth.IsDefeated });
+        UnityEngine.Object.Destroy(boundaryObject);
 
         Place(new Vector3(0f, 0f, -4f), dummy.transform.position);
         yield return new WaitForSeconds(0.2f);

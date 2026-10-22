@@ -11,6 +11,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.01f)] private float recovery = 0.30f;
         [SerializeField] private Vector3 hitCenter = new Vector3(0f, 1.1f, 0.95f);
         [SerializeField, Min(0.01f)] private float hitRadius = 0.55f;
+        [SerializeField, Min(1)] private int damage = 20;
 
         private readonly HashSet<DummyHitReaction> struckTargets = new HashSet<DummyHitReaction>();
         private Vector3 fistRestPosition;
@@ -108,7 +109,7 @@ namespace JujutsuDuel.Prototype
                 }
 
                 struckTargets.Add(target);
-                target.ReceivePunch(transform.forward);
+                target.ReceivePunch(damage, transform.forward);
             }
         }
 

@@ -1,0 +1,202 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Play-mode integration through synthetic Input System devices",
+  "checks": [
+    {
+      "name": "scene_references",
+      "passed": true,
+      "evidence": "Input, fist, dummy reaction and fixed root collider are connected."
+    },
+    {
+      "name": "health_and_hud_start_full",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "MaximumHealth": 100,
+        "label": "100 / 100",
+        "fillRatio": 1.0,
+        "width": 288.0
+      }
+    },
+    {
+      "name": "click_starts_windup",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": true,
+        "hits": 0
+      }
+    },
+    {
+      "name": "front_hit_and_feedback",
+      "passed": true,
+      "evidence": {
+        "hits": 1,
+        "IsReacting": true,
+        "fistZ": 1.07827675,
+        "recoil": 0.07231175
+      }
+    },
+    {
+      "name": "hud_tracks_damage",
+      "passed": true,
+      "evidence": {
+        "fillRatio": 0.8,
+        "label": "80 / 100"
+      }
+    },
+    {
+      "name": "recovery_rejects_extra_click",
+      "passed": true,
+      "evidence": {
+        "hits": 1
+      }
+    },
+    {
+      "name": "holding_does_not_repeat",
+      "passed": true,
+      "evidence": {
+        "hits": 1
+      }
+    },
+    {
+      "name": "visuals_restore_without_moving_collider",
+      "passed": true,
+      "evidence": {
+        "bodyError": 0.0,
+        "fistError": 0.0
+      }
+    },
+    {
+      "name": "next_click_can_hit_again",
+      "passed": true,
+      "evidence": {
+        "hits": 2
+      }
+    },
+    {
+      "name": "out_of_range_misses",
+      "passed": true,
+      "evidence": {
+        "hits": 0,
+        "damage": 0
+      }
+    },
+    {
+      "name": "behind_misses",
+      "passed": true,
+      "evidence": {
+        "hits": 0,
+        "damage": 0
+      }
+    },
+    {
+      "name": "side_misses",
+      "passed": true,
+      "evidence": {
+        "hits": 0,
+        "damage": 0
+      }
+    },
+    {
+      "name": "multiple_colliders_only_one_hit",
+      "passed": true,
+      "evidence": {
+        "hits": 1
+      }
+    },
+    {
+      "name": "wall_blocks_punch",
+      "passed": true,
+      "evidence": {
+        "hits": 0,
+        "CurrentHealth": 40
+      }
+    },
+    {
+      "name": "trigger_volume_not_hittable",
+      "passed": true,
+      "evidence": {
+        "hits": 0
+      }
+    },
+    {
+      "name": "movement_works_during_punch",
+      "passed": true,
+      "evidence": {
+        "distanceX": 1.65348291
+      }
+    },
+    {
+      "name": "disabled_attack_rejects_input",
+      "passed": true,
+      "evidence": {
+        "hits": 0
+      }
+    },
+    {
+      "name": "invalid_damage_does_not_heal_or_hurt",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 40
+      }
+    },
+    {
+      "name": "repeated_damage_reaches_low_health",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20,
+        "fillRatio": 0.2
+      }
+    },
+    {
+      "name": "fifth_punch_defeats_dummy",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "IsDefeated": true,
+        "HitCount": 5
+      }
+    },
+    {
+      "name": "defeated_hud",
+      "passed": true,
+      "evidence": {
+        "fillRatio": 0.0,
+        "label": "0 / 100",
+        "status": "DEFEATED"
+      }
+    },
+    {
+      "name": "defeated_visual_stays_still",
+      "passed": true,
+      "evidence": {
+        "IsReacting": false,
+        "red": 0.219999969,
+        "green": 0.24999997
+      }
+    },
+    {
+      "name": "defeated_dummy_rejects_further_hits",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "additionalHits": 0
+      }
+    },
+    {
+      "name": "overkill_clamps_at_zero",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "IsDefeated": true
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 2435
+      }
+    }
+  ]
+}

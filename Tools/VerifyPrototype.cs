@@ -40,6 +40,17 @@ results.Add(new
         && cameraSettings.FindProperty("target").objectReferenceValue == player.transform
 });
 
+var trainingHealth = GameObject.Find("TargetDummy").GetComponent<JujutsuDuel.Prototype.Health>();
+results.Add(new
+{
+    name = "play_restart_restores_training_health",
+    passed = trainingHealth.CurrentHealth == trainingHealth.MaximumHealth
+        && !trainingHealth.IsDefeated
+        && GameObject.Find("Prototype HUD/Dummy Health/Health Value")
+            .GetComponent<TMPro.TMP_Text>().text == "100 / 100",
+    health = trainingHealth.CurrentHealth
+});
+
 System.Collections.IEnumerator Verify()
 {
     var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
