@@ -273,6 +273,9 @@ System.Collections.IEnumerator Verify()
         yield return new WaitForSeconds(0.2f);
         Check("frames_advance", Time.frameCount > startFrame + 30,
             new { frames = Time.frameCount - startFrame });
+        var energy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
+        Check("all_basic_punches_leave_energy_full", energy.CurrentEnergy == energy.MaximumEnergy,
+            new { energy.CurrentEnergy });
     }
     finally
     {

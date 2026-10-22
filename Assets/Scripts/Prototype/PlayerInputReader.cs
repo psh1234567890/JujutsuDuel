@@ -67,7 +67,9 @@ namespace JujutsuDuel.Prototype
             if (mouse != null && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
                 && mouse.leftButton.wasPressedThisFrame && punchAttack != null)
             {
-                punchAttack.TryPunch();
+                bool empowered = keyboard != null
+                    && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+                punchAttack.TryPunch(empowered);
             }
 
             if (aimMarker != null)

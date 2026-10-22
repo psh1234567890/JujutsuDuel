@@ -12,33 +12,66 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private Vector3 hitCenter = new Vector3(0f, 1.1f, 0.95f);
         [SerializeField, Min(0.01f)] private float hitRadius = 0.55f;
         [SerializeField, Min(1)] private int damage = 20;
+        [SerializeField] private CursedEnergy energy;
+        [SerializeField, Min(1)] private int empoweredCost = 20;
+        [SerializeField, Min(1)] private int empoweredDamage = 35;
 
         private readonly HashSet<DummyHitReaction> struckTargets = new HashSet<DummyHitReaction>();
         private Vector3 fistRestPosition;
         private float startedAt;
         private bool hitResolved;
+        private int attackDamage;
+        private Renderer fistRenderer;
+        private MaterialPropertyBlock originalFistProperties;
+        private MaterialPropertyBlock empoweredFistProperties;
 
         public bool IsAttacking { get; private set; }
+        public bool IsEmpowered { get; private set; }
 
         private void Awake()
         {
             if (fist != null)
             {
                 fistRestPosition = fist.localPosition;
+                fistRenderer = fist.GetComponent<Renderer>();
+
+                if (fistRenderer != null)
+                {
+                    originalFistProperties = new MaterialPropertyBlock();
+                    empoweredFistProperties = new MaterialPropertyBlock();
+                    fistRenderer.GetPropertyBlock(originalFistProperties);
+                    fistRenderer.GetPropertyBlock(empoweredFistProperties);
+                    empoweredFistProperties.SetColor("_BaseColor", new Color(1f, 0.65f, 0.12f));
+                }
             }
         }
 
         // Input and future controllers request a punch; this component owns its timing.
-        public bool TryPunch()
+        public bool TryPunch(bool empowered = false)
         {
             if (!isActiveAndEnabled || IsAttacking)
             {
                 return false;
             }
 
+            // Prototype rule: spend once on an accepted start, including misses.
+            if (empowered && (energy == null || !energy.TrySpend(empoweredCost)))
+            {
+                return false;
+            }
+
+            IsEmpowered = empowered;
+            attackDamage = empowered ? empoweredDamage : damage;
             IsAttacking = true;
             startedAt = Time.time;
             hitResolved = false;
+
+            if (fistRenderer != null)
+            {
+                fistRenderer.SetPropertyBlock(empowered
+                    ? empoweredFistProperties : originalFistProperties);
+            }
+
             return true;
         }
 
@@ -71,6 +104,8 @@ namespace JujutsuDuel.Prototype
             if (elapsed >= windup + recovery)
             {
                 IsAttacking = false;
+                IsEmpowered = false;
+                RestoreFist();
             }
         }
 
@@ -109,17 +144,28 @@ namespace JujutsuDuel.Prototype
                 }
 
                 struckTargets.Add(target);
-                target.ReceivePunch(damage, transform.forward);
+                target.ReceivePunch(attackDamage, transform.forward);
             }
         }
 
         private void OnDisable()
         {
             IsAttacking = false;
+            IsEmpowered = false;
+            RestoreFist();
+        }
+
+        private void RestoreFist()
+        {
 
             if (fist != null)
             {
                 fist.localPosition = fistRestPosition;
+            }
+
+            if (fistRenderer != null && originalFistProperties != null)
+            {
+                fistRenderer.SetPropertyBlock(originalFistProperties);
             }
         }
 

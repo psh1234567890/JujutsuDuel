@@ -51,6 +51,16 @@ results.Add(new
     health = trainingHealth.CurrentHealth
 });
 
+var trainingEnergy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
+results.Add(new
+{
+    name = "play_restart_restores_energy",
+    passed = trainingEnergy.CurrentEnergy == trainingEnergy.MaximumEnergy
+        && GameObject.Find("Prototype HUD/Cursed Energy/Energy Value")
+            .GetComponent<TMPro.TMP_Text>().text == "100 / 100",
+    energy = trainingEnergy.CurrentEnergy
+});
+
 System.Collections.IEnumerator Verify()
 {
     var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
