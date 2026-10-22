@@ -1,0 +1,50 @@
+# Unity-generated caches and local Editor state
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/[Bb]uild/
+/[Bb]uilds/
+
+# Local backups and scratch captures (curated proof lives in Docs/Validation)
+/Backups/
+/Screenshots/
+
+# IDE-generated files
+/.vs/
+/.idea/
+/.vscode/
+/*.csproj
+/*.sln
+/*.slnx
+/*.suo
+/*.user
+/*.userprefs
+/*.pidb
+/*.booproj
+/*.svd
+/*.opendb
+/*.VC.db
+/sysinfo.txt
+
+# Credentials and machine-local environment files
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pfx
+*.p12
+*.keystore
+*.jks
+*.pem
+*.key
+.npmrc
+.upmconfig.toml
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

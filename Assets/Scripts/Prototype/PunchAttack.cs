@@ -1,0 +1,132 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace JujutsuDuel.Prototype
+{
+    [DisallowMultipleComponent]
+    public sealed class PunchAttack : MonoBehaviour
+    {
+        [SerializeField] private Transform fist;
+        [SerializeField, Min(0.01f)] private float windup = 0.12f;
+        [SerializeField, Min(0.01f)] private float recovery = 0.30f;
+        [SerializeField] private Vector3 hitCenter = new Vector3(0f, 1.1f, 0.95f);
+        [SerializeField, Min(0.01f)] private float hitRadius = 0.55f;
+
+        private readonly HashSet<DummyHitReaction> struckTargets = new HashSet<DummyHitReaction>();
+        private Vector3 fistRestPosition;
+        private float startedAt;
+        private bool hitResolved;
+
+        public bool IsAttacking { get; private set; }
+
+        private void Awake()
+        {
+            if (fist != null)
+            {
+                fistRestPosition = fist.localPosition;
+            }
+        }
+
+        // Input and future controllers request a punch; this component owns its timing.
+        public bool TryPunch()
+        {
+            if (!isActiveAndEnabled || IsAttacking)
+            {
+                return false;
+            }
+
+            IsAttacking = true;
+            startedAt = Time.time;
+            hitResolved = false;
+            return true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsAttacking)
+            {
+                return;
+            }
+
+            float elapsed = Time.time - startedAt;
+
+            if (!hitResolved && elapsed >= windup)
+            {
+                hitResolved = true;
+                ResolveHit();
+            }
+
+            float extension = elapsed <= windup
+                ? elapsed / windup
+                : 1f - (elapsed - windup) / recovery;
+
+            if (fist != null)
+            {
+                Vector3 extendedPosition = new Vector3(0.18f, hitCenter.y, hitCenter.z + 0.15f);
+                fist.localPosition = Vector3.Lerp(fistRestPosition, extendedPosition,
+                    Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(extension)));
+            }
+
+            if (elapsed >= windup + recovery)
+            {
+                IsAttacking = false;
+            }
+        }
+
+        private void ResolveHit()
+        {
+            Vector3 origin = transform.position + Vector3.up * hitCenter.y;
+            Vector3 center = transform.TransformPoint(hitCenter);
+            Collider[] colliders = Physics.OverlapSphere(center, hitRadius,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            struckTargets.Clear();
+
+            foreach (Collider candidate in colliders)
+            {
+                DummyHitReaction target = candidate.GetComponentInParent<DummyHitReaction>();
+
+                if (target == null || !target.isActiveAndEnabled
+                    || target.transform.root == transform.root || struckTargets.Contains(target))
+                {
+                    continue;
+                }
+
+                Vector3 toTarget = candidate.ClosestPoint(origin) - origin;
+
+                if (Vector3.Dot(toTarget, transform.forward) <= 0f)
+                {
+                    continue;
+                }
+
+                // A wall or another solid object between the body and target blocks the punch.
+                if (Physics.Raycast(origin, toTarget.normalized, out RaycastHit obstruction,
+                    toTarget.magnitude + 0.02f, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore)
+                    && obstruction.collider.GetComponentInParent<DummyHitReaction>() != target)
+                {
+                    continue;
+                }
+
+                struckTargets.Add(target);
+                target.ReceivePunch(transform.forward);
+            }
+        }
+
+        private void OnDisable()
+        {
+            IsAttacking = false;
+
+            if (fist != null)
+            {
+                fist.localPosition = fistRestPosition;
+            }
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            // Editor-only range guide; the game view never renders a hitbox.
+            Gizmos.color = new Color(1f, 0.8f, 0.2f, 0.8f);
+            Gizmos.DrawWireSphere(transform.TransformPoint(hitCenter), hitRadius);
+        }
+    }
+}

@@ -1,0 +1,79 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace JujutsuDuel.Prototype
+{
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(PlayerMotor))]
+    public sealed class PlayerInputReader : MonoBehaviour
+    {
+        [SerializeField] private Camera viewCamera;
+        [SerializeField] private Transform aimMarker;
+        [SerializeField] private PunchAttack punchAttack;
+
+        private PlayerMotor motor;
+        private Vector3 aimPoint;
+        private readonly Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+
+        private void Awake()
+        {
+            motor = GetComponent<PlayerMotor>();
+            aimPoint = transform.position + transform.forward * 4f;
+        }
+
+        private void Update()
+        {
+            if (viewCamera == null)
+            {
+                return;
+            }
+
+            Vector2 input = Vector2.zero;
+            Keyboard keyboard = Keyboard.current;
+
+            if (keyboard != null)
+            {
+                input.x = (keyboard.dKey.isPressed ? 1f : 0f)
+                    - (keyboard.aKey.isPressed ? 1f : 0f);
+                input.y = (keyboard.wKey.isPressed ? 1f : 0f)
+                    - (keyboard.sKey.isPressed ? 1f : 0f);
+                input = Vector2.ClampMagnitude(input, 1f);
+            }
+
+            Vector3 cameraForward = Vector3.ProjectOnPlane(
+                viewCamera.transform.forward, Vector3.up).normalized;
+            Vector3 cameraRight = Vector3.Cross(Vector3.up, cameraForward);
+            Vector3 movement = cameraRight * input.x + cameraForward * input.y;
+
+            Mouse mouse = Mouse.current;
+
+            if (mouse != null)
+            {
+                Vector2 position = mouse.position.ReadValue();
+
+                if (viewCamera.pixelRect.Contains(position))
+                {
+                    Ray ray = viewCamera.ScreenPointToRay(position);
+
+                    if (groundPlane.Raycast(ray, out float distance))
+                    {
+                        aimPoint = ray.GetPoint(distance);
+                    }
+                }
+            }
+
+            motor.Tick(movement, aimPoint, Time.deltaTime);
+
+            if (mouse != null && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
+                && mouse.leftButton.wasPressedThisFrame && punchAttack != null)
+            {
+                punchAttack.TryPunch();
+            }
+
+            if (aimMarker != null)
+            {
+                aimMarker.position = aimPoint + Vector3.up * 0.025f;
+            }
+        }
+    }
+}

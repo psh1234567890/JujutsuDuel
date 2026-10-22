@@ -1,0 +1,121 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Play-mode integration through synthetic Input System devices",
+  "checks": [
+    {
+      "name": "scene_references",
+      "passed": true,
+      "evidence": "Input, fist, dummy reaction and fixed root collider are connected."
+    },
+    {
+      "name": "click_starts_windup",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": true,
+        "hits": 0
+      }
+    },
+    {
+      "name": "front_hit_and_feedback",
+      "passed": true,
+      "evidence": {
+        "hits": 1,
+        "IsReacting": true,
+        "fistZ": 1.07788587,
+        "recoil": 0.0613222569
+      }
+    },
+    {
+      "name": "recovery_rejects_extra_click",
+      "passed": true,
+      "evidence": {
+        "hits": 1
+      }
+    },
+    {
+      "name": "holding_does_not_repeat",
+      "passed": true,
+      "evidence": {
+        "hits": 1
+      }
+    },
+    {
+      "name": "visuals_restore_without_moving_collider",
+      "passed": true,
+      "evidence": {
+        "bodyError": 0.0,
+        "fistError": 0.0
+      }
+    },
+    {
+      "name": "next_click_can_hit_again",
+      "passed": true,
+      "evidence": {
+        "hits": 2
+      }
+    },
+    {
+      "name": "out_of_range_misses",
+      "passed": true,
+      "evidence": {
+        "hits": 0
+      }
+    },
+    {
+      "name": "behind_misses",
+      "passed": true,
+      "evidence": {
+        "hits": 0
+      }
+    },
+    {
+      "name": "side_misses",
+      "passed": true,
+      "evidence": {
+        "hits": 0
+      }
+    },
+    {
+      "name": "multiple_colliders_only_one_hit",
+      "passed": true,
+      "evidence": {
+        "hits": 1
+      }
+    },
+    {
+      "name": "wall_blocks_punch",
+      "passed": true,
+      "evidence": {
+        "hits": 0
+      }
+    },
+    {
+      "name": "trigger_volume_not_hittable",
+      "passed": true,
+      "evidence": {
+        "hits": 0
+      }
+    },
+    {
+      "name": "movement_works_during_punch",
+      "passed": true,
+      "evidence": {
+        "distanceX": 1.65241933
+      }
+    },
+    {
+      "name": "disabled_attack_rejects_input",
+      "passed": true,
+      "evidence": {
+        "hits": 0
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 834
+      }
+    }
+  ]
+}

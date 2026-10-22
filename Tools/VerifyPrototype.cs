@@ -1,0 +1,188 @@
+if (!Application.isPlaying)
+{
+    throw new InvalidOperationException("Enter Play mode before running this verification.");
+}
+
+var player = GameObject.Find("Player");
+var controller = player.GetComponent<CharacterController>();
+var camera = Camera.main;
+var runner = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
+var previousKeyboard = UnityEngine.InputSystem.Keyboard.current;
+var previousMouse = UnityEngine.InputSystem.Mouse.current;
+var results = new System.Collections.Generic.List<object>();
+string reportPath = System.IO.Path.GetFullPath("Logs/Prototype-playtest.json");
+
+if (reportPath.IndexOf("OneDrive", StringComparison.OrdinalIgnoreCase) >= 0)
+{
+    throw new InvalidOperationException("Verification output must stay outside OneDrive.");
+}
+
+var gameViewType = typeof(UnityEditor.EditorWindow).Assembly.GetType("UnityEditor.GameView");
+var gameView = UnityEditor.EditorWindow.GetWindow(gameViewType);
+var sizeIndex = gameViewType.GetProperty("selectedSizeIndex",
+    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
+    | System.Reflection.BindingFlags.NonPublic);
+
+if (sizeIndex != null && sizeIndex.CanWrite)
+{
+    sizeIndex.SetValue(gameView, 0);
+}
+
+gameView.Focus();
+var readerSettings = new UnityEditor.SerializedObject(runner);
+var cameraSettings = new UnityEditor.SerializedObject(
+    camera.GetComponent<JujutsuDuel.Prototype.PrototypeCamera>());
+results.Add(new
+{
+    name = "scene_references",
+    passed = readerSettings.FindProperty("viewCamera").objectReferenceValue == camera
+        && readerSettings.FindProperty("aimMarker").objectReferenceValue != null
+        && cameraSettings.FindProperty("target").objectReferenceValue == player.transform
+});
+
+System.Collections.IEnumerator Verify()
+{
+    var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+    var mouse = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+    keyboard.MakeCurrent();
+    mouse.MakeCurrent();
+    int startFrame = Time.frameCount;
+
+    void Keys(params UnityEngine.InputSystem.Key[] keys)
+    {
+        UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
+            new UnityEngine.InputSystem.LowLevel.KeyboardState(keys));
+    }
+
+    void Reset(Vector3 position)
+    {
+        Keys();
+        controller.enabled = false;
+        player.transform.SetPositionAndRotation(position, Quaternion.identity);
+        controller.enabled = true;
+        camera.transform.position = position + new Vector3(0f, 11f, -10f);
+        camera.transform.LookAt(position + Vector3.up * 0.9f);
+    }
+
+    try
+    {
+        var cases = new[]
+        {
+            new { name = "W", keys = new[] { UnityEngine.InputSystem.Key.W }, direction = Vector3.forward },
+            new { name = "A", keys = new[] { UnityEngine.InputSystem.Key.A }, direction = Vector3.left },
+            new { name = "S", keys = new[] { UnityEngine.InputSystem.Key.S }, direction = Vector3.back },
+            new { name = "D", keys = new[] { UnityEngine.InputSystem.Key.D }, direction = Vector3.right },
+            new { name = "W+D", keys = new[] { UnityEngine.InputSystem.Key.W, UnityEngine.InputSystem.Key.D }, direction = new Vector3(1f, 0f, 1f).normalized }
+        };
+
+        foreach (var item in cases)
+        {
+            Reset(new Vector3(-4f, 0f, -4f));
+            yield return new WaitForSeconds(0.15f);
+            Vector3 before = player.transform.position;
+            float beforeTime = Time.time;
+            Keys(item.keys);
+            yield return new WaitForSeconds(0.6f);
+            Vector3 movement = player.transform.position - before;
+            movement.y = 0f;
+            float speed = movement.magnitude / (Time.time - beforeTime);
+            float directionDot = Vector3.Dot(movement.normalized, item.direction);
+            results.Add(new
+            {
+                name = "movement_" + item.name,
+                passed = Mathf.Abs(speed - 5.5f) < 0.65f && directionDot > 0.95f,
+                speed,
+                directionDot
+            });
+            Keys();
+        }
+
+        yield return new WaitForSeconds(0.15f);
+        Vector3 stoppedAt = player.transform.position;
+        yield return new WaitForSeconds(0.3f);
+        float releaseDrift = Vector3.Distance(stoppedAt, player.transform.position);
+        results.Add(new { name = "release_stops_movement", passed = releaseDrift < 0.03f, drift = releaseDrift });
+
+        Reset(new Vector3(11.5f, 0f, -4f));
+        yield return new WaitForSeconds(0.15f);
+        Keys(UnityEngine.InputSystem.Key.D);
+        yield return new WaitForSeconds(0.75f);
+        results.Add(new
+        {
+            name = "wall_collision",
+            passed = player.transform.position.x > 12f && player.transform.position.x < 12.4f,
+            x = player.transform.position.x
+        });
+        Keys();
+
+        Reset(new Vector3(0f, 0f, 1.8f));
+        yield return new WaitForSeconds(0.15f);
+        Keys(UnityEngine.InputSystem.Key.W);
+        yield return new WaitForSeconds(0.6f);
+        results.Add(new
+        {
+            name = "dummy_collision",
+            passed = player.transform.position.z > 2.8f && player.transform.position.z < 3.2f,
+            z = player.transform.position.z
+        });
+        Keys();
+
+        Reset(new Vector3(0f, 0f, -4f));
+        yield return new WaitForSeconds(0.2f);
+        Vector3 desiredAim = new Vector3(4f, 0f, 2f);
+        Vector3 screenPoint = camera.WorldToScreenPoint(desiredAim);
+        UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse,
+            new UnityEngine.InputSystem.LowLevel.MouseState { position = new Vector2(screenPoint.x, screenPoint.y) });
+        yield return new WaitForSeconds(0.4f);
+        Vector3 aimDirection = desiredAim - player.transform.position;
+        aimDirection.y = 0f;
+        float facingDot = Vector3.Dot(player.transform.forward, aimDirection.normalized);
+        float markerError = Vector3.Distance(GameObject.Find("AimMarker").transform.position,
+            desiredAim + Vector3.up * 0.025f);
+        results.Add(new { name = "mouse_aim", passed = facingDot > 0.98f && markerError < 0.1f, facingDot, markerError });
+
+        Keys(UnityEngine.InputSystem.Key.D);
+        yield return new WaitForSeconds(0.5f);
+        Keys();
+        yield return new WaitForSeconds(0.5f);
+        float followError = Vector3.Distance(camera.transform.position,
+            player.transform.position + new Vector3(0f, 11f, -10f));
+        results.Add(new { name = "camera_follow", passed = followError < 0.15f, followError });
+        results.Add(new { name = "grounded", passed = controller.isGrounded && Mathf.Abs(player.transform.position.y) < 0.15f, y = player.transform.position.y });
+        results.Add(new { name = "frames_advance", passed = Time.frameCount > startFrame + 20, frames = Time.frameCount - startFrame });
+
+        Reset(new Vector3(0f, 0f, -4f));
+        yield return new WaitForSeconds(0.2f);
+        screenPoint = camera.WorldToScreenPoint(new Vector3(0f, 0f, 4f));
+        UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse,
+            new UnityEngine.InputSystem.LowLevel.MouseState { position = new Vector2(screenPoint.x, screenPoint.y) });
+        yield return new WaitForSeconds(0.2f);
+    }
+    finally
+    {
+        UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard);
+        UnityEngine.InputSystem.InputSystem.RemoveDevice(mouse);
+
+        if (previousKeyboard != null && previousKeyboard.added)
+        {
+            previousKeyboard.MakeCurrent();
+        }
+
+        if (previousMouse != null && previousMouse.added)
+        {
+            previousMouse.MakeCurrent();
+        }
+    }
+
+    string report = Newtonsoft.Json.JsonConvert.SerializeObject(new
+    {
+        scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path,
+        method = "Play-mode integration checks through synthetic Input System devices",
+        checks = results
+    }, Newtonsoft.Json.Formatting.Indented);
+    System.IO.File.WriteAllText(reportPath, report);
+    Debug.Log("Prototype verification finished: " + reportPath);
+}
+
+runner.StartCoroutine(Verify());
+return new { started = true, reportPath };
