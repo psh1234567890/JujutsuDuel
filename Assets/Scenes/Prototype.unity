@@ -614,6 +614,7 @@ GameObject:
   - component: {fileID: 255463435}
   - component: {fileID: 255463436}
   - component: {fileID: 255463437}
+  - component: {fileID: 255463438}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -638,6 +639,7 @@ MonoBehaviour:
   punchAttack: {fileID: 255463434}
   aoSpell: {fileID: 255463436}
   akaSpell: {fileID: 255463437}
+  murasakiSpell: {fileID: 255463438}
 --- !u!114 &255463431
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -697,6 +699,7 @@ Transform:
   - {fileID: 833739571}
   - {fileID: 2963411}
   - {fileID: 1342188778}
+  - {fileID: 1198164773}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &255463434
@@ -722,6 +725,7 @@ MonoBehaviour:
   empoweredDamage: 35
   aoSpell: {fileID: 255463436}
   akaSpell: {fileID: 255463437}
+  murasakiSpell: {fileID: 255463438}
 --- !u!114 &255463435
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -752,6 +756,7 @@ MonoBehaviour:
   handAnchor: {fileID: 2963411}
   orbPrefab: {fileID: 3494160970936431334, guid: dc972bd16011ad0469e96794717b6507, type: 3}
   creationCost: 25
+  fusionSpell: {fileID: 255463438}
 --- !u!114 &255463437
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -769,6 +774,24 @@ MonoBehaviour:
   handAnchor: {fileID: 1342188778}
   orbPrefab: {fileID: 5645437110112588741, guid: 8041a36c5c4eab8459bdd4ec20ae2555, type: 3}
   creationCost: 25
+  fusionSpell: {fileID: 255463438}
+--- !u!114 &255463438
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255463429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b84a0bf650b55f74b931e89c66a5f7d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.MurasakiSpell
+  aoSpell: {fileID: 255463436}
+  akaSpell: {fileID: 255463437}
+  punchAttack: {fileID: 255463434}
+  handAnchor: {fileID: 1198164773}
+  orbPrefab: {fileID: 467250362355073622, guid: 517b2e4617645764c8e027a3a4d9a8d5, type: 3}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -3418,6 +3441,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1157431874}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1198164772
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1198164773}
+  m_Layer: 0
+  m_Name: Murasaki Hand Anchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1198164773
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1198164772}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.4, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 255463433}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1233010234
 GameObject:
   m_ObjectHideFlags: 0

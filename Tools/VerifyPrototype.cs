@@ -78,6 +78,16 @@ results.Add(new
             == player.transform.Find("Aka Hand Anchor")
 });
 
+var murasaki = player.GetComponent<JujutsuDuel.Prototype.MurasakiSpell>();
+results.Add(new
+{
+    name = "play_restart_clears_murasaki_and_preserves_fusion_references",
+    passed = murasaki != null && murasaki.State == JujutsuDuel.Prototype.SpellState.Empty
+        && readerSettings.FindProperty("murasakiSpell").objectReferenceValue == murasaki
+        && new SerializedObject(ao).FindProperty("fusionSpell").objectReferenceValue == murasaki
+        && new SerializedObject(aka).FindProperty("fusionSpell").objectReferenceValue == murasaki
+});
+
 System.Collections.IEnumerator Verify()
 {
     var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();

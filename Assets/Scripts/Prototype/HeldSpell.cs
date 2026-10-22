@@ -17,6 +17,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private Transform handAnchor;
         [SerializeField] private SpellOrb orbPrefab;
         [SerializeField, Min(1)] private int creationCost = 25;
+        [SerializeField] private MurasakiSpell fusionSpell;
 
         private SpellOrb orb;
 
@@ -26,7 +27,8 @@ namespace JujutsuDuel.Prototype
 
         public bool TryToggle(Vector3 aimPoint)
         {
-            if (!isActiveAndEnabled || (punchAttack != null && punchAttack.IsAttacking))
+            if (!isActiveAndEnabled || (punchAttack != null && punchAttack.IsAttacking)
+                || (fusionSpell != null && fusionSpell.State != SpellState.Empty))
             {
                 return false;
             }
@@ -57,6 +59,19 @@ namespace JujutsuDuel.Prototype
             orb.transform.localRotation = Quaternion.identity;
             orb.Initialize(transform);
             return true;
+        }
+
+        internal void ConsumeHeld()
+        {
+            if (State != SpellState.Holding)
+            {
+                return;
+            }
+
+            // Destroy is deferred; hide/disable immediately so a consumed orb cannot linger.
+            orb.gameObject.SetActive(false);
+            Destroy(orb.gameObject);
+            orb = null;
         }
 
         private void OnDisable()

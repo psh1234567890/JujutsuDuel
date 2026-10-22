@@ -17,6 +17,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(1)] private int empoweredDamage = 35;
         [SerializeField] private HeldSpell aoSpell;
         [SerializeField] private HeldSpell akaSpell;
+        [SerializeField] private MurasakiSpell murasakiSpell;
 
         private readonly HashSet<DummyHitReaction> struckTargets = new HashSet<DummyHitReaction>();
         private Vector3 fistRestPosition;
@@ -53,7 +54,8 @@ namespace JujutsuDuel.Prototype
         {
             if (!isActiveAndEnabled || IsAttacking
                 || (aoSpell != null && aoSpell.State == SpellState.Holding)
-                || (akaSpell != null && akaSpell.State == SpellState.Holding))
+                || (akaSpell != null && akaSpell.State == SpellState.Holding)
+                || (murasakiSpell != null && murasakiSpell.State == SpellState.Holding))
             {
                 return false;
             }

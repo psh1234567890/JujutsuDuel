@@ -12,6 +12,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private PunchAttack punchAttack;
         [SerializeField] private HeldSpell aoSpell;
         [SerializeField] private HeldSpell akaSpell;
+        [SerializeField] private MurasakiSpell murasakiSpell;
 
         private PlayerMotor motor;
         private Vector3 aimPoint;
@@ -66,14 +67,22 @@ namespace JujutsuDuel.Prototype
 
             motor.Tick(movement, aimPoint, Time.deltaTime);
 
-            if (keyboard != null && keyboard.qKey.wasPressedThisFrame && aoSpell != null)
+            // A fusion press takes priority over ingredient inputs in the same frame.
+            if (keyboard != null && keyboard.fKey.wasPressedThisFrame && murasakiSpell != null)
             {
-                aoSpell.TryToggle(aimPoint);
+                murasakiSpell.TryToggle(aimPoint);
             }
-
-            if (keyboard != null && keyboard.eKey.wasPressedThisFrame && akaSpell != null)
+            else if (keyboard != null)
             {
-                akaSpell.TryToggle(aimPoint);
+                if (keyboard.qKey.wasPressedThisFrame && aoSpell != null)
+                {
+                    aoSpell.TryToggle(aimPoint);
+                }
+
+                if (keyboard.eKey.wasPressedThisFrame && akaSpell != null)
+                {
+                    akaSpell.TryToggle(aimPoint);
+                }
             }
 
             if (mouse != null && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
