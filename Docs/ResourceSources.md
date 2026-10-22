@@ -4,6 +4,8 @@
 
 바닥·벽·그리드·캡슐·주먹은 Unity 기본 Primitive와 프로젝트의 씬 생성 도구로 구성했다. 색상 머티리얼은 프로젝트 안에서 만들었다.
 
+아오의 대체 리소스도 `Tools/AddAo.cs`에서 Unity 기본 Sphere와 URP Unlit 머티리얼로 만들었다. 프리팹은 `Assets/Prefabs/Prototype/AoOrb.prefab`, 머티리얼은 `Assets/Materials/Prototype/Ao.mat`에 있다.
+
 ## TextMeshPro 필수 리소스
 
 - 추가일: 2026-10-22~23

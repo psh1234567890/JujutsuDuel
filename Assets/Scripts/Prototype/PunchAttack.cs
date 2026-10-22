@@ -15,6 +15,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private CursedEnergy energy;
         [SerializeField, Min(1)] private int empoweredCost = 20;
         [SerializeField, Min(1)] private int empoweredDamage = 35;
+        [SerializeField] private AoSpell aoSpell;
 
         private readonly HashSet<DummyHitReaction> struckTargets = new HashSet<DummyHitReaction>();
         private Vector3 fistRestPosition;
@@ -49,7 +50,8 @@ namespace JujutsuDuel.Prototype
         // Input and future controllers request a punch; this component owns its timing.
         public bool TryPunch(bool empowered = false)
         {
-            if (!isActiveAndEnabled || IsAttacking)
+            if (!isActiveAndEnabled || IsAttacking
+                || (aoSpell != null && aoSpell.State == AoState.Holding))
             {
                 return false;
             }
@@ -144,7 +146,7 @@ namespace JujutsuDuel.Prototype
                 }
 
                 struckTargets.Add(target);
-                target.ReceivePunch(attackDamage, transform.forward);
+                target.ReceiveHit(attackDamage, transform.forward);
             }
         }
 

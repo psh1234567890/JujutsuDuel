@@ -1,0 +1,204 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Play-mode integration through synthetic Input System devices",
+  "checks": [
+    {
+      "name": "starts_empty",
+      "passed": true,
+      "evidence": {
+        "state": "Empty",
+        "orbs": 0,
+        "CurrentEnergy": 100
+      }
+    },
+    {
+      "name": "scene_references",
+      "passed": true,
+      "evidence": "Input, punch guard and prefab are connected."
+    },
+    {
+      "name": "punch_recovery_blocks_generation_without_cost",
+      "passed": true,
+      "evidence": {
+        "state": "Empty",
+        "CurrentEnergy": 100
+      }
+    },
+    {
+      "name": "first_q_creates_and_holds",
+      "passed": true,
+      "evidence": {
+        "state": "Holding",
+        "orbs": 1,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "holding_q_does_not_auto_launch_or_charge_again",
+      "passed": true,
+      "evidence": {
+        "state": "Holding",
+        "CurrentEnergy": 75,
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "held_orb_has_no_physical_collider",
+      "passed": true,
+      "evidence": "The held visual does not cause collision or trigger damage."
+    },
+    {
+      "name": "movement_keeps_orb_at_hand",
+      "passed": true,
+      "evidence": {
+        "distanceX": 1.66440618,
+        "handError": 0.0
+      }
+    },
+    {
+      "name": "aiming_works_while_holding",
+      "passed": true,
+      "evidence": {
+        "facingDot": 0.999180138
+      }
+    },
+    {
+      "name": "held_orb_blocks_basic_punch",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": false,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "held_orb_blocks_empowered_punch_without_cost",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": false,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "held_contact_never_deals_damage",
+      "passed": true,
+      "evidence": {
+        "health": 100
+      }
+    },
+    {
+      "name": "second_q_launches_same_instance_without_cost",
+      "passed": true,
+      "evidence": {
+        "state": "Flying",
+        "orbs": 1,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "q_during_flight_cannot_duplicate_or_charge",
+      "passed": true,
+      "evidence": {
+        "orbs": 1,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "flight_keeps_its_direction_after_aim_changes",
+      "passed": true,
+      "evidence": {
+        "flightDot": 0.9999998,
+        "distance": 2.62312245
+      }
+    },
+    {
+      "name": "hit_deals_40_once_and_removes_orb",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "HitCount": 1,
+        "orbs": 0,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "thin_wall_blocks_projectile",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "orbs": 0,
+        "CurrentEnergy": 50
+      }
+    },
+    {
+      "name": "range_exhaustion_cleans_up_a_miss",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "orbs": 0,
+        "CurrentEnergy": 25
+      }
+    },
+    {
+      "name": "last_creation_cost_can_leave_zero_energy_while_holding",
+      "passed": true,
+      "evidence": {
+        "state": "Holding",
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "held_orb_can_launch_with_zero_energy",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20,
+        "CurrentEnergy": 0,
+        "HitCount": 2
+      }
+    },
+    {
+      "name": "insufficient_energy_cannot_create_orb",
+      "passed": true,
+      "evidence": {
+        "state": "Empty",
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "punch_unlocks_after_orb_is_gone",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "HitCount": 3,
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "projectile_ignores_its_owner",
+      "passed": true,
+      "evidence": {
+        "survivesOwnerOverlap": true
+      }
+    },
+    {
+      "name": "hand_cannot_launch_from_far_side_of_a_wall",
+      "passed": true,
+      "evidence": {
+        "consumedByBlocker": true
+      }
+    },
+    {
+      "name": "no_orbs_remain",
+      "passed": true,
+      "evidence": {
+        "orbs": 0
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 2538
+      }
+    }
+  ]
+}

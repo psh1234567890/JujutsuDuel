@@ -61,6 +61,14 @@ results.Add(new
     energy = trainingEnergy.CurrentEnergy
 });
 
+var ao = player.GetComponent<JujutsuDuel.Prototype.AoSpell>();
+results.Add(new
+{
+    name = "play_restart_clears_ao",
+    passed = ao.State == JujutsuDuel.Prototype.AoState.Empty
+        && UnityEngine.Object.FindObjectsByType<JujutsuDuel.Prototype.AoOrb>().Length == 0
+});
+
 System.Collections.IEnumerator Verify()
 {
     var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();

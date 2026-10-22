@@ -63,7 +63,7 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        public bool ReceivePunch(int damage, Vector3 direction)
+        public bool ReceiveHit(int damage, Vector3 direction)
         {
             if (!isActiveAndEnabled || !health.ApplyDamage(damage))
             {

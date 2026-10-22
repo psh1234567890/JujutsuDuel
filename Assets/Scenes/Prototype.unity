@@ -119,6 +119,37 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &2963410
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2963411}
+  m_Layer: 0
+  m_Name: Ao Hand Anchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2963411
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2963410}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.65, y: 1.4, z: 0.45}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 255463433}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &64850065
 GameObject:
   m_ObjectHideFlags: 0
@@ -581,6 +612,7 @@ GameObject:
   - component: {fileID: 255463430}
   - component: {fileID: 255463434}
   - component: {fileID: 255463435}
+  - component: {fileID: 255463436}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -603,6 +635,7 @@ MonoBehaviour:
   viewCamera: {fileID: 330585545}
   aimMarker: {fileID: 1522660349}
   punchAttack: {fileID: 255463434}
+  aoSpell: {fileID: 255463436}
 --- !u!114 &255463431
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -660,6 +693,7 @@ Transform:
   - {fileID: 120344781}
   - {fileID: 1488833656}
   - {fileID: 833739571}
+  - {fileID: 2963411}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &255463434
@@ -683,6 +717,7 @@ MonoBehaviour:
   energy: {fileID: 255463435}
   empoweredCost: 20
   empoweredDamage: 35
+  aoSpell: {fileID: 255463436}
 --- !u!114 &255463435
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -696,6 +731,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CursedEnergy
   maximumEnergy: 100
+--- !u!114 &255463436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255463429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50dd3b59f0d3faf4abce2ac119f9e82b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.AoSpell
+  energy: {fileID: 255463435}
+  punchAttack: {fileID: 255463434}
+  handAnchor: {fileID: 2963411}
+  orbPrefab: {fileID: 3494160970936431334, guid: dc972bd16011ad0469e96794717b6507, type: 3}
+  creationCost: 25
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
