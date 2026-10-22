@@ -3,7 +3,7 @@ using UnityEngine;
 namespace JujutsuDuel.Prototype
 {
     [DisallowMultipleComponent]
-    public sealed class AoOrb : MonoBehaviour
+    public sealed class SpellOrb : MonoBehaviour
     {
         [SerializeField, Min(1)] private int damage = 40;
         [SerializeField, Min(0.01f)] private float speed = 12f;

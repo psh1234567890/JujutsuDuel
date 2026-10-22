@@ -61,12 +61,21 @@ results.Add(new
     energy = trainingEnergy.CurrentEnergy
 });
 
-var ao = player.GetComponent<JujutsuDuel.Prototype.AoSpell>();
+var ao = (JujutsuDuel.Prototype.HeldSpell)readerSettings.FindProperty("aoSpell").objectReferenceValue;
 results.Add(new
 {
     name = "play_restart_clears_ao",
-    passed = ao.State == JujutsuDuel.Prototype.AoState.Empty
-        && UnityEngine.Object.FindObjectsByType<JujutsuDuel.Prototype.AoOrb>().Length == 0
+    passed = ao.State == JujutsuDuel.Prototype.SpellState.Empty
+        && UnityEngine.Object.FindObjectsByType<JujutsuDuel.Prototype.SpellOrb>().Length == 0
+});
+
+var aka = (JujutsuDuel.Prototype.HeldSpell)readerSettings.FindProperty("akaSpell").objectReferenceValue;
+results.Add(new
+{
+    name = "play_restart_clears_aka_and_preserves_both_hand_references",
+    passed = aka != null && aka != ao && aka.State == JujutsuDuel.Prototype.SpellState.Empty
+        && new SerializedObject(aka).FindProperty("handAnchor").objectReferenceValue
+            == player.transform.Find("Aka Hand Anchor")
 });
 
 System.Collections.IEnumerator Verify()

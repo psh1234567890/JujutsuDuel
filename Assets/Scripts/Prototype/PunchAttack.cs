@@ -15,7 +15,8 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private CursedEnergy energy;
         [SerializeField, Min(1)] private int empoweredCost = 20;
         [SerializeField, Min(1)] private int empoweredDamage = 35;
-        [SerializeField] private AoSpell aoSpell;
+        [SerializeField] private HeldSpell aoSpell;
+        [SerializeField] private HeldSpell akaSpell;
 
         private readonly HashSet<DummyHitReaction> struckTargets = new HashSet<DummyHitReaction>();
         private Vector3 fistRestPosition;
@@ -51,7 +52,8 @@ namespace JujutsuDuel.Prototype
         public bool TryPunch(bool empowered = false)
         {
             if (!isActiveAndEnabled || IsAttacking
-                || (aoSpell != null && aoSpell.State == AoState.Holding))
+                || (aoSpell != null && aoSpell.State == SpellState.Holding)
+                || (akaSpell != null && akaSpell.State == SpellState.Holding))
             {
                 return false;
             }

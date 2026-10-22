@@ -6,6 +6,8 @@
 
 아오의 대체 리소스도 `Tools/AddAo.cs`에서 Unity 기본 Sphere와 URP Unlit 머티리얼로 만들었다. 프리팹은 `Assets/Prefabs/Prototype/AoOrb.prefab`, 머티리얼은 `Assets/Materials/Prototype/Ao.mat`에 있다.
 
+아카는 `Tools/AddAka.cs`에서 기존 아오의 기본 Sphere 구성을 복제하고 프로젝트 내부의 붉은 URP Unlit 머티리얼을 적용했다. 프리팹은 `Assets/Prefabs/Prototype/AkaOrb.prefab`, 머티리얼은 `Assets/Materials/Prototype/Aka.mat`이다. 외부 모델·텍스처·AI 생성 리소스는 추가하지 않았다.
+
 ## TextMeshPro 필수 리소스
 
 - 추가일: 2026-10-22~23

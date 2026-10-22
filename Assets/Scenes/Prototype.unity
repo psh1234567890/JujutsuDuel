@@ -613,6 +613,7 @@ GameObject:
   - component: {fileID: 255463434}
   - component: {fileID: 255463435}
   - component: {fileID: 255463436}
+  - component: {fileID: 255463437}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -636,6 +637,7 @@ MonoBehaviour:
   aimMarker: {fileID: 1522660349}
   punchAttack: {fileID: 255463434}
   aoSpell: {fileID: 255463436}
+  akaSpell: {fileID: 255463437}
 --- !u!114 &255463431
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -694,6 +696,7 @@ Transform:
   - {fileID: 1488833656}
   - {fileID: 833739571}
   - {fileID: 2963411}
+  - {fileID: 1342188778}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &255463434
@@ -718,6 +721,7 @@ MonoBehaviour:
   empoweredCost: 20
   empoweredDamage: 35
   aoSpell: {fileID: 255463436}
+  akaSpell: {fileID: 255463437}
 --- !u!114 &255463435
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -747,6 +751,23 @@ MonoBehaviour:
   punchAttack: {fileID: 255463434}
   handAnchor: {fileID: 2963411}
   orbPrefab: {fileID: 3494160970936431334, guid: dc972bd16011ad0469e96794717b6507, type: 3}
+  creationCost: 25
+--- !u!114 &255463437
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255463429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50dd3b59f0d3faf4abce2ac119f9e82b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.HeldSpell
+  energy: {fileID: 255463435}
+  punchAttack: {fileID: 255463434}
+  handAnchor: {fileID: 1342188778}
+  orbPrefab: {fileID: 5645437110112588741, guid: 8041a36c5c4eab8459bdd4ec20ae2555, type: 3}
   creationCost: 25
 --- !u!1 &330585543
 GameObject:
@@ -3610,6 +3631,37 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1243823128}
   m_CullTransparentMesh: 1
+--- !u!1 &1342188777
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1342188778}
+  m_Layer: 0
+  m_Name: Aka Hand Anchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1342188778
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1342188777}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.65, y: 1.4, z: 0.45}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 255463433}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1398790843
 GameObject:
   m_ObjectHideFlags: 0

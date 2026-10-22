@@ -8,7 +8,8 @@ var player = GameObject.Find("Player");
 var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
 var controller = player.GetComponent<CharacterController>();
 var punch = player.GetComponent<JujutsuDuel.Prototype.PunchAttack>();
-var spell = player.GetComponent<JujutsuDuel.Prototype.AoSpell>();
+var spell = (JujutsuDuel.Prototype.HeldSpell)new SerializedObject(reader)
+    .FindProperty("aoSpell").objectReferenceValue;
 var energy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
 var anchor = player.transform.Find("Ao Hand Anchor");
 var dummy = GameObject.Find("TargetDummy");
@@ -16,7 +17,7 @@ var health = dummy.GetComponent<JujutsuDuel.Prototype.Health>();
 var reaction = dummy.GetComponent<JujutsuDuel.Prototype.DummyHitReaction>();
 var camera = Camera.main;
 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Prototype/AoOrb.prefab")
-    .GetComponent<JujutsuDuel.Prototype.AoOrb>();
+    .GetComponent<JujutsuDuel.Prototype.SpellOrb>();
 var previousKeyboard = UnityEngine.InputSystem.Keyboard.current;
 var previousMouse = UnityEngine.InputSystem.Mouse.current;
 var checks = new System.Collections.Generic.List<object>();
@@ -34,7 +35,7 @@ void Check(string name, bool passed, object evidence)
 
 int OrbCount()
 {
-    return UnityEngine.Object.FindObjectsByType<JujutsuDuel.Prototype.AoOrb>().Length;
+    return UnityEngine.Object.FindObjectsByType<JujutsuDuel.Prototype.SpellOrb>().Length;
 }
 
 System.Collections.IEnumerator Verify()
@@ -45,7 +46,7 @@ System.Collections.IEnumerator Verify()
     mouse.MakeCurrent();
     GameObject wall = null;
     GameObject contactProbe = null;
-    JujutsuDuel.Prototype.AoOrb probeOrb = null;
+    JujutsuDuel.Prototype.SpellOrb probeOrb = null;
     Vector3 aim = dummy.transform.position;
     int startFrame = Time.frameCount;
 
@@ -94,7 +95,7 @@ System.Collections.IEnumerator Verify()
     {
         Place(new Vector3(0f, 0f, -4f), dummy.transform.position);
         yield return new WaitForSeconds(0.2f);
-        Check("starts_empty", spell.State == JujutsuDuel.Prototype.AoState.Empty
+        Check("starts_empty", spell.State == JujutsuDuel.Prototype.SpellState.Empty
             && OrbCount() == 0 && energy.CurrentEnergy == 100,
             new { state = spell.State.ToString(), orbs = OrbCount(), energy.CurrentEnergy });
         Check("scene_references", new SerializedObject(reader).FindProperty("aoSpell")
@@ -107,21 +108,21 @@ System.Collections.IEnumerator Verify()
         yield return null;
         yield return TapQ();
         Check("punch_recovery_blocks_generation_without_cost", spell.State
-            == JujutsuDuel.Prototype.AoState.Empty && energy.CurrentEnergy == 100,
+            == JujutsuDuel.Prototype.SpellState.Empty && energy.CurrentEnergy == 100,
             new { state = spell.State.ToString(), energy.CurrentEnergy });
         Mouse(false, aim);
         yield return new WaitForSeconds(0.5f);
 
         Keys(UnityEngine.InputSystem.Key.Q);
         yield return new WaitForSeconds(0.25f);
-        Check("first_q_creates_and_holds", spell.State == JujutsuDuel.Prototype.AoState.Holding
+        Check("first_q_creates_and_holds", spell.State == JujutsuDuel.Prototype.SpellState.Holding
             && OrbCount() == 1 && energy.CurrentEnergy == 75
             && spell.ActiveOrb.transform.parent == anchor,
             new { state = spell.State.ToString(), orbs = OrbCount(), energy.CurrentEnergy });
         var heldOrb = spell.ActiveOrb;
         yield return new WaitForSeconds(0.5f);
         Check("holding_q_does_not_auto_launch_or_charge_again", spell.State
-            == JujutsuDuel.Prototype.AoState.Holding && energy.CurrentEnergy == 75
+            == JujutsuDuel.Prototype.SpellState.Holding && energy.CurrentEnergy == 75
             && health.CurrentHealth == 100 && System.Object.ReferenceEquals(spell.ActiveOrb, heldOrb),
             new { state = spell.State.ToString(), energy.CurrentEnergy, health.CurrentHealth });
         Check("held_orb_has_no_physical_collider", spell.ActiveOrb.GetComponentsInChildren<Collider>()
@@ -133,7 +134,7 @@ System.Collections.IEnumerator Verify()
         yield return new WaitForSeconds(0.3f);
         Keys();
         Check("movement_keeps_orb_at_hand", player.transform.position.x - beforeMove.x > 0.7f
-            && spell.State == JujutsuDuel.Prototype.AoState.Holding
+            && spell.State == JujutsuDuel.Prototype.SpellState.Holding
             && Vector3.Distance(spell.ActiveOrb.transform.position, anchor.position) < 0.001f,
             new { distanceX = player.transform.position.x - beforeMove.x,
                 handError = Vector3.Distance(spell.ActiveOrb.transform.position, anchor.position) });
@@ -170,7 +171,7 @@ System.Collections.IEnumerator Verify()
         Physics.SyncTransforms();
         yield return new WaitForSeconds(0.15f);
         Check("held_contact_never_deals_damage", probeHealth.CurrentHealth == 100
-            && spell.State == JujutsuDuel.Prototype.AoState.Holding,
+            && spell.State == JujutsuDuel.Prototype.SpellState.Holding,
             new { health = probeHealth.CurrentHealth });
         UnityEngine.Object.Destroy(contactProbe);
         yield return null;
@@ -182,14 +183,14 @@ System.Collections.IEnumerator Verify()
             Vector3.up).normalized;
         yield return TapQ();
         Check("second_q_launches_same_instance_without_cost", spell.State
-            == JujutsuDuel.Prototype.AoState.Flying && System.Object.ReferenceEquals(spell.ActiveOrb, heldOrb)
+            == JujutsuDuel.Prototype.SpellState.Flying && System.Object.ReferenceEquals(spell.ActiveOrb, heldOrb)
             && spell.ActiveOrb.transform.parent == null && anchor.childCount == 0
             && OrbCount() == 1 && energy.CurrentEnergy == 75,
             new { state = spell.State.ToString(), orbs = OrbCount(), energy.CurrentEnergy });
         yield return TapQ();
         yield return new WaitForSeconds(0.08f);
         Check("q_during_flight_cannot_duplicate_or_charge", spell.State
-            == JujutsuDuel.Prototype.AoState.Flying && OrbCount() == 1 && energy.CurrentEnergy == 75,
+            == JujutsuDuel.Prototype.SpellState.Flying && OrbCount() == 1 && energy.CurrentEnergy == 75,
             new { orbs = OrbCount(), energy.CurrentEnergy });
         Mouse(false, new Vector3(6f, 0f, -3f));
         yield return new WaitForSeconds(0.12f);
@@ -201,7 +202,7 @@ System.Collections.IEnumerator Verify()
         yield return new WaitForSeconds(0.8f);
         Check("hit_deals_40_once_and_removes_orb", health.CurrentHealth == 60
             && reaction.HitCount == 1 && OrbCount() == 0
-            && spell.State == JujutsuDuel.Prototype.AoState.Empty && energy.CurrentEnergy == 75,
+            && spell.State == JujutsuDuel.Prototype.SpellState.Empty && energy.CurrentEnergy == 75,
             new { health.CurrentHealth, reaction.HitCount, orbs = OrbCount(), energy.CurrentEnergy });
 
         Place(new Vector3(0f, 0f, -4f), dummy.transform.position);
@@ -226,7 +227,7 @@ System.Collections.IEnumerator Verify()
         yield return TapQ();
         yield return new WaitForSeconds(2f);
         Check("range_exhaustion_cleans_up_a_miss", health.CurrentHealth == 60
-            && OrbCount() == 0 && spell.State == JujutsuDuel.Prototype.AoState.Empty
+            && OrbCount() == 0 && spell.State == JujutsuDuel.Prototype.SpellState.Empty
             && energy.CurrentEnergy == 25,
             new { health.CurrentHealth, orbs = OrbCount(), energy.CurrentEnergy });
 
@@ -234,7 +235,7 @@ System.Collections.IEnumerator Verify()
         yield return new WaitForSeconds(0.15f);
         yield return TapQ();
         Check("last_creation_cost_can_leave_zero_energy_while_holding", energy.CurrentEnergy == 0
-            && spell.State == JujutsuDuel.Prototype.AoState.Holding && OrbCount() == 1,
+            && spell.State == JujutsuDuel.Prototype.SpellState.Holding && OrbCount() == 1,
             new { state = spell.State.ToString(), energy.CurrentEnergy });
         UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/Ao-held-at-zero.png"));
         yield return TapQ();
@@ -244,7 +245,7 @@ System.Collections.IEnumerator Verify()
             new { health.CurrentHealth, energy.CurrentEnergy, reaction.HitCount });
         yield return TapQ();
         Check("insufficient_energy_cannot_create_orb", energy.CurrentEnergy == 0 && OrbCount() == 0
-            && spell.State == JujutsuDuel.Prototype.AoState.Empty
+            && spell.State == JujutsuDuel.Prototype.SpellState.Empty
             && GameObject.Find("Prototype HUD/Cursed Energy/Status").GetComponent<TMPro.TMP_Text>()
                 .text == "NEED ENERGY",
             new { state = spell.State.ToString(), energy.CurrentEnergy });

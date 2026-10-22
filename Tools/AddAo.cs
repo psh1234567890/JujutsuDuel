@@ -11,7 +11,7 @@ var player = GameObject.Find("Player");
 const string prefabPath = "Assets/Prefabs/Prototype/AoOrb.prefab";
 const string materialPath = "Assets/Materials/Prototype/Ao.mat";
 
-if (player == null || player.GetComponent<JujutsuDuel.Prototype.AoSpell>() != null
+if (player == null || player.GetComponent<JujutsuDuel.Prototype.HeldSpell>() != null
     || System.IO.File.Exists(prefabPath) || System.IO.File.Exists(materialPath))
 {
     throw new InvalidOperationException("Ao setup exists or the player is missing.");
@@ -39,7 +39,7 @@ material.name = "Ao";
 material.SetColor("_BaseColor", new Color(0.02f, 0.32f, 1f));
 AssetDatabase.CreateAsset(material, materialPath);
 var template = new GameObject("Ao Orb");
-template.AddComponent<JujutsuDuel.Prototype.AoOrb>();
+template.AddComponent<JujutsuDuel.Prototype.SpellOrb>();
 var visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
 visual.name = "Visual";
 visual.transform.SetParent(template.transform, false);
@@ -58,11 +58,11 @@ var anchor = new GameObject("Ao Hand Anchor");
 Undo.RegisterCreatedObjectUndo(anchor, "Add Ao hand anchor");
 anchor.transform.SetParent(player.transform, false);
 anchor.transform.localPosition = new Vector3(-0.65f, 1.4f, 0.45f);
-var spell = Undo.AddComponent<JujutsuDuel.Prototype.AoSpell>(player);
+var spell = Undo.AddComponent<JujutsuDuel.Prototype.HeldSpell>(player);
 Reference(spell, "energy", player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>());
 Reference(spell, "punchAttack", player.GetComponent<JujutsuDuel.Prototype.PunchAttack>());
 Reference(spell, "handAnchor", anchor.transform);
-Reference(spell, "orbPrefab", prefab.GetComponent<JujutsuDuel.Prototype.AoOrb>());
+Reference(spell, "orbPrefab", prefab.GetComponent<JujutsuDuel.Prototype.SpellOrb>());
 Reference(player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>(), "aoSpell", spell);
 Reference(player.GetComponent<JujutsuDuel.Prototype.PunchAttack>(), "aoSpell", spell);
 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);

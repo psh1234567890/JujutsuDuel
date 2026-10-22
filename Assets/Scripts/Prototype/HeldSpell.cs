@@ -2,27 +2,27 @@ using UnityEngine;
 
 namespace JujutsuDuel.Prototype
 {
-    public enum AoState
+    public enum SpellState
     {
         Empty,
         Holding,
         Flying
     }
 
-    [DisallowMultipleComponent]
-    public sealed class AoSpell : MonoBehaviour
+    // One component per hand; Ao and Aka keep independent instances and costs.
+    public sealed class HeldSpell : MonoBehaviour
     {
         [SerializeField] private CursedEnergy energy;
         [SerializeField] private PunchAttack punchAttack;
         [SerializeField] private Transform handAnchor;
-        [SerializeField] private AoOrb orbPrefab;
+        [SerializeField] private SpellOrb orbPrefab;
         [SerializeField, Min(1)] private int creationCost = 25;
 
-        private AoOrb orb;
+        private SpellOrb orb;
 
-        public AoOrb ActiveOrb => orb;
-        public AoState State => orb == null ? AoState.Empty
-            : orb.IsLaunched ? AoState.Flying : AoState.Holding;
+        public SpellOrb ActiveOrb => orb;
+        public SpellState State => orb == null ? SpellState.Empty
+            : orb.IsLaunched ? SpellState.Flying : SpellState.Holding;
 
         public bool TryToggle(Vector3 aimPoint)
         {
@@ -31,7 +31,7 @@ namespace JujutsuDuel.Prototype
                 return false;
             }
 
-            if (State == AoState.Holding)
+            if (State == SpellState.Holding)
             {
                 Vector3 direction = aimPoint - orb.transform.position;
                 direction.y = 0f;
@@ -46,7 +46,7 @@ namespace JujutsuDuel.Prototype
                 return true;
             }
 
-            if (State == AoState.Flying || energy == null || handAnchor == null
+            if (State == SpellState.Flying || energy == null || handAnchor == null
                 || orbPrefab == null || !energy.TrySpend(creationCost))
             {
                 return false;

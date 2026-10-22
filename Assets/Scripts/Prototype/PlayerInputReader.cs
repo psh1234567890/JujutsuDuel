@@ -10,7 +10,8 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private Camera viewCamera;
         [SerializeField] private Transform aimMarker;
         [SerializeField] private PunchAttack punchAttack;
-        [SerializeField] private AoSpell aoSpell;
+        [SerializeField] private HeldSpell aoSpell;
+        [SerializeField] private HeldSpell akaSpell;
 
         private PlayerMotor motor;
         private Vector3 aimPoint;
@@ -68,6 +69,11 @@ namespace JujutsuDuel.Prototype
             if (keyboard != null && keyboard.qKey.wasPressedThisFrame && aoSpell != null)
             {
                 aoSpell.TryToggle(aimPoint);
+            }
+
+            if (keyboard != null && keyboard.eKey.wasPressedThisFrame && akaSpell != null)
+            {
+                akaSpell.TryToggle(aimPoint);
             }
 
             if (mouse != null && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
