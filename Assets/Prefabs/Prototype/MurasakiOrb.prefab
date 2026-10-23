@@ -46,9 +46,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.AoOrb
   damage: 80
+  attackKind: 5
   speed: 12
   maximumDistance: 20
   radius: 0.38
+  persistenceDuration: 0
 --- !u!1 &6834636543850294494
 GameObject:
   m_ObjectHideFlags: 0

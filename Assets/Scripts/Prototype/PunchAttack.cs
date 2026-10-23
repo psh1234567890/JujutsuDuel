@@ -19,11 +19,11 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private HeldSpell akaSpell;
         [SerializeField] private MurasakiSpell murasakiSpell;
 
-        private readonly HashSet<DummyHitReaction> struckTargets = new HashSet<DummyHitReaction>();
+        private readonly HashSet<Health> struckTargets = new HashSet<Health>();
         private Vector3 fistRestPosition;
         private float startedAt;
         private bool hitResolved;
-        private int attackDamage;
+        private AttackContext attack;
         private Renderer fistRenderer;
         private MaterialPropertyBlock originalFistProperties;
         private MaterialPropertyBlock empoweredFistProperties;
@@ -67,7 +67,9 @@ namespace JujutsuDuel.Prototype
             }
 
             IsEmpowered = empowered;
-            attackDamage = empowered ? empoweredDamage : damage;
+            attack = AttackContext.Create(transform,
+                empowered ? AttackKind.EmpoweredPunch : AttackKind.BasicPunch,
+                empowered ? empoweredDamage : damage, transform.forward);
             IsAttacking = true;
             startedAt = Time.time;
             hitResolved = false;
@@ -117,6 +119,8 @@ namespace JujutsuDuel.Prototype
 
         private void ResolveHit()
         {
+            // Aiming can change during windup; the hit uses the current facing as before.
+            attack = attack.WithDirection(transform.forward);
             Vector3 origin = transform.position + Vector3.up * hitCenter.y;
             Vector3 center = transform.TransformPoint(hitCenter);
             Collider[] colliders = Physics.OverlapSphere(center, hitRadius,
@@ -125,7 +129,7 @@ namespace JujutsuDuel.Prototype
 
             foreach (Collider candidate in colliders)
             {
-                DummyHitReaction target = candidate.GetComponentInParent<DummyHitReaction>();
+                Health target = candidate.GetComponentInParent<Health>();
 
                 if (target == null || !target.isActiveAndEnabled
                     || target.transform.root == transform.root || struckTargets.Contains(target))
@@ -144,13 +148,13 @@ namespace JujutsuDuel.Prototype
                 if (Physics.Raycast(origin, toTarget.normalized, out RaycastHit obstruction,
                     toTarget.magnitude + 0.02f, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore)
-                    && obstruction.collider.GetComponentInParent<DummyHitReaction>() != target)
+                    && obstruction.collider.GetComponentInParent<Health>() != target)
                 {
                     continue;
                 }
 
                 struckTargets.Add(target);
-                target.ReceiveHit(attackDamage, transform.forward);
+                target.ApplyDamage(attack);
             }
         }
 

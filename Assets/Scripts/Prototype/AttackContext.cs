@@ -1,0 +1,49 @@
+using System.Threading;
+using UnityEngine;
+
+namespace JujutsuDuel.Prototype
+{
+    public enum AttackKind
+    {
+        Unknown = 0,
+        BasicPunch = 1,
+        EmpoweredPunch = 2,
+        Ao = 3,
+        Aka = 4,
+        Murasaki = 5
+    }
+
+    public readonly struct AttackContext
+    {
+        private static long nextAttackId;
+
+        public long AttackId { get; }
+        public Transform Attacker { get; }
+        public AttackKind Kind { get; }
+        public int RequestedDamage { get; }
+        public Vector3 Direction { get; }
+
+        private AttackContext(long attackId, Transform attacker, AttackKind kind,
+            int requestedDamage, Vector3 direction)
+        {
+            AttackId = attackId;
+            Attacker = attacker;
+            Kind = kind;
+            RequestedDamage = requestedDamage;
+            Direction = direction;
+        }
+
+        // Local runtime identity only; this is not a network/server attack ID.
+        public static AttackContext Create(Transform attacker, AttackKind kind,
+            int requestedDamage, Vector3 direction)
+        {
+            return new AttackContext(Interlocked.Increment(ref nextAttackId), attacker,
+                kind, requestedDamage, direction);
+        }
+
+        internal AttackContext WithDirection(Vector3 direction)
+        {
+            return new AttackContext(AttackId, Attacker, Kind, RequestedDamage, direction);
+        }
+    }
+}

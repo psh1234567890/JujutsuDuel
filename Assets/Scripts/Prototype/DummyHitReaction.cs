@@ -46,6 +46,7 @@ namespace JujutsuDuel.Prototype
         private void OnEnable()
         {
             health.Changed += OnHealthChanged;
+            health.Damaged += OnDamaged;
             OnHealthChanged();
         }
 
@@ -65,24 +66,25 @@ namespace JujutsuDuel.Prototype
 
         public bool ReceiveHit(int damage, Vector3 direction)
         {
-            if (!isActiveAndEnabled || !health.ApplyDamage(damage))
-            {
-                return false;
-            }
+            return isActiveAndEnabled && health.ApplyDamage(
+                AttackContext.Create(null, AttackKind.Unknown, damage, direction)).Applied;
+        }
 
+        private void OnDamaged(DamageResult result)
+        {
             HitCount++;
 
             if (health.IsDefeated)
             {
-                return true;
+                return;
             }
 
             IsReacting = true;
             hitAt = Time.time;
+            Vector3 direction = result.Attack.Direction;
             direction.y = 0f;
             recoilDirection = transform.InverseTransformDirection(direction.normalized);
             ApplyReaction(0f);
-            return true;
         }
 
         private void Update()
@@ -136,6 +138,7 @@ namespace JujutsuDuel.Prototype
         private void OnDisable()
         {
             health.Changed -= OnHealthChanged;
+            health.Damaged -= OnDamaged;
             RestoreVisual();
         }
     }

@@ -1,0 +1,133 @@
+{
+  "recordedUtc": "2026-10-23T06:06:49.0747365Z",
+  "baseCommit": "ece28083270355564dbc734f12f19eb8801a8612",
+  "unity": "6000.5.5f1",
+  "scene": "Assets/Scenes/Prototype.unity",
+  "scope": "Common local attack provenance and actual HP damage results; no new combat rules",
+  "method": "Fresh Play sessions; live combat/physics and isolated damage API probes plus existing synthetic-input regression suites",
+  "totalChecks": 247.0,
+  "failedChecks": 0,
+  "suites": [
+    {
+      "suite": "Damage",
+      "checks": 34,
+      "failures": 0,
+      "report": "Damage-playtest.json",
+      "writtenUtc": "2026-10-23T06:01:15.0647820Z",
+      "sha256": "6F7DA5911BFC86E6B939D1601816B7E860E6D3D86CE6BB5D153BCBB6A91AAC92"
+    },
+    {
+      "suite": "Ao",
+      "checks": 37,
+      "failures": 0,
+      "report": "Ao-playtest.json",
+      "writtenUtc": "2026-10-23T06:01:49.7797663Z",
+      "sha256": "862CB46F7F957811D01806BE00A2B4AC8F7A63C33B501E5367A8884945F5EBB8"
+    },
+    {
+      "suite": "Aka",
+      "checks": 36,
+      "failures": 0,
+      "report": "Aka-playtest.json",
+      "writtenUtc": "2026-10-23T06:02:19.5051654Z",
+      "sha256": "1C3AB3FEE6A816E0E470063BA601ECA4EC5517D5684B1BBF758B447442946320"
+    },
+    {
+      "suite": "Murasaki",
+      "checks": 40,
+      "failures": 0,
+      "report": "Murasaki-playtest.json",
+      "writtenUtc": "2026-10-23T06:02:44.1500871Z",
+      "sha256": "3592FD2409EC40D041136E69F4D77947CBBED98A3DCB8A9EC1B988DEC5CD2C6B"
+    },
+    {
+      "suite": "Dash",
+      "checks": 31,
+      "failures": 0,
+      "report": "Dash-playtest.json",
+      "writtenUtc": "2026-10-23T06:03:13.8713779Z",
+      "sha256": "956D9F5A9D4250FE437F4842F0BF2A5FD9F0702FB336FDD4C85E4B0553BD63F6"
+    },
+    {
+      "suite": "Combat",
+      "checks": 26,
+      "failures": 0,
+      "report": "Combat-playtest.json",
+      "writtenUtc": "2026-10-23T06:03:40.1565028Z",
+      "sha256": "D1EBDB407FA2A913812E3D2D836DB534A526201FC771A60EA71A2DD607A9EA01"
+    },
+    {
+      "suite": "Energy",
+      "checks": 24,
+      "failures": 0,
+      "report": "Energy-playtest.json",
+      "writtenUtc": "2026-10-23T06:04:03.7282095Z",
+      "sha256": "1B1379CCECE0215EAC4F93C7B41E62193F18D1A51A008220D22D0FD62A54EE41"
+    },
+    {
+      "suite": "Prototype",
+      "checks": 19,
+      "failures": 0,
+      "report": "Prototype-playtest.json",
+      "writtenUtc": "2026-10-23T06:04:28.6519275Z",
+      "sha256": "C7528942457F7B79DE5659548AB5EFAA3B966DAFA3083E2B64B5AC23835D8824"
+    }
+  ],
+  "sourceFiles": [
+    {
+      "path": "Assets/Scripts/Prototype/AttackContext.cs",
+      "sha256": "B38366E01C2A6EF446F40D49B8D337894202D3100B092BBB2D895C6846B6F3CD"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DamageResult.cs",
+      "sha256": "8F934DE714019DD600F65BBBF945327F55548BCF773F245576E572AA7B991743"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/Health.cs",
+      "sha256": "0B7E47C45769028A4E509A80C77ECA5C98B7FA3121241AB53A06BDEDD25B6795"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DummyHitReaction.cs",
+      "sha256": "150E1D423F597F51866366ACF97506F4F98AB49B723821C39849352DA151DBB3"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/PunchAttack.cs",
+      "sha256": "157C02D92F7372219F01D883FB59857FB818F9685664C47B0B973F8ED5E2721F"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/SpellOrb.cs",
+      "sha256": "0F4800DDBA3DA0EFC556512B0C0F906A3530D71A3BC37656A7231F1E969B77E4"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/AoOrb.prefab",
+      "sha256": "FE1F35EED34F082EE1B1AC9FC35D219B3668BC756080B42ABC491B6DC56A825E"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/AkaOrb.prefab",
+      "sha256": "B700F50390BE0AD00EC7E82821E5C2AA5C1CEE0069F4E8909DFE7AC498CE371D"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/MurasakiOrb.prefab",
+      "sha256": "838D66B76002B131965FD985D8801EEE54591A58BFB430BC2CBBFB709233887C"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "ED11C8B78D2691215426218A61EBD0A0953753940AFD7DD88512EEB10D7AF3B0"
+    },
+    {
+      "path": "Tools/AddAttackKinds.cs",
+      "sha256": "FE71F6681873E95FDD51B9CBFAF2DF967639378CF5063E0DA28B842020BEBAEC"
+    },
+    {
+      "path": "Tools/VerifyDamage.cs",
+      "sha256": "9D0CBF8242C140A6896AA6CB380281C41BB16A85FB8022CC1113110E56DC2742"
+    }
+  ],
+  "notTested": [
+    "Physical keyboard/mouse feel",
+    "Standalone build and execution",
+    "Two clients or server authority",
+    "Character identity/selection",
+    "Pull/knockback/Mahoraga/domain rules"
+  ]
+}

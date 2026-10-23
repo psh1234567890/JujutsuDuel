@@ -6,6 +6,7 @@ namespace JujutsuDuel.Prototype
     public sealed class SpellOrb : MonoBehaviour
     {
         [SerializeField, Min(1)] private int damage = 40;
+        [SerializeField] private AttackKind attackKind;
         [SerializeField, Min(0.01f)] private float speed = 12f;
         [SerializeField, Min(0.01f)] private float maximumDistance = 20f;
         [SerializeField, Min(0.01f)] private float radius = 0.24f;
@@ -17,6 +18,7 @@ namespace JujutsuDuel.Prototype
         private float distanceRemaining;
         private bool finished;
         private float persistentUntil;
+        private AttackContext attack;
 
         public bool IsLaunched { get; private set; }
         public bool IsPersistent { get; private set; }
@@ -41,6 +43,7 @@ namespace JujutsuDuel.Prototype
             }
 
             direction = launchDirection.normalized;
+            attack = AttackContext.Create(owner, attackKind, damage, direction);
             distanceRemaining = maximumDistance;
             IsLaunched = true;
             transform.SetParent(null, true);
@@ -128,7 +131,7 @@ namespace JujutsuDuel.Prototype
                 }
 
                 // If a wall and a target overlap, the wall blocks damage.
-                if (candidate.GetComponentInParent<DummyHitReaction>() == null)
+                if (candidate.GetComponentInParent<Health>() == null)
                 {
                     result = candidate;
                     return true;
@@ -182,11 +185,11 @@ namespace JujutsuDuel.Prototype
                 persistentUntil = Time.time + persistenceDuration;
             }
 
-            var target = collider.GetComponentInParent<DummyHitReaction>();
+            var target = collider.GetComponentInParent<Health>();
 
             if (target != null)
             {
-                target.ReceiveHit(damage, direction);
+                target.ApplyDamage(attack);
             }
 
             if (!IsPersistent)
