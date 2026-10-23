@@ -10,7 +10,8 @@ namespace JujutsuDuel.Prototype
         EmpoweredPunch = 2,
         Ao = 3,
         Aka = 4,
-        Murasaki = 5
+        Murasaki = 5,
+        RemoteMurasaki = 6
     }
 
     public readonly struct AttackContext

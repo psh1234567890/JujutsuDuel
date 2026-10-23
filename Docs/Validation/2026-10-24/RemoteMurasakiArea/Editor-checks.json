@@ -1,0 +1,94 @@
+{
+  "method": "Native Pipeline scene/console/compile checks after verification cleanup",
+  "scene": {
+    "success": true,
+    "command": "command scene",
+    "data": {
+      "command": "scene",
+      "parameters": {},
+      "result": {
+        "count": 1,
+        "scenes": [
+          {
+            "name": "Prototype",
+            "path": "Assets/Scenes/Prototype.unity",
+            "isLoaded": true,
+            "isDirty": false,
+            "isActive": true,
+            "rootCount": 8
+          }
+        ]
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "console": {
+    "success": true,
+    "command": "command console",
+    "data": {
+      "command": "console",
+      "parameters": {},
+      "result": {
+        "entries": [],
+        "cursor": 7,
+        "session": "1f38543a65984fe7b2b9a561665df03e",
+        "returned": 0,
+        "dropped": false,
+        "reset": false,
+        "counts": {
+          "error": 0,
+          "warn": 4,
+          "log": 3
+        },
+        "groundTruth": {
+          "sampledUtc": "2026-10-23T23:25:29.8224494Z",
+          "ageMs": 66,
+          "compilationFailed": false,
+          "compiling": false,
+          "consoleErrors": 0,
+          "consoleWarnings": 1,
+          "consoleLogs": 1,
+          "seeded": true
+        }
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "compile": {
+    "success": true,
+    "command": "command script",
+    "data": {
+      "command": "script",
+      "parameters": {},
+      "result": {
+        "status": "completed",
+        "failed": false,
+        "errors": [],
+        "compilationFailed": false
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "playModeStopped": true,
+  "runInBackground": false,
+  "runInBackgroundRestored": true,
+  "stage": "Independent area attack only; Ao/Aka field collision and consumption are not wired."
+}

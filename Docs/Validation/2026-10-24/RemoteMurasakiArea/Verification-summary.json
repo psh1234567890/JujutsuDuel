@@ -1,0 +1,92 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "3d7b1c4c23b09011f276e2f805e9c07a68d75147",
+  "unity": "6000.5.5f1",
+  "totalChecks": 97.0,
+  "passed": 97.0,
+  "failed": 0,
+  "stage": "Independent area-attack component; field fusion input not connected",
+  "reports": [
+    {
+      "report": "Damage-playtest.json",
+      "count": 34,
+      "passed": 34,
+      "failed": 0
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0
+    },
+    {
+      "report": "RemoteMurasakiArea-playtest.json",
+      "count": 23,
+      "passed": 23,
+      "failed": 0
+    }
+  ],
+  "limitations": [
+    "No end-to-end Ao/Aka remote fusion yet",
+    "Only new and directly relevant suites rerun; not the prior full 301 checks",
+    "No physical input, standalone build or online verification"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/AttackContext.cs",
+      "sha256": "7B7BF36788F11E3F2B1BB42E0589FAE223875BA643837B8E12B61CE8BF488BD2"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/RemoteMurasaki.cs",
+      "sha256": "E001E7E9D0445F5EA34AC3A03FFD519EE8C9C02CF05CE7B65410EC9E7154025F"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/RemoteMurasaki.cs.meta",
+      "sha256": "5BF4DB15DCB697A184449955281A6479057EEB8DBF251501321A8B768B7F20D2"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/RemoteMurasaki.prefab",
+      "sha256": "1305886FC7EDBB15E6072372F44815DF43C5002006102A5E26D7841B6C04E04C"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/RemoteMurasaki.prefab.meta",
+      "sha256": "BAD11665F92290A0E9835F0D07EBE6FA7D5EFDCAA28F0181669C8BAD766123AB"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "5518838323C453F9AF70A8BABAAFAFB9CE3327C264DE0D1F298E808C608EAA31"
+    },
+    {
+      "path": "Tools/AddRemoteMurasakiArea.cs",
+      "sha256": "11C92853F756480AAC76B3DBA0278C28D3A1AE74F8FC7835B664E6CF80E1C0DA"
+    },
+    {
+      "path": "Tools/VerifyRemoteMurasakiArea.cs",
+      "sha256": "DE0B2DEF82DC6170E8B11E179DF64420DB1CB91863E7273729CD70B0CA19453F"
+    },
+    {
+      "path": "README.md",
+      "sha256": "2840F4DB0124EAC2290E04A70C194A201F8210DD49514517DFEC323BB5EA75A0"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteMurasakiArea/Damage-playtest.json",
+      "sha256": "DC7E01CC7EE1D10FCA173430760F72582D417CAA4579C4707B7C74A45A8E05E7"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteMurasakiArea/Editor-checks.json",
+      "sha256": "2738B1C06C35258ED9B8944659CB613529A1DC1296D97EBE6C89B4207DD80EF4"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteMurasakiArea/Murasaki-playtest.json",
+      "sha256": "902EDE75B907ED278D52B0033B0DDBB50E6A87F6120F76CAB5BEB2CDD746EE31"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteMurasakiArea/Remote-murasaki-warning.png",
+      "sha256": "22B29F68E47477F1EA9DFF95F686EB96098E8BF56C3340F460130D3422C72D9E"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteMurasakiArea/RemoteMurasakiArea-playtest.json",
+      "sha256": "1E5BA80A9522AD43BF890A11FD7B96D1FDBC8BDBE6E761CC130DC317B5360A45"
+    }
+  ]
+}
