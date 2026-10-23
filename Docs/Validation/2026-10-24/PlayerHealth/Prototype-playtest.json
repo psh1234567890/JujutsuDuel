@@ -1,0 +1,107 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Play-mode integration checks through synthetic Input System devices",
+  "checks": [
+    {
+      "name": "scene_references",
+      "passed": true
+    },
+    {
+      "name": "play_restart_restores_training_health",
+      "passed": true,
+      "health": 100
+    },
+    {
+      "name": "play_restart_restores_player_health_and_hud",
+      "passed": true,
+      "health": 100
+    },
+    {
+      "name": "play_restart_restores_energy",
+      "passed": true,
+      "energy": 100
+    },
+    {
+      "name": "play_restart_clears_ao",
+      "passed": true
+    },
+    {
+      "name": "play_restart_clears_aka_and_preserves_both_hand_references",
+      "passed": true
+    },
+    {
+      "name": "play_restart_clears_murasaki_and_preserves_fusion_references",
+      "passed": true
+    },
+    {
+      "name": "play_restart_clears_dash_and_preserves_resource_reference",
+      "passed": true
+    },
+    {
+      "name": "movement_W",
+      "passed": true,
+      "speed": 5.50000048,
+      "directionDot": 1.0
+    },
+    {
+      "name": "movement_A",
+      "passed": true,
+      "speed": 5.4997077,
+      "directionDot": 0.9992452
+    },
+    {
+      "name": "movement_S",
+      "passed": true,
+      "speed": 5.499999,
+      "directionDot": 1.0
+    },
+    {
+      "name": "movement_D",
+      "passed": true,
+      "speed": 5.499709,
+      "directionDot": 0.999247432
+    },
+    {
+      "name": "movement_W+D",
+      "passed": true,
+      "speed": 5.499854,
+      "directionDot": 0.9996242
+    },
+    {
+      "name": "release_stops_movement",
+      "passed": true,
+      "drift": 0.0
+    },
+    {
+      "name": "wall_collision",
+      "passed": true,
+      "x": 12.2100248
+    },
+    {
+      "name": "dummy_collision",
+      "passed": true,
+      "z": 3.06
+    },
+    {
+      "name": "mouse_aim",
+      "passed": true,
+      "facingDot": 1.0,
+      "markerError": 0.00115166511
+    },
+    {
+      "name": "camera_follow",
+      "passed": true,
+      "followError": 0.00113434577
+    },
+    {
+      "name": "grounded",
+      "passed": true,
+      "y": 0.0399998426
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "frames": 3160
+    }
+  ]
+}

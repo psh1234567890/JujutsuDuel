@@ -9,6 +9,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private RectTransform fill;
         [SerializeField] private TMPro.TMP_Text healthLabel;
         [SerializeField] private TMPro.TMP_Text statusLabel;
+        [SerializeField] private string aliveLabel = "DUMMY";
 
         private void OnEnable()
         {
@@ -42,7 +43,7 @@ namespace JujutsuDuel.Prototype
 
             if (statusLabel != null)
             {
-                statusLabel.text = targetHealth.IsDefeated ? "DEFEATED" : "DUMMY";
+                statusLabel.text = targetHealth.IsDefeated ? "DEFEATED" : aliveLabel;
             }
         }
     }

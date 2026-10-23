@@ -52,6 +52,17 @@ results.Add(new
 });
 
 var trainingEnergy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
+var playerHealth = player.GetComponent<JujutsuDuel.Prototype.Health>();
+results.Add(new
+{
+    name = "play_restart_restores_player_health_and_hud",
+    passed = playerHealth != null && playerHealth.CurrentHealth == 100 && !playerHealth.IsDefeated
+        && GameObject.Find("Prototype HUD/Player Health/Health Value")
+            .GetComponent<TMPro.TMP_Text>().text == "100 / 100"
+        && GameObject.Find("Prototype HUD/Player Health/Status")
+            .GetComponent<TMPro.TMP_Text>().text == "PLAYER",
+    health = playerHealth == null ? -1 : playerHealth.CurrentHealth
+});
 results.Add(new
 {
     name = "play_restart_restores_energy",

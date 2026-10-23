@@ -1,0 +1,224 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "21cb738045115654b2eb43fbd420124012aaf2e1",
+  "unity": "6000.5.5f1",
+  "stage": "Player Health, damage reception, visual reaction, CombatMotion and independent HUD; match lifecycle is pending",
+  "totalChecks": 370.0,
+  "passed": 370.0,
+  "failed": 0,
+  "method": "Each suite was the first eval_file in a fresh Play session; real prefab attacks on the scene player plus synthetic Input System and isolated physics/API probes",
+  "reports": [
+    {
+      "report": "PlayerHealth-playtest.json",
+      "count": 25,
+      "passed": 25,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:48:59.6394221Z"
+    },
+    {
+      "report": "Prototype-playtest.json",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:49:17.7734378Z"
+    },
+    {
+      "report": "Damage-playtest.json",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:49:36.5785009Z"
+    },
+    {
+      "report": "RemoteFusion-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:49:51.8587521Z"
+    },
+    {
+      "report": "RemoteMurasakiArea-playtest.json",
+      "count": 23,
+      "passed": 23,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:50:04.6064442Z"
+    },
+    {
+      "report": "AkaKnockback-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:50:19.9442043Z"
+    },
+    {
+      "report": "AoPull-playtest.json",
+      "count": 28,
+      "passed": 28,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:50:36.1108917Z"
+    },
+    {
+      "report": "Ao-playtest.json",
+      "count": 37,
+      "passed": 37,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:51:05.1996453Z"
+    },
+    {
+      "report": "Aka-playtest.json",
+      "count": 36,
+      "passed": 36,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:51:29.5825465Z"
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:51:48.6822081Z"
+    },
+    {
+      "report": "Dash-playtest.json",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:52:11.4392601Z"
+    },
+    {
+      "report": "Combat-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:52:31.3777623Z"
+    },
+    {
+      "report": "Energy-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:52:48.0792075Z"
+    }
+  ],
+  "notes": [
+    "Player HP 100 to 60 by enemy Ao, to 20 by Aka, to 0 by Murasaki; actual last loss capped at 20.",
+    "Player pulled approximately 0.6m and pushed 3m through the existing CharacterController.",
+    "Existing Health, reaction and CombatMotion reused; only HUD alive label made configurable.",
+    "Scene changed through Unity Editor APIs; scene GUID, previous object references and all spell prefabs preserved.",
+    "25 new player health checks plus one new Play-reentry reset check; full existing 344 checks rerun successfully.",
+    "All HP, damage and movement values remain provisional."
+  ],
+  "limitations": [
+    "Health reception and presentation only; not the full health/result/restart stage",
+    "KO control lock, winner display and in-game restart are not implemented yet",
+    "Stored training dummy does not attack; temporary verification opponent is not saved",
+    "Not Unity Test Runner counts",
+    "No physical input feel assessment, standalone build, two-player local duel or online verification"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/DummyHealthBar.cs",
+      "sha256": "E15E1D172D3D9DDA3CDCD1776D2C17026204210D6BE4B0C7EC2C3D34396AC5CA"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/Health.cs",
+      "sha256": "0B7E47C45769028A4E509A80C77ECA5C98B7FA3121241AB53A06BDEDD25B6795"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DummyHitReaction.cs",
+      "sha256": "150E1D423F597F51866366ACF97506F4F98AB49B723821C39849352DA151DBB3"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatMotion.cs",
+      "sha256": "C37EFA6785727D4E3624F09D23EBB66AC01489DDE04D72782471F372AF234327"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "132107F18AD823B3A176939EA22837479670FA78834F4D68B79FA682FF216F8B"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity.meta",
+      "sha256": "35FD782B5F31057103D135AD595BC277EB039D15F3442220064FFB33DE380D27"
+    },
+    {
+      "path": "Tools/AddPlayerHealth.cs",
+      "sha256": "89E3491366A4004E235643AFC5A1ED0B12798E52C2A2BE3B26D47A0848A6D361"
+    },
+    {
+      "path": "Tools/VerifyPlayerHealth.cs",
+      "sha256": "ADF267D8A44C5B15DBBCBF9DB6C13A797EC32E48B3A78B48775D36B477C8AA34"
+    },
+    {
+      "path": "Tools/VerifyPrototype.cs",
+      "sha256": "663CE182B2C6C5CD680F366F1700A09986200FDED4F561B2C35B79430098E5DF"
+    },
+    {
+      "path": "README.md",
+      "sha256": "62AE3B93BE0D11CA164DF108274D85E9BFF7BFC8D67C514E81DE0B576F5D9D6F"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Aka-playtest.json",
+      "sha256": "AB65FAEDBC6B957A84F8F8B2748C09F56B6F1BA2F65E7CBB679B80FDE12E7442"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/AkaKnockback-playtest.json",
+      "sha256": "68B8371AF923FD6D9D93110C233929852F0657842BA419ADB0B85C7344AA450D"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Ao-playtest.json",
+      "sha256": "7209AF42DA25B80615C6FFF20DD540BF9CD6DE745B973070C37582D1C1BC8843"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/AoPull-playtest.json",
+      "sha256": "8FCD2E8247D38F1E0000A985920BEB32A5E7EC3EA166E621B438C091E31951F4"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Combat-playtest.json",
+      "sha256": "1ACAE9B42B14527CB3DB3AB3B3150EF897579114A8D49B3DD2A5BDC4CECDDDEF"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Damage-playtest.json",
+      "sha256": "1AD3CE1CAA123BF6B93582B8701B5A5EEA6444F44884CE0FD8BC06E9E4AA125A"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Dash-playtest.json",
+      "sha256": "5DA64FA900F764505B01F2D2D404FBA5624F1CE8638F645000171B240D4279A9"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Editor-checks.json",
+      "sha256": "6AD49FF1C2290CD1FAC80F21255B16B00628E51460B485286FAE9A5E938ECAB7"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Energy-playtest.json",
+      "sha256": "7AC0D1AE07E8B4592E807A61AC43D7CC55F7B8DD4CE7325608EFB2AB116CEA26"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Murasaki-playtest.json",
+      "sha256": "868B74256E19F21B8A55501F5FE06323082AB7A8092121C848F59B87A841ECBC"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Player-health-damaged.png",
+      "sha256": "68310EAA4425CA591AF08E64B32F36D56F64818412B90A32C3F94E7BAE338DC9"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Player-health-defeated.png",
+      "sha256": "508A248B35C3249BF864B3F18612788B02EB8A57849E00AD46FB038FECA53E53"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/PlayerHealth-playtest.json",
+      "sha256": "194A7F7858DC23B232BCE7D7EA26467536E6AC0AF05BC0BEBD11BD9D3D9B7952"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/Prototype-playtest.json",
+      "sha256": "94D62A6809580F3FA4182DE8CB1C84CD4F016ED7FBEFAA68459E227DC2013361"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/RemoteFusion-playtest.json",
+      "sha256": "5C1D5296CC38CE4AD16B4554B7618D3830652B979CBFFE07D22F39A7C01DFA5A"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PlayerHealth/RemoteMurasakiArea-playtest.json",
+      "sha256": "AF9CE83C315DE31810D9BA0AED35A83865FE3A37C9ADCCE738E32B35F1B3D7C6"
+    }
+  ]
+}
