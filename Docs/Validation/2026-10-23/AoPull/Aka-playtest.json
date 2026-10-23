@@ -1,0 +1,284 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Synthetic Q/E, movement and punch input; isolated prefab/owner boundary probes",
+  "checks": [
+    {
+      "name": "both_start_empty",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 100,
+        "orbs": 0
+      }
+    },
+    {
+      "name": "independent_scene_references",
+      "passed": true,
+      "evidence": "Separate hand components, right anchor, prefab and punch guard are wired."
+    },
+    {
+      "name": "punch_recovery_rejects_aka_without_cost",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": true,
+        "CurrentEnergy": 100
+      }
+    },
+    {
+      "name": "e_creates_aka_at_right_hand_for_25",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 75,
+        "parent": "Aka Hand Anchor"
+      }
+    },
+    {
+      "name": "held_e_does_not_launch_repeat_or_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 75,
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "aka_is_red_and_has_no_contact_collider",
+      "passed": true,
+      "evidence": {
+        "r": 1.0,
+        "g": 0.035,
+        "b": 0.06999998
+      }
+    },
+    {
+      "name": "held_aka_deals_no_contact_damage",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "aka_alone_blocks_basic_punch",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": false,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "aka_alone_blocks_empowered_punch_before_cost",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": false,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "can_create_ao_while_aka_is_held",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "two_distinct_orbs_remain_on_their_own_hands",
+      "passed": true,
+      "evidence": {
+        "separation": 1.3
+      }
+    },
+    {
+      "name": "both_orbs_follow_movement",
+      "passed": true,
+      "evidence": {
+        "distanceX": 1.66334593
+      }
+    },
+    {
+      "name": "can_aim_with_both_hands_full",
+      "passed": true,
+      "evidence": {
+        "facingDot": 0.9991771
+      }
+    },
+    {
+      "name": "both_held_block_punch_without_spending",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": false,
+        "CurrentEnergy": 50
+      }
+    },
+    {
+      "name": "e_launches_same_aka_without_releasing_ao",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "e_during_flight_never_duplicates_or_charges",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "aka_does_not_home_after_aim_changes",
+      "passed": true,
+      "evidence": {
+        "flightDot": 0.999999762
+      }
+    },
+    {
+      "name": "aka_hits_once_for_40_despite_multiple_colliders",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "HitCount": 1,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "can_create_aka_while_ao_is_held",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 25,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "q_launches_only_ao_while_aka_stays_held",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 25,
+        "akaHeld": true
+      }
+    },
+    {
+      "name": "ao_expiry_does_not_remove_held_aka",
+      "passed": true,
+      "evidence": {
+        "orbs": 1
+      }
+    },
+    {
+      "name": "last_25_can_create_other_hand_at_zero",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "same_frame_q_e_launch_both_at_zero_without_extra_orbs",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "same_frame_repeat_in_flight_cannot_duplicate",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "two_flying_spells_hit_independently_once",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20,
+        "HitCount": 2,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "ao_field_expiry_preserves_aka_hit_and_cleanup",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20,
+        "HitCount": 2,
+        "orbs": 0
+      }
+    },
+    {
+      "name": "zero_energy_rejects_both_new_creations",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "orbs": 0
+      }
+    },
+    {
+      "name": "basic_punch_returns_after_both_spells_are_gone",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "HitCount": 3,
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "aka_sweep_stops_at_thin_wall",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "HitCount": 1
+      }
+    },
+    {
+      "name": "aka_ignores_its_owner",
+      "passed": true,
+      "evidence": {
+        "survivesOwnerOverlap": true
+      }
+    },
+    {
+      "name": "aka_range_expiry_cleans_up_miss",
+      "passed": true,
+      "evidence": {
+        "orbs": 0
+      }
+    },
+    {
+      "name": "disabling_one_hand_preserves_other_hand",
+      "passed": true,
+      "evidence": {
+        "orbs": 1
+      }
+    },
+    {
+      "name": "owner_disable_removes_detached_orb",
+      "passed": true,
+      "evidence": {
+        "orbs": 0
+      }
+    },
+    {
+      "name": "shared_last_25_allows_only_one_creation",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "no_spell_leaks_after_owner_destruction",
+      "passed": true,
+      "evidence": {
+        "orbs": 0
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 4472
+      }
+    }
+  ]
+}

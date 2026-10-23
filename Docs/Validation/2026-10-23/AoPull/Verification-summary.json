@@ -1,0 +1,142 @@
+{
+  "date": "2026-10-23",
+  "sourceBaseCommit": "bcc841e77cfd4f40897f838cf08c962b5a0ad614",
+  "unity": "6000.5.5f1",
+  "cli": "1.0.0-beta.13",
+  "totalChecks": 275.0,
+  "passed": 275.0,
+  "failed": 0,
+  "reports": [
+    {
+      "report": "Aka-playtest.json",
+      "count": 36,
+      "passed": 36,
+      "failed": 0
+    },
+    {
+      "report": "Ao-playtest.json",
+      "count": 37,
+      "passed": 37,
+      "failed": 0
+    },
+    {
+      "report": "AoPull-playtest.json",
+      "count": 28,
+      "passed": 28,
+      "failed": 0
+    },
+    {
+      "report": "Combat-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0
+    },
+    {
+      "report": "Damage-playtest.json",
+      "count": 34,
+      "passed": 34,
+      "failed": 0
+    },
+    {
+      "report": "Dash-playtest.json",
+      "count": 31,
+      "passed": 31,
+      "failed": 0
+    },
+    {
+      "report": "Energy-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0
+    },
+    {
+      "report": "Prototype-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0
+    }
+  ],
+  "method": "Fresh Play-mode sessions: real spell requests, synthetic Input System devices, isolated physics probes; not Unity Test Runner",
+  "limitations": [
+    "Physical keyboard/mouse feel not manually checked",
+    "Standalone build not run",
+    "No multiplayer or network synchronization check",
+    "Player-versus-player pull not implemented"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/SpellOrb.cs",
+      "sha256": "060E9584B7684FEBE900DB2AFF42D06A695407BF24024EF27F58C26829D6CD8C"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/AoOrb.prefab",
+      "sha256": "EF3FF012BC5DD93F89C738086A3536E5493FBBD11246F18FE7CAEDFD8D62FB7B"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "A3DF7C82F4473769613472EDBE88891EA39D3F815EB532BB675F74B2AC7580A5"
+    },
+    {
+      "path": "Tools/AddAoPull.cs",
+      "sha256": "374B6AA772E92E2747F2CED4D931CA888691BFB621DF5F6E7646B0CD67E8FE2A"
+    },
+    {
+      "path": "Tools/VerifyAoPull.cs",
+      "sha256": "86A49837764714BA23B87A0DAAEC5F525D92EF68D3F8106BD5AD63051D51FD85"
+    },
+    {
+      "path": "README.md",
+      "sha256": "6CE09D61150CF794189369490E3C3D5273EE17E73DDAFA7EDAD0E5A8B5735C39"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Aka-playtest.json",
+      "sha256": "BA6FD62037017E8CC845EACAC9AC022F8405FF6E1558A57F9DA496F6552DD88B"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Ao-playtest.json",
+      "sha256": "AA3968684A3CBB19610FDC2AA47DE5AA3F1974EB8750EE3F03EFA7E765C67608"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Ao-pull-dummy.png",
+      "sha256": "9AFF15349CE3C1E4523039777090A1D48A2573BBAF227404A00452F2C0F99C67"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/AoPull-playtest.json",
+      "sha256": "D78A7E322ABA75830B00708BBB50C97B0799C601407649B6BE4AE61A5D7EFD54"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Combat-playtest.json",
+      "sha256": "29522724511CEBA198FE3B24DA6D6EF92C0CFBA25DD66AF9548AEC6AC5A458EF"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Damage-playtest.json",
+      "sha256": "8954C232800A01655E49B283800535667B48B6C01A1A529FE59F49A9915EAA34"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Dash-playtest.json",
+      "sha256": "7ACE03A3EF36EC0738FD3D3F8C0F92F81456FCC74E4CC3D5123D714B2C0447BC"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Editor-checks.json",
+      "sha256": "A21C81441292B63E35E0E406DC945DF36F17FA6D2242BAD58E27426FB9933C8D"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Energy-playtest.json",
+      "sha256": "1632ABFDE31A34DB20000379044782598A9C1D3ED7BA6C7DB2A0D0B56C7533D4"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Murasaki-playtest.json",
+      "sha256": "EC6D607603BDF598A922DE1BCE77DCBBAAAD3ADD10F25A593077E0626919A634"
+    },
+    {
+      "path": "Docs/Validation/2026-10-23/AoPull/Prototype-playtest.json",
+      "sha256": "9CA1CDEBE1935ED297DE1B206F64E49CB26FD9F5C73B91CCE7C09F136A157B60"
+    }
+  ]
+}

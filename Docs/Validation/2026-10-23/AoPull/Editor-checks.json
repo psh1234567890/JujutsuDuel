@@ -1,0 +1,78 @@
+{
+  "method": "Native Unity Pipeline scene/console commands after successful editor.playmode stop",
+  "scene": {
+    "success": true,
+    "command": "command scene",
+    "data": {
+      "command": "scene",
+      "parameters": {},
+      "result": {
+        "count": 1,
+        "scenes": [
+          {
+            "name": "Prototype",
+            "path": "Assets/Scenes/Prototype.unity",
+            "isLoaded": true,
+            "isDirty": false,
+            "isActive": true,
+            "rootCount": 8
+          }
+        ]
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "console": {
+    "success": true,
+    "command": "command console",
+    "data": {
+      "command": "console",
+      "parameters": {},
+      "result": {
+        "entries": [],
+        "cursor": 16,
+        "session": "c2ee3c6dd8594f8aa56e68e5c8c1e8d5",
+        "returned": 0,
+        "dropped": false,
+        "reset": false,
+        "counts": {
+          "error": 0,
+          "warn": 6,
+          "log": 10
+        },
+        "groundTruth": {
+          "sampledUtc": "2026-10-23T11:19:26.5956158Z",
+          "ageMs": 26,
+          "compilationFailed": false,
+          "compiling": false,
+          "consoleErrors": 0,
+          "consoleWarnings": 1,
+          "consoleLogs": 1,
+          "seeded": true
+        }
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "playModeStopped": true,
+  "runInBackground": false,
+  "runInBackgroundRestored": true,
+  "compilationFailed": false,
+  "notes": [
+    "Run In Background restored to the project's original off value by editor.playmode set_run_in_background --enable false.",
+    "Repeated Roslyn eval calls can fail with an illegal-byte-sequence diagnostic in this Pipeline environment. Tests were run as the first eval_file in fresh Play sessions; final state used native scene and console commands.",
+    "The diagnostic is from dynamic evaluation, not a project script compilation failure."
+  ]
+}

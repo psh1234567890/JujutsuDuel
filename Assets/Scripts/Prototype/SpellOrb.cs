@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace JujutsuDuel.Prototype
@@ -12,7 +13,12 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.01f)] private float radius = 0.24f;
         [Tooltip("Time left at a flight impact. Zero preserves immediate removal for other spells.")]
         [SerializeField, Min(0f)] private float persistenceDuration;
+        [Tooltip("Horizontal pull range while persistent. Zero disables attraction.")]
+        [SerializeField, Min(0f)] private float pullRadius;
+        [Tooltip("Maximum horizontal pull speed in metres per second.")]
+        [SerializeField, Min(0f)] private float pullSpeed;
 
+        private readonly HashSet<Health> pulledTargets = new HashSet<Health>();
         private Transform owner;
         private Vector3 direction;
         private float distanceRemaining;
@@ -111,6 +117,81 @@ namespace JujutsuDuel.Prototype
                 finished = true;
                 Destroy(gameObject);
             }
+        }
+
+        private void FixedUpdate()
+        {
+            if (!IsPersistent || Time.time >= persistentUntil || pullRadius <= 0f || pullSpeed <= 0f
+                || owner == null || !owner.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            pulledTargets.Clear();
+            float step = pullSpeed * Mathf.Min(Time.fixedDeltaTime, persistentUntil - Time.time);
+
+            foreach (Collider candidate in Physics.OverlapSphere(transform.position, pullRadius,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                var target = candidate.GetComponentInParent<Health>();
+
+                if (target == null || !target.isActiveAndEnabled || target.IsDefeated
+                    || BelongsToOwner(candidate) || !pulledTargets.Add(target))
+                {
+                    continue;
+                }
+
+                var controller = target.GetComponent<CharacterController>();
+                var body = target.GetComponent<Rigidbody>();
+                Vector3 center = controller != null && controller.enabled
+                    ? controller.bounds.center : target.transform.position + Vector3.up;
+                Vector3 offset = transform.position - center;
+                offset.y = 0f;
+                float distance = offset.magnitude;
+
+                if (distance <= 0.001f || distance > pullRadius || !HasPullSight(target, center))
+                {
+                    continue;
+                }
+
+                Vector3 displacement = offset / distance * Mathf.Min(step, distance);
+
+                if (controller != null)
+                {
+                    if (controller.enabled)
+                    {
+                        controller.Move(displacement);
+                    }
+                }
+                else if (body != null && body.isKinematic && body.detectCollisions)
+                {
+                    // Kinematic MovePosition alone can tunnel through walls; sweep its real collider.
+                    float travel = displacement.magnitude;
+                    if (body.SweepTest(displacement.normalized, out RaycastHit hit, travel + 0.01f,
+                        QueryTriggerInteraction.Ignore))
+                    {
+                        travel = Mathf.Min(travel, Mathf.Max(0f, hit.distance - 0.01f));
+                    }
+
+                    body.MovePosition(body.position + displacement.normalized * travel);
+                }
+            }
+        }
+
+        private bool HasPullSight(Health target, Vector3 targetCenter)
+        {
+            Vector3 offset = transform.position - targetCenter;
+            foreach (RaycastHit hit in Physics.RaycastAll(targetCenter, offset.normalized,
+                offset.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (!BelongsToOwner(hit.collider) && !hit.transform.IsChildOf(target.transform)
+                    && hit.collider.GetComponentInParent<Health>() == null)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private bool BelongsToOwner(Collider candidate)
