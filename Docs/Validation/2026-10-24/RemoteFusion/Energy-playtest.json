@@ -1,0 +1,191 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Play-mode integration through synthetic Input System devices",
+  "checks": [
+    {
+      "name": "energy_scene_references",
+      "passed": true,
+      "evidence": "Punch and HUD reference the same player resource."
+    },
+    {
+      "name": "starts_full_with_visible_hud",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 100,
+        "label": "100 / 100",
+        "width": 288.0
+      }
+    },
+    {
+      "name": "shift_alone_does_not_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 100,
+        "IsAttacking": false
+      }
+    },
+    {
+      "name": "outside_view_click_does_not_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 100,
+        "IsAttacking": false
+      }
+    },
+    {
+      "name": "basic_punch_stays_free_and_does_not_upgrade_mid_swing",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 80,
+        "CurrentEnergy": 100,
+        "IsEmpowered": false
+      }
+    },
+    {
+      "name": "disabled_punch_does_not_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 100
+      }
+    },
+    {
+      "name": "empowered_start_spends_before_hit",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 80,
+        "CurrentHealth": 80,
+        "IsEmpowered": true
+      }
+    },
+    {
+      "name": "empowered_damage_is_35_even_after_shift_release",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 45,
+        "HitCount": 2,
+        "CurrentEnergy": 80
+      }
+    },
+    {
+      "name": "empowered_fist_has_feedback",
+      "passed": true,
+      "evidence": {
+        "red": 1.0,
+        "blue": 0.119999953
+      }
+    },
+    {
+      "name": "energy_hud_tracks_spending",
+      "passed": true,
+      "evidence": {
+        "label": "80 / 100",
+        "ratio": 0.8
+      }
+    },
+    {
+      "name": "busy_punch_does_not_spend_again",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 80
+      }
+    },
+    {
+      "name": "holding_does_not_repeat_or_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 80,
+        "CurrentHealth": 45
+      }
+    },
+    {
+      "name": "fist_feedback_restores",
+      "passed": true,
+      "evidence": "The fist property block returns to its original state."
+    },
+    {
+      "name": "right_shift_also_empowers",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 60,
+        "CurrentHealth": 10
+      }
+    },
+    {
+      "name": "miss_still_spends_once",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 40,
+        "CurrentHealth": 10
+      }
+    },
+    {
+      "name": "wall_blocks_damage_but_start_costs_energy",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 20,
+        "CurrentHealth": 10
+      }
+    },
+    {
+      "name": "exact_remaining_cost_can_be_spent",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "label": "0 / 100"
+      }
+    },
+    {
+      "name": "empty_empowered_request_is_rejected_without_basic_fallback",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "CurrentHealth": 10,
+        "IsAttacking": false
+      }
+    },
+    {
+      "name": "rejection_has_hud_feedback",
+      "passed": true,
+      "evidence": {
+        "status": "NEED ENERGY"
+      }
+    },
+    {
+      "name": "basic_punch_still_works_at_zero_energy",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "CurrentHealth": 0,
+        "HitCount": 4
+      }
+    },
+    {
+      "name": "no_unrequested_regeneration",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "partial_budget_rejects_overspend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 15
+      }
+    },
+    {
+      "name": "invalid_cost_cannot_add_energy",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 15
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 2258
+      }
+    }
+  ]
+}

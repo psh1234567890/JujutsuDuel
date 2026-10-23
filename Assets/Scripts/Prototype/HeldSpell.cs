@@ -22,8 +22,8 @@ namespace JujutsuDuel.Prototype
 
         private SpellOrb orb;
 
-        public SpellOrb ActiveOrb => orb;
-        public SpellState State => orb == null ? SpellState.Empty
+        public SpellOrb ActiveOrb => orb != null && orb.IsAvailable ? orb : null;
+        public SpellState State => ActiveOrb == null ? SpellState.Empty
             : orb.IsPersistent ? SpellState.Persistent
             : orb.IsLaunched ? SpellState.Flying : SpellState.Holding;
 

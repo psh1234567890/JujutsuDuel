@@ -1,0 +1,214 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "e73e1689d6b55b0ee63c12b7e1af6588588af429",
+  "unity": "6000.5.5f1",
+  "stage": "Same-owner persistent Ao plus later launched Aka remote fusion; existing hand fusion retained",
+  "totalChecks": 344.0,
+  "passed": 344.0,
+  "failed": 0,
+  "method": "Each suite was the first eval_file in a fresh Play session; real synthetic Input System and isolated physics/API probes",
+  "reports": [
+    {
+      "report": "RemoteFusion-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:35:38.6494200Z"
+    },
+    {
+      "report": "RemoteMurasakiArea-playtest.json",
+      "count": 23,
+      "passed": 23,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:35:51.0130477Z"
+    },
+    {
+      "report": "AkaKnockback-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:36:05.4456176Z"
+    },
+    {
+      "report": "AoPull-playtest.json",
+      "count": 28,
+      "passed": 28,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:36:21.4118942Z"
+    },
+    {
+      "report": "Ao-playtest.json",
+      "count": 37,
+      "passed": 37,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:36:49.9804375Z"
+    },
+    {
+      "report": "Aka-playtest.json",
+      "count": 36,
+      "passed": 36,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:37:13.7397515Z"
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:37:32.2933594Z"
+    },
+    {
+      "report": "Damage-playtest.json",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:39:57.1653282Z"
+    },
+    {
+      "report": "Dash-playtest.json",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:40:19.3725114Z"
+    },
+    {
+      "report": "Combat-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:40:39.8022144Z"
+    },
+    {
+      "report": "Energy-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:40:57.1615136Z"
+    },
+    {
+      "report": "Prototype-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:41:15.5089383Z"
+    }
+  ],
+  "notes": [
+    "Standalone Aka damage case now waits for Ao expiry, with one added check; expectations preserved.",
+    "First batch stopped on that outdated fixture; remaining five suites passed after the fixture update. No gameplay changes between the successful runs.",
+    "Historical Pipeline errors contain the initial dynamic-evaluation encoding exception and resolved GetInstanceID compiler diagnostics. Final native groundTruth has zero console errors.",
+    "All balance and contact timing values are provisional; Ao must be persistent before Aka launch frame."
+  ],
+  "limitations": [
+    "Not Unity Test Runner counts",
+    "No physical input feel assessment",
+    "No standalone build or online verification",
+    "Player health, match result/restart and Sukuna attacks are still pending"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/SpellOrb.cs",
+      "sha256": "7D9BA5FFA6AD959A0D93451764733156B11FBBEB7CA2028CE3184B311491D4CD"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/HeldSpell.cs",
+      "sha256": "3F14FB73C3B1055914566FAEC0476D4D05B1617EAE7C68D9EA3A3397C27AC256"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/AoOrb.prefab",
+      "sha256": "DEFAC5FCFE9A51832D27D26C6AA1CAB1CF20B41A95B1A808F119C08C4C888FB7"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/AkaOrb.prefab",
+      "sha256": "91D88795EB876A93568980645C332911ED8B2E0EF2FED0ACBE41965546CF9457"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/MurasakiOrb.prefab",
+      "sha256": "838D66B76002B131965FD985D8801EEE54591A58BFB430BC2CBBFB709233887C"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/RemoteMurasaki.prefab",
+      "sha256": "1305886FC7EDBB15E6072372F44815DF43C5002006102A5E26D7841B6C04E04C"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "5518838323C453F9AF70A8BABAAFAFB9CE3327C264DE0D1F298E808C608EAA31"
+    },
+    {
+      "path": "Tools/AddRemoteFusion.cs",
+      "sha256": "4F020BBEF6E5DD9B647FCB87ACDCACDF9B982DD46C86C3B4965F10E0B82692CF"
+    },
+    {
+      "path": "Tools/VerifyRemoteFusion.cs",
+      "sha256": "6B4030DC4D928FEC7C731A24D1BC13E41E9423AF517C978420A06F7EED2AE98E"
+    },
+    {
+      "path": "Tools/RunPlayVerification.ps1",
+      "sha256": "E17C9B4FA00EA15A504652C67132B534273348AF6AED4074FA7749713D4D1345"
+    },
+    {
+      "path": "Tools/VerifyDamage.cs",
+      "sha256": "5A9C5FF6A0E4E72B09EB345BB4CD378ED361BB24E5EC1899EB042E6981ACCBC4"
+    },
+    {
+      "path": "README.md",
+      "sha256": "3BBD844C575B530B4C7D28F40B0EDD301D413295CF6F56C9EC471A360D9DBDDB"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Aka-playtest.json",
+      "sha256": "85BECAD99D5C717EC6B8CFF783D12F91666DFCB53982C56CDD315BA1EEC4F6BB"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/AkaKnockback-playtest.json",
+      "sha256": "F3A66DFFDAF6C0F9BAE226A50764F93674EE2E47C223388EC7F69A2FD6E9D2AC"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Ao-playtest.json",
+      "sha256": "55A0974F75B40FA35AD3AE54180024F7C4E69FE93CF3961A619E2D0B7A2F0587"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/AoPull-playtest.json",
+      "sha256": "683E96500BE6AB60B343B273CEA58BE56A3DF6499E68C1E6EA5DF9D70158A926"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Combat-playtest.json",
+      "sha256": "AC34DB607F04172356FEA5AF7E9484B39F9507567E595F8BE93EFE0847098A19"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Damage-playtest.json",
+      "sha256": "C080A32507D34AA3EAC7EBAA85C5A4147DA31AFC1554332E88FC68FF33022CDC"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Dash-playtest.json",
+      "sha256": "FBF748200C7FDCA3CD7B2BA042909E7742852C7D52E0E16F42D7F7AEE7004063"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Editor-checks.json",
+      "sha256": "41A64D7D4D4E99E0469FBB8555B76626BA1700CE7A6F3D2EDB90A213F7D92097"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Energy-playtest.json",
+      "sha256": "1D9F0CD05114D7D4492FB6F93E2BCDBBDA24C59AE857C23F487A19B8990A355F"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Murasaki-playtest.json",
+      "sha256": "1E8E11361B3DC94FA6DD3A8E1E41223F95288B20DD7602AAEDEAFDF6FA6DFEB2"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Prototype-playtest.json",
+      "sha256": "790BD000066C13FFF147FB434CF73FA1FFB24D1756BA7B7CF518C089427315CD"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/Remote-fusion-warning.png",
+      "sha256": "EDD38991142FCE39FD92601876AE193D54BCF972FF29D69D8B6D8C0E65B4B362"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/RemoteFusion-playtest.json",
+      "sha256": "0C979A5DEE8D2BECF598B8A1F4F614FF7BECE6523D7594F45B1D8DDFE747A1F3"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/RemoteFusion/RemoteMurasakiArea-playtest.json",
+      "sha256": "4E41618EFBF30769F5CBBF66B1EBF406A9B5BC36B3E5F388A47E8712BA565984"
+    }
+  ]
+}

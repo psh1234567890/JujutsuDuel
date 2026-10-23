@@ -55,6 +55,9 @@ MonoBehaviour:
   pullSpeed: 0
   knockbackDistance: 3
   knockbackDuration: 0.2
+  fusionContactRadius: 0
+  fusionRange: {fileID: 0}
+  remoteFusionPrefab: {fileID: 9156583450951680961, guid: c769e9950e57c6b43abcd7a4b4d25a1e, type: 3}
 --- !u!1 &8920531819233217950
 GameObject:
   m_ObjectHideFlags: 0

@@ -149,6 +149,11 @@ System.Collections.IEnumerator Verify()
             && health.CurrentHealth == 5 && reaction.HitCount == 3,
             new { events = accepted.Count, health.CurrentHealth, reaction.HitCount });
 
+        // This case measures standalone Aka damage; remote fusion has its own integration suite.
+        yield return new WaitForSeconds(3.1f);
+        Check("ao_expires_before_standalone_aka_overkill_case", ao.ActiveOrb == null
+            && health.CurrentHealth == 5 && accepted.Count == 3,
+            new { health.CurrentHealth, events = accepted.Count });
         aka.TryToggle(dummy.transform.position);
         aka.TryToggle(dummy.transform.position);
         yield return new WaitForSeconds(0.9f);

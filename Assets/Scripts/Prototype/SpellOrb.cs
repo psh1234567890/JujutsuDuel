@@ -20,6 +20,10 @@ namespace JujutsuDuel.Prototype
         [Tooltip("Horizontal push distance on accepted damage. Zero disables knockback.")]
         [SerializeField, Min(0f)] private float knockbackDistance;
         [SerializeField, Min(0f)] private float knockbackDuration;
+        [Tooltip("Contact radius for a persistent Ao's fusion volume. Zero disables fusion.")]
+        [SerializeField, Min(0f)] private float fusionContactRadius;
+        [SerializeField] private LineRenderer fusionRange;
+        [SerializeField] private RemoteMurasaki remoteFusionPrefab;
 
         private readonly HashSet<Health> pulledTargets = new HashSet<Health>();
         private Transform owner;
@@ -28,9 +32,13 @@ namespace JujutsuDuel.Prototype
         private bool finished;
         private float persistentUntil;
         private AttackContext attack;
+        private bool consumed;
+        private int launchedFrame;
+        private int persistentFrame;
 
         public bool IsLaunched { get; private set; }
         public bool IsPersistent { get; private set; }
+        public bool IsAvailable => !consumed && isActiveAndEnabled && gameObject.activeInHierarchy;
 
         public void Initialize(Transform ownerTransform)
         {
@@ -55,6 +63,7 @@ namespace JujutsuDuel.Prototype
             attack = AttackContext.Create(owner, attackKind, damage, direction);
             distanceRemaining = maximumDistance;
             IsLaunched = true;
+            launchedFrame = Time.frameCount;
             transform.SetParent(null, true);
             transform.rotation = Quaternion.LookRotation(direction);
 
@@ -71,10 +80,7 @@ namespace JujutsuDuel.Prototype
                 return;
             }
 
-            if (TryOverlap(transform.position, out Collider initialHit))
-            {
-                Impact(initialHit);
-            }
+            ResolveOverlap();
         }
 
         private void Update()
@@ -96,15 +102,26 @@ namespace JujutsuDuel.Prototype
                 return;
             }
 
-            if (TryOverlap(transform.position, out Collider overlapping))
+            if (ResolveOverlap())
             {
-                Impact(overlapping);
                 return;
             }
 
             float distance = Mathf.Min(speed * Time.deltaTime, distanceRemaining);
 
-            if (TrySweep(transform.position, direction, distance, out Collider hit, out float hitDistance))
+            bool blocked = TrySweep(transform.position, direction, distance,
+                out Collider hit, out float hitDistance);
+            if (TryFindFusion(transform.position, direction, distance, out SpellOrb field,
+                out float fusionDistance)
+                && (!blocked || fusionDistance < hitDistance - 0.0001f
+                    || (Mathf.Abs(fusionDistance - hitDistance) <= 0.0001f
+                        && hit.GetComponentInParent<Health>() != null))
+                && TryFuse(field))
+            {
+                return;
+            }
+
+            if (blocked)
             {
                 // Stop the sphere's center at contact, not at the beginning of this frame.
                 transform.position += direction * hitDistance;
@@ -191,6 +208,125 @@ namespace JujutsuDuel.Prototype
             return owner != null && candidate.transform.IsChildOf(owner);
         }
 
+        private bool ResolveOverlap()
+        {
+            bool blocked = TryOverlap(transform.position, out Collider hit);
+            // Solid geometry wins a simultaneous overlap. Health targets do not hide a touched Ao.
+            if ((!blocked || hit.GetComponentInParent<Health>() != null)
+                && TryFindFusion(transform.position, Vector3.zero, 0f, out SpellOrb field, out _)
+                && TryFuse(field))
+            {
+                return true;
+            }
+
+            if (blocked)
+            {
+                Impact(hit);
+            }
+
+            return blocked;
+        }
+
+        private bool TryFindFusion(Vector3 origin, Vector3 castDirection, float travel,
+            out SpellOrb field, out float contactDistance)
+        {
+            field = null;
+            contactDistance = float.PositiveInfinity;
+            if (attackKind != AttackKind.Aka || remoteFusionPrefab == null || !IsLaunched
+                || finished || !IsAvailable || owner == null || !owner.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            foreach (var candidate in FindObjectsByType<SpellOrb>(FindObjectsSortMode.None))
+            {
+                // Require an established field at launch; simultaneous dual shots stay independent.
+                if (candidate == this || !candidate.IsAvailable || candidate.owner != owner
+                    || candidate.attackKind != AttackKind.Ao || !candidate.IsPersistent
+                    || candidate.persistentFrame >= launchedFrame
+                    || Time.time >= candidate.persistentUntil || candidate.fusionContactRadius <= 0f)
+                {
+                    continue;
+                }
+
+                Vector3 offset = origin - candidate.transform.position;
+                float combinedRadius = radius + candidate.fusionContactRadius;
+                float outside = offset.sqrMagnitude - combinedRadius * combinedRadius;
+                float distance = 0f;
+                if (outside > 0f)
+                {
+                    float along = Vector3.Dot(offset, castDirection);
+                    float discriminant = along * along - outside;
+                    if (travel <= 0f || discriminant < 0f)
+                    {
+                        continue;
+                    }
+
+                    distance = -along - Mathf.Sqrt(discriminant);
+                    if (distance < 0f || distance > travel)
+                    {
+                        continue;
+                    }
+                }
+
+                if (distance >= contactDistance)
+                {
+                    continue;
+                }
+
+                Vector3 contact = origin + castDirection * distance;
+                Vector3 toCenter = candidate.transform.position - contact;
+                bool occluded = false;
+                foreach (var wall in Physics.RaycastAll(contact, toCenter.normalized, toCenter.magnitude,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    if (!BelongsToOwner(wall.collider) && wall.collider.GetComponentInParent<Health>() == null)
+                    {
+                        occluded = true;
+                        break;
+                    }
+                }
+
+                if (!occluded)
+                {
+                    field = candidate;
+                    contactDistance = distance;
+                }
+            }
+
+            return field != null;
+        }
+
+        private bool TryFuse(SpellOrb field)
+        {
+            if (finished || !IsAvailable || field == null || !field.IsAvailable
+                || !field.IsPersistent || Time.time >= field.persistentUntil || field.owner != owner)
+            {
+                return false;
+            }
+
+            var result = Instantiate(remoteFusionPrefab, field.transform.position, Quaternion.identity);
+            if (!result.Initialize(owner))
+            {
+                Destroy(result.gameObject);
+                return false;
+            }
+
+            // Both are retired before another projectile or input request can reuse the field.
+            field.ConsumeForFusion();
+            ConsumeForFusion();
+            return true;
+        }
+
+        private void ConsumeForFusion()
+        {
+            consumed = true;
+            finished = true;
+            IsPersistent = false;
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+
         private bool TryOverlap(Vector3 position, out Collider result)
         {
             result = null;
@@ -255,7 +391,20 @@ namespace JujutsuDuel.Prototype
             if (allowPersistence && persistenceDuration > 0f)
             {
                 IsPersistent = true;
+                persistentFrame = Time.frameCount;
                 persistentUntil = Time.time + persistenceDuration;
+                if (fusionRange != null && fusionContactRadius > 0f)
+                {
+                    fusionRange.enabled = true;
+                    fusionRange.positionCount = 64;
+                    for (int index = 0; index < fusionRange.positionCount; index++)
+                    {
+                        float angle = index * Mathf.PI * 2f / fusionRange.positionCount;
+                        fusionRange.SetPosition(index, new Vector3(transform.position.x
+                            + Mathf.Cos(angle) * fusionContactRadius, 0.03f,
+                            transform.position.z + Mathf.Sin(angle) * fusionContactRadius));
+                    }
+                }
             }
 
             var target = collider.GetComponentInParent<Health>();
