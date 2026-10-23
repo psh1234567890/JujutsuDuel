@@ -51,6 +51,10 @@ MonoBehaviour:
   maximumDistance: 20
   radius: 0.24
   persistenceDuration: 0
+  pullRadius: 0
+  pullSpeed: 0
+  knockbackDistance: 3
+  knockbackDuration: 0.2
 --- !u!1 &8920531819233217950
 GameObject:
   m_ObjectHideFlags: 0

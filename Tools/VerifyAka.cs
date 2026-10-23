@@ -278,7 +278,8 @@ System.Collections.IEnumerator Verify()
             && aka.State == JujutsuDuel.Prototype.SpellState.Empty
             && GameObject.Find("Prototype HUD/Cursed Energy/Status").GetComponent<TMPro.TMP_Text>()
                 .text == "NEED ENERGY", new { energy.CurrentEnergy, orbs = OrbCount() });
-        Place(new Vector3(-4f, 0f, 2.6f), secondTarget.transform.position);
+        // Aka now moves the target; approach its current position before checking punch unlock.
+        Place(secondTarget.transform.position - Vector3.forward * 1.4f, secondTarget.transform.position);
         yield return new WaitForSeconds(0.15f);
         Mouse(true, aim);
         yield return new WaitForSeconds(0.5f);

@@ -1,0 +1,164 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "3a570491466281907f9826d631c93d2097a4f339",
+  "unity": "6000.5.5f1",
+  "cli": "1.0.0-beta.13",
+  "totalChecks": 301.0,
+  "passed": 301.0,
+  "failed": 0,
+  "reports": [
+    {
+      "report": "Aka-playtest.json",
+      "count": 36,
+      "passed": 36,
+      "failed": 0
+    },
+    {
+      "report": "AkaKnockback-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0
+    },
+    {
+      "report": "Ao-playtest.json",
+      "count": 37,
+      "passed": 37,
+      "failed": 0
+    },
+    {
+      "report": "AoPull-playtest.json",
+      "count": 28,
+      "passed": 28,
+      "failed": 0
+    },
+    {
+      "report": "Combat-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0
+    },
+    {
+      "report": "Damage-playtest.json",
+      "count": 34,
+      "passed": 34,
+      "failed": 0
+    },
+    {
+      "report": "Dash-playtest.json",
+      "count": 31,
+      "passed": 31,
+      "failed": 0
+    },
+    {
+      "report": "Energy-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0
+    },
+    {
+      "report": "Prototype-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0
+    }
+  ],
+  "method": "Fresh Play-mode sessions with real combat requests, synthetic Input System devices, isolated physics probes; not Unity Test Runner",
+  "limitations": [
+    "Physical keyboard/mouse feel not manually checked",
+    "Standalone build not run",
+    "Player-versus-player displacement not implemented",
+    "No multiplayer or synchronization verification"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/SpellOrb.cs",
+      "sha256": "8522039DB1F6DE311119A43E602AD6CFEE1898FDE2EFE772C952F163B15FC7C5"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatMotion.cs",
+      "sha256": "C37EFA6785727D4E3624F09D23EBB66AC01489DDE04D72782471F372AF234327"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatMotion.cs.meta",
+      "sha256": "3BFA63377FF0F5DF4487FD0987D16F2C5BD4D5C68AD6CF3B8486A00076C09307"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/AkaOrb.prefab",
+      "sha256": "A0E3C021A1C700A5D9D36C9F8C888B7BCCEAE5B1ECBF1EBEAD352189902E07EE"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "5518838323C453F9AF70A8BABAAFAFB9CE3327C264DE0D1F298E808C608EAA31"
+    },
+    {
+      "path": "Tools/AddAkaKnockback.cs",
+      "sha256": "8AD04090CC84F6C0DCAD656C68FC2BC2BA39C7EB29BB8DC317F9201EE5E3BDC5"
+    },
+    {
+      "path": "Tools/VerifyAkaKnockback.cs",
+      "sha256": "7CEDEC9B208EF55E8695768C601637CF1B27F4D3DD9AA133121608B4BAE95D7E"
+    },
+    {
+      "path": "Tools/VerifyAka.cs",
+      "sha256": "C06E88DB2A7720431ECEBFF494454671254CEFE00C088EA871A8DC2AA19AD5CB"
+    },
+    {
+      "path": "README.md",
+      "sha256": "B8A44607632E55E968F73F7A7E214A88672F63DE4C3C2C80C9197687D7D44ECE"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Aka-knockback.png",
+      "sha256": "06CA8BEE076B6687512C5FF9D6F1064EB357DEB0873E1D0121F400FD3D6BCF18"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Aka-playtest.json",
+      "sha256": "D07FBB74ED4686773A2AAA1D38B9E8C110617FE9EA16A38C780FBC2C51617E55"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/AkaKnockback-playtest.json",
+      "sha256": "9FECD00ADC1217999F047D0A1E62703A0B8F1EED996C2502025500AA7EAD87AA"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Ao-playtest.json",
+      "sha256": "13A87DFDAD7A1F07508D4C4A54811C06C6BD2FE4FD4ED834F38D395010D5A0BD"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/AoPull-playtest.json",
+      "sha256": "5753C519B4C7322CDA4E6A5E617FDEF90AB8BE5224FC327028713DDDA3D4A052"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Combat-playtest.json",
+      "sha256": "EEE7CF6FA6FF26331A2B274326CD3130589D65C1B72F31326F8A885E709D7C76"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Damage-playtest.json",
+      "sha256": "66820B62816CDF592CD0752D441817BB708480DD8FD43586D06FF5D7940690EC"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Dash-playtest.json",
+      "sha256": "D08DB09A26B03127B2C136076A8F08C091883A34A238A9B67D2926C8B8E55FE0"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Editor-checks.json",
+      "sha256": "45DACB19DA71B1212D3FEA3F2A3CD2BE5E21D56BE19F9332DF6C5E5D395B385A"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Energy-playtest.json",
+      "sha256": "5515AC1E6EF1489062AA1064E3F5C509F51A149F21EE3206FD34D4052A0B343A"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Murasaki-playtest.json",
+      "sha256": "3EDF97712CAB1E9CFD7741E4C74F690112E2196B3BC209A61097BCEB7FDA1798"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/AkaKnockback/Prototype-playtest.json",
+      "sha256": "6AAC5AA08F3E83DD1E8E1DCC86A7249C3A0A23749AB8B9F6F1CB35CE62E01333"
+    }
+  ]
+}

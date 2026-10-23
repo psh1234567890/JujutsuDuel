@@ -1,0 +1,229 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Actual Aka lifecycle and isolated Play-mode motion/physics probes",
+  "completed": true,
+  "checks": [
+    {
+      "name": "aka_knockback_settings",
+      "passed": true,
+      "evidence": "Temporary 3m / 0.2s burst; Aka still disappears on impact."
+    },
+    {
+      "name": "AoOrb_has_no_knockback",
+      "passed": true,
+      "evidence": "Other spells do not start a knockback burst."
+    },
+    {
+      "name": "MurasakiOrb_has_no_knockback",
+      "passed": true,
+      "evidence": "Other spells do not start a knockback burst."
+    },
+    {
+      "name": "held_aka_does_not_push",
+      "passed": true,
+      "evidence": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 4.0
+      }
+    },
+    {
+      "name": "flying_aka_does_not_push",
+      "passed": true,
+      "evidence": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 4.0
+      }
+    },
+    {
+      "name": "accepted_hit_starts_gradual_knockback",
+      "passed": true,
+      "evidence": {
+        "partialDistance": 0.899999142,
+        "CurrentHealth": 60
+      }
+    },
+    {
+      "name": "pushes_three_metres_away_from_caster_at_impact",
+      "passed": true,
+      "evidence": {
+        "displacement": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 2.99999714
+        },
+        "expected": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "knockback_keeps_height_and_single_damage_cost",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "HitCount": 1,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "burst_expires_without_drift",
+      "passed": true,
+      "evidence": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 6.999997
+      }
+    },
+    {
+      "name": "diagonal_is_normalized_and_horizontal",
+      "passed": true,
+      "evidence": {
+        "x": 2.121315,
+        "y": 0.0,
+        "z": 2.121315
+      }
+    },
+    {
+      "name": "invalid_request_does_not_start_motion",
+      "passed": true,
+      "evidence": "Zero direction/distance/duration rejected."
+    },
+    {
+      "name": "fast_burst_cannot_cross_thin_wall",
+      "passed": true,
+      "evidence": {
+        "x": 40.0,
+        "y": 0.0,
+        "z": 30.7300014
+      }
+    },
+    {
+      "name": "character_controller_push_respects_wall",
+      "passed": true,
+      "evidence": {
+        "x": 45.0,
+        "y": 0.0,
+        "z": 30.73
+      }
+    },
+    {
+      "name": "disabled_controller_cancels_without_resume",
+      "passed": true,
+      "evidence": {
+        "x": 46.2,
+        "y": 0.0,
+        "z": 30.73
+      }
+    },
+    {
+      "name": "disabled_motion_cancels_without_resume",
+      "passed": true,
+      "evidence": {
+        "x": 50.0,
+        "y": 0.0,
+        "z": 30.5999985
+      }
+    },
+    {
+      "name": "defeat_stops_motion",
+      "passed": true,
+      "evidence": {
+        "x": 50.0,
+        "y": 0.0,
+        "z": 31.1999969
+      }
+    },
+    {
+      "name": "fixed_health_not_teleported",
+      "passed": true,
+      "evidence": {
+        "x": 55.0,
+        "y": 0.0,
+        "z": 30.0
+      }
+    },
+    {
+      "name": "zero_damage_does_not_push",
+      "passed": true,
+      "evidence": {
+        "x": 40.0,
+        "y": 0.0,
+        "z": 45.0
+      }
+    },
+    {
+      "name": "defeated_hit_does_not_push",
+      "passed": true,
+      "evidence": {
+        "x": 45.0,
+        "y": 0.0,
+        "z": 45.0
+      }
+    },
+    {
+      "name": "disabled_health_hit_does_not_push",
+      "passed": true,
+      "evidence": {
+        "x": 50.0,
+        "y": 0.0,
+        "z": 45.0
+      }
+    },
+    {
+      "name": "multiple_colliders_get_one_damage_and_one_burst",
+      "passed": true,
+      "evidence": {
+        "x": 55.0,
+        "y": 0.0,
+        "z": 47.9999924
+      }
+    },
+    {
+      "name": "blocked_shot_deals_no_damage_or_push",
+      "passed": true,
+      "evidence": {
+        "x": 60.0,
+        "y": 0.0,
+        "z": 45.0
+      }
+    },
+    {
+      "name": "long_physics_step_clamps_final_distance",
+      "passed": true,
+      "evidence": {
+        "x": 65.0,
+        "y": 0.0,
+        "z": 33.0
+      }
+    },
+    {
+      "name": "ao_pull_and_knockback_sum_in_one_step",
+      "passed": true,
+      "evidence": {
+        "x": 75.0,
+        "y": 0.0,
+        "z": 1.75
+      }
+    },
+    {
+      "name": "ao_pull_continues_after_burst",
+      "passed": true,
+      "evidence": {
+        "x": 75.0,
+        "y": 0.0,
+        "z": 1.150001
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 1892
+      }
+    }
+  ]
+}

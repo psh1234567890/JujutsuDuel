@@ -17,6 +17,9 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0f)] private float pullRadius;
         [Tooltip("Maximum horizontal pull speed in metres per second.")]
         [SerializeField, Min(0f)] private float pullSpeed;
+        [Tooltip("Horizontal push distance on accepted damage. Zero disables knockback.")]
+        [SerializeField, Min(0f)] private float knockbackDistance;
+        [SerializeField, Min(0f)] private float knockbackDuration;
 
         private readonly HashSet<Health> pulledTargets = new HashSet<Health>();
         private Transform owner;
@@ -142,7 +145,6 @@ namespace JujutsuDuel.Prototype
                 }
 
                 var controller = target.GetComponent<CharacterController>();
-                var body = target.GetComponent<Rigidbody>();
                 Vector3 center = controller != null && controller.enabled
                     ? controller.bounds.center : target.transform.position + Vector3.up;
                 Vector3 offset = transform.position - center;
@@ -156,24 +158,14 @@ namespace JujutsuDuel.Prototype
 
                 Vector3 displacement = offset / distance * Mathf.Min(step, distance);
 
-                if (controller != null)
+                var motion = target.GetComponent<CombatMotion>();
+                if (motion != null)
                 {
-                    if (controller.enabled)
-                    {
-                        controller.Move(displacement);
-                    }
+                    motion.QueuePull(displacement);
                 }
-                else if (body != null && body.isKinematic && body.detectCollisions)
+                else
                 {
-                    // Kinematic MovePosition alone can tunnel through walls; sweep its real collider.
-                    float travel = displacement.magnitude;
-                    if (body.SweepTest(displacement.normalized, out RaycastHit hit, travel + 0.01f,
-                        QueryTriggerInteraction.Ignore))
-                    {
-                        travel = Mathf.Min(travel, Mathf.Max(0f, hit.distance - 0.01f));
-                    }
-
-                    body.MovePosition(body.position + displacement.normalized * travel);
+                    CombatMotion.Move(target, displacement);
                 }
             }
         }
@@ -270,7 +262,23 @@ namespace JujutsuDuel.Prototype
 
             if (target != null)
             {
-                target.ApplyDamage(attack);
+                DamageResult result = target.ApplyDamage(attack);
+                if (result.Applied && target != null && !target.IsDefeated
+                    && knockbackDistance > 0f && knockbackDuration > 0f)
+                {
+                    Vector3 pushDirection = owner == null ? direction
+                        : Vector3.ProjectOnPlane(target.transform.position - owner.position, Vector3.up);
+                    if (pushDirection.sqrMagnitude < 0.001f)
+                    {
+                        pushDirection = direction;
+                    }
+
+                    var motion = target.GetComponent<CombatMotion>();
+                    if (motion != null)
+                    {
+                        motion.TryKnockback(pushDirection, knockbackDistance, knockbackDuration);
+                    }
+                }
             }
 
             if (!IsPersistent)

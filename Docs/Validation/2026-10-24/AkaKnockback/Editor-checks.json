@@ -1,0 +1,98 @@
+{
+  "method": "Native Pipeline checks after fresh Play-mode verification and successful stop",
+  "scene": {
+    "success": true,
+    "command": "command scene",
+    "data": {
+      "command": "scene",
+      "parameters": {},
+      "result": {
+        "count": 1,
+        "scenes": [
+          {
+            "name": "Prototype",
+            "path": "Assets/Scenes/Prototype.unity",
+            "isLoaded": true,
+            "isDirty": false,
+            "isActive": true,
+            "rootCount": 8
+          }
+        ]
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "console": {
+    "success": true,
+    "command": "command console",
+    "data": {
+      "command": "console",
+      "parameters": {},
+      "result": {
+        "entries": [],
+        "cursor": 33,
+        "session": "c2ee3c6dd8594f8aa56e68e5c8c1e8d5",
+        "returned": 0,
+        "dropped": false,
+        "reset": false,
+        "counts": {
+          "error": 0,
+          "warn": 12,
+          "log": 21
+        },
+        "groundTruth": {
+          "sampledUtc": "2026-10-23T15:04:11.0709754Z",
+          "ageMs": 176,
+          "compilationFailed": false,
+          "compiling": false,
+          "consoleErrors": 0,
+          "consoleWarnings": 1,
+          "consoleLogs": 1,
+          "seeded": true
+        }
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "compile": {
+    "success": true,
+    "command": "command script",
+    "data": {
+      "command": "script",
+      "parameters": {},
+      "result": {
+        "status": "completed",
+        "failed": false,
+        "errors": [],
+        "compilationFailed": false
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "playModeStopped": true,
+  "runInBackground": false,
+  "runInBackgroundRestored": true,
+  "notes": [
+    "Each verification tool was the first eval_file of its fresh Play session.",
+    "Final Editor state was inspected through native scene/console/compile commands.",
+    "Unity-generated scene serialization contains an empty m_Name trailing space; source/document whitespace checks exclude the scene YAML."
+  ]
+}
