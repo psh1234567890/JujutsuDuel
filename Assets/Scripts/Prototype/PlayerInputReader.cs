@@ -65,6 +65,11 @@ namespace JujutsuDuel.Prototype
                 }
             }
 
+            if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+            {
+                motor.TryDash(movement);
+            }
+
             motor.Tick(movement, aimPoint, Time.deltaTime);
 
             // A fusion press takes priority over ingredient inputs in the same frame.

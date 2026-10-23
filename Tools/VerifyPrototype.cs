@@ -88,6 +88,14 @@ results.Add(new
         && new SerializedObject(aka).FindProperty("fusionSpell").objectReferenceValue == murasaki
 });
 
+results.Add(new
+{
+    name = "play_restart_clears_dash_and_preserves_resource_reference",
+    passed = !player.GetComponent<JujutsuDuel.Prototype.PlayerMotor>().IsDashing
+        && new SerializedObject(player.GetComponent<JujutsuDuel.Prototype.PlayerMotor>())
+            .FindProperty("energy").objectReferenceValue == trainingEnergy
+});
+
 System.Collections.IEnumerator Verify()
 {
     var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();

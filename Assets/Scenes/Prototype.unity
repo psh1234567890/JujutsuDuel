@@ -655,6 +655,11 @@ MonoBehaviour:
   moveSpeed: 5.5
   turnSpeed: 1080
   gravity: -25
+  energy: {fileID: 255463435}
+  dashDistance: 3
+  dashDuration: 0.18
+  dashCooldown: 0.8
+  dashCost: 10
 --- !u!143 &255463432
 CharacterController:
   m_ObjectHideFlags: 0
