@@ -1,0 +1,108 @@
+{
+  "recordedUtc": "2026-10-23T05:18:03.6564838Z",
+  "unity": "6000.5.5f1",
+  "scene": "Assets/Scenes/Prototype.unity",
+  "scope": "Ao flight-impact persistence only; duration 3 seconds is provisional",
+  "method": "Fresh Play sessions; synthetic Input System devices and isolated lifecycle/collision probes",
+  "totalChecks": 213.0,
+  "failedChecks": 0,
+  "suites": [
+    {
+      "suite": "Ao",
+      "checks": 37,
+      "failures": 0,
+      "report": "Ao-playtest.json",
+      "writtenUtc": "2026-10-23T05:14:21.7475484Z",
+      "sha256": "70598673B802871D98094DD0E6E1896EF6C817B4C905194FA08D7F20CCC1F20C"
+    },
+    {
+      "suite": "Aka",
+      "checks": 36,
+      "failures": 0,
+      "report": "Aka-playtest.json",
+      "writtenUtc": "2026-10-23T05:11:59.1264807Z",
+      "sha256": "B0722481E92EF02A6CAAD025B3DF5C2D6418502ED7BDF1304E4889ED6F4C8310"
+    },
+    {
+      "suite": "Murasaki",
+      "checks": 40,
+      "failures": 0,
+      "report": "Murasaki-playtest.json",
+      "writtenUtc": "2026-10-23T05:12:22.1990497Z",
+      "sha256": "1FF48E2397C428DDB4CF93C40F8F620A6F647B937272E3FA7D71C52EDE1010F5"
+    },
+    {
+      "suite": "Dash",
+      "checks": 31,
+      "failures": 0,
+      "report": "Dash-playtest.json",
+      "writtenUtc": "2026-10-23T05:14:49.3291003Z",
+      "sha256": "AF6166DD4B6B187FF887DC3D0BBD94A452F98B3846ADEE8AAB14D127C980DDC4"
+    },
+    {
+      "suite": "Combat",
+      "checks": 26,
+      "failures": 0,
+      "report": "Combat-playtest.json",
+      "writtenUtc": "2026-10-23T05:15:14.2001069Z",
+      "sha256": "746DF05B6DC44A3D568A49F54D86A33C1E31190E01B1E50E5961B42FE4D10552"
+    },
+    {
+      "suite": "Energy",
+      "checks": 24,
+      "failures": 0,
+      "report": "Energy-playtest.json",
+      "writtenUtc": "2026-10-23T05:15:36.2078587Z",
+      "sha256": "F2B6C6A615EFE91B279BBE8C75A7BDC1F4C125F51F133949280E50DBF8A7E58A"
+    },
+    {
+      "suite": "Prototype",
+      "checks": 19,
+      "failures": 0,
+      "report": "Prototype-playtest.json",
+      "writtenUtc": "2026-10-23T05:16:00.1178658Z",
+      "sha256": "358A6440E6740CCC15ED5522F1FBFD77DC045DF9AEC34288C74699A2BD3AC316"
+    }
+  ],
+  "observedLifetimeSeconds": 3.00237942,
+  "sourceFiles": [
+    {
+      "path": "Assets/Scripts/Prototype/HeldSpell.cs",
+      "sha256": "7EC0C04C9AE31EA21450E57F9E818B0B34586B5675200E072128C40E0BD53CF3"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/SpellOrb.cs",
+      "sha256": "12231E80B227DB85C8AE0BA643CD6A2986463BD5D9FE50C504CFC0074DE6E579"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/AoOrb.prefab",
+      "sha256": "B22355CD0700CD6175302C1AF0BAFCF8EAD91F6911B429201599E6C3A1BDA799"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "ED11C8B78D2691215426218A61EBD0A0953753940AFD7DD88512EEB10D7AF3B0"
+    },
+    {
+      "path": "Tools/AddAoPersistence.cs",
+      "sha256": "6382EECE923DC4BB064E42068D99416E3176DCD12F6389CB1A314E6C7C9CD18C"
+    },
+    {
+      "path": "Tools/VerifyAo.cs",
+      "sha256": "4DE9890366C709ED738BED93D2CA3B82D7EB27B759890F373867D421DD3384B6"
+    },
+    {
+      "path": "Tools/VerifyAka.cs",
+      "sha256": "285F392425D8C072C4A6CE3C0E8EEF0296741DA3BD46B7A5E0AA989206938241"
+    },
+    {
+      "path": "Tools/VerifyMurasaki.cs",
+      "sha256": "AE2A5D3BB79309F30ECC8C2737B83F4DBF5B711B158E10E7CC639304229CF1C0"
+    }
+  ],
+  "notTested": [
+    "Physical keyboard/mouse feel",
+    "Standalone build and execution",
+    "Two clients or network latency",
+    "Pull/knockback/remote fusion/new controls"
+  ]
+}

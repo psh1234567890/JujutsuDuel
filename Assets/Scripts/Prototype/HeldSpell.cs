@@ -6,7 +6,8 @@ namespace JujutsuDuel.Prototype
     {
         Empty,
         Holding,
-        Flying
+        Flying,
+        Persistent
     }
 
     // One component per hand; Ao and Aka keep independent instances and costs.
@@ -23,6 +24,7 @@ namespace JujutsuDuel.Prototype
 
         public SpellOrb ActiveOrb => orb;
         public SpellState State => orb == null ? SpellState.Empty
+            : orb.IsPersistent ? SpellState.Persistent
             : orb.IsLaunched ? SpellState.Flying : SpellState.Holding;
 
         public bool TryToggle(Vector3 aimPoint)
@@ -48,7 +50,7 @@ namespace JujutsuDuel.Prototype
                 return true;
             }
 
-            if (State == SpellState.Flying || energy == null || handAnchor == null
+            if (State != SpellState.Empty || energy == null || handAnchor == null
                 || orbPrefab == null || !energy.TrySpend(creationCost))
             {
                 return false;

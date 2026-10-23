@@ -264,7 +264,13 @@ System.Collections.IEnumerator Verify()
             new { energy.CurrentEnergy, orbs = OrbCount() });
         yield return new WaitForSeconds(1f);
         Check("two_flying_spells_hit_independently_once", secondHealth.CurrentHealth == 20
-            && secondReaction.HitCount == 2 && OrbCount() == 0,
+            && secondReaction.HitCount == 2 && OrbCount() == 1
+            && ao.State == JujutsuDuel.Prototype.SpellState.Persistent
+            && aka.State == JujutsuDuel.Prototype.SpellState.Empty,
+            new { secondHealth.CurrentHealth, secondReaction.HitCount, orbs = OrbCount() });
+        yield return new WaitForSeconds(3.1f);
+        Check("ao_field_expiry_preserves_aka_hit_and_cleanup", OrbCount() == 0
+            && secondHealth.CurrentHealth == 20 && secondReaction.HitCount == 2,
             new { secondHealth.CurrentHealth, secondReaction.HitCount, orbs = OrbCount() });
         yield return Tap(UnityEngine.InputSystem.Key.Q, UnityEngine.InputSystem.Key.E);
         Check("zero_energy_rejects_both_new_creations", energy.CurrentEnergy == 0 && OrbCount() == 0

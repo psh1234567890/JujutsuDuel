@@ -1,0 +1,54 @@
+{
+  "editor": {
+    "status": "ready",
+    "compiling": false,
+    "domainReloadInProgress": false,
+    "playMode": "stopped",
+    "runInBackground": false,
+    "lastHeartbeat": "2026-10-23T05:16:52.7450734Z",
+    "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel",
+    "unityVersion": "6000.5.5f1",
+    "role": "main",
+    "instanceName": "Main Editor"
+  },
+  "scene": {
+    "sceneName": "Prototype",
+    "scenePath": "Assets/Scenes/Prototype.unity",
+    "isDirty": false,
+    "isActive": true
+  },
+  "compile": {
+    "status": "completed",
+    "failed": false,
+    "errors": [],
+    "compilationFailed": false
+  },
+  "console": {
+    "entries": [],
+    "cursor": 35,
+    "session": "124a913d53a149cb8ef1a9db704a0e4a",
+    "returned": 0,
+    "dropped": false,
+    "reset": false,
+    "counts": {
+      "error": 1,
+      "warn": 18,
+      "log": 16
+    },
+    "groundTruth": {
+      "sampledUtc": "2026-10-23T05:16:54.7957711Z",
+      "ageMs": 13,
+      "compilationFailed": false,
+      "compiling": false,
+      "consoleErrors": 0,
+      "consoleWarnings": 1,
+      "consoleLogs": 1,
+      "seeded": true
+    }
+  },
+  "consoleBaseline": {
+    "cursor": 22,
+    "session": "124a913d53a149cb8ef1a9db704a0e4a",
+    "capturedBufferCountsAreLifetimeHistory": true
+  }
+}

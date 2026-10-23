@@ -9,13 +9,17 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.01f)] private float speed = 12f;
         [SerializeField, Min(0.01f)] private float maximumDistance = 20f;
         [SerializeField, Min(0.01f)] private float radius = 0.24f;
+        [Tooltip("Time left at a flight impact. Zero preserves immediate removal for other spells.")]
+        [SerializeField, Min(0f)] private float persistenceDuration;
 
         private Transform owner;
         private Vector3 direction;
         private float distanceRemaining;
         private bool finished;
+        private float persistentUntil;
 
         public bool IsLaunched { get; private set; }
+        public bool IsPersistent { get; private set; }
 
         public void Initialize(Transform ownerTransform)
         {
@@ -47,9 +51,11 @@ namespace JujutsuDuel.Prototype
             Vector3 handOffset = transform.position - bodyOrigin;
 
             if (TryOverlap(bodyOrigin, out Collider bodyBlocker)
-                || TrySweep(bodyOrigin, handOffset.normalized, handOffset.magnitude, out bodyBlocker))
+                || TrySweep(bodyOrigin, handOffset.normalized, handOffset.magnitude,
+                    out bodyBlocker, out _))
             {
-                Impact(bodyBlocker);
+                // A blocked launch is not a valid field placement beyond the blocker.
+                Impact(bodyBlocker, false);
                 return;
             }
 
@@ -61,6 +67,18 @@ namespace JujutsuDuel.Prototype
 
         private void Update()
         {
+            // The flight and its one impact are finished, but an Ao field still has a lifetime.
+            if (IsPersistent)
+            {
+                if (Time.time >= persistentUntil)
+                {
+                    IsPersistent = false;
+                    Destroy(gameObject);
+                }
+
+                return;
+            }
+
             if (!IsLaunched || finished || Time.deltaTime <= 0f)
             {
                 return;
@@ -74,8 +92,10 @@ namespace JujutsuDuel.Prototype
 
             float distance = Mathf.Min(speed * Time.deltaTime, distanceRemaining);
 
-            if (TrySweep(transform.position, direction, distance, out Collider hit))
+            if (TrySweep(transform.position, direction, distance, out Collider hit, out float hitDistance))
             {
+                // Stop the sphere's center at contact, not at the beginning of this frame.
+                transform.position += direction * hitDistance;
                 Impact(hit);
                 return;
             }
@@ -120,9 +140,11 @@ namespace JujutsuDuel.Prototype
             return result != null;
         }
 
-        private bool TrySweep(Vector3 origin, Vector3 castDirection, float distance, out Collider result)
+        private bool TrySweep(Vector3 origin, Vector3 castDirection, float distance,
+            out Collider result, out float hitDistance)
         {
             result = null;
+            hitDistance = 0f;
 
             if (distance <= 0f)
             {
@@ -138,13 +160,14 @@ namespace JujutsuDuel.Prototype
                 {
                     closest = hit.distance;
                     result = hit.collider;
+                    hitDistance = hit.distance;
                 }
             }
 
             return result != null;
         }
 
-        private void Impact(Collider collider)
+        private void Impact(Collider collider, bool allowPersistence = true)
         {
             if (finished)
             {
@@ -152,6 +175,13 @@ namespace JujutsuDuel.Prototype
             }
 
             finished = true;
+
+            if (allowPersistence && persistenceDuration > 0f)
+            {
+                IsPersistent = true;
+                persistentUntil = Time.time + persistenceDuration;
+            }
+
             var target = collider.GetComponentInParent<DummyHitReaction>();
 
             if (target != null)
@@ -159,7 +189,10 @@ namespace JujutsuDuel.Prototype
                 target.ReceiveHit(damage, direction);
             }
 
-            Destroy(gameObject);
+            if (!IsPersistent)
+            {
+                Destroy(gameObject);
+            }
         }
     }
 }

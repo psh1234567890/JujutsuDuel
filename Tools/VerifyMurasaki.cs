@@ -309,7 +309,26 @@ System.Collections.IEnumerator Verify()
             && System.Object.ReferenceEquals(remainingAka, probeHands[1].ActiveOrb)
             && probeEnergy.CurrentEnergy == 50 && OrbCount() == 2,
             new { probeEnergy.CurrentEnergy, orbs = OrbCount() });
-        yield return new WaitForSeconds(2f);
+        wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.name = "Verification-only persistent ingredient wall";
+        wall.transform.position = new Vector3(6f, 1.4f, -2f);
+        wall.transform.localScale = new Vector3(2f, 2.8f, 0.02f);
+        Physics.SyncTransforms();
+        yield return new WaitForSeconds(0.5f);
+        Check("persistent_ao_cannot_fuse_or_consume_held_aka", probeHands[0].State
+            == JujutsuDuel.Prototype.SpellState.Persistent && !probeFusion.TryToggle(probeAim)
+            && probeHands[1].State == JujutsuDuel.Prototype.SpellState.Holding
+            && System.Object.ReferenceEquals(remainingAka, probeHands[1].ActiveOrb)
+            && probeEnergy.CurrentEnergy == 50 && OrbCount() == 2,
+            new { state = probeHands[0].State.ToString(), probeEnergy.CurrentEnergy, orbs = OrbCount() });
+        // Ao still occupies its hand slot until the field expires.
+        float aoExpiryDeadline = Time.time + 5.5f;
+        while (probeHands[0].State != JujutsuDuel.Prototype.SpellState.Empty && Time.time < aoExpiryDeadline)
+        {
+            yield return null;
+        }
+        UnityEngine.Object.Destroy(wall);
+        yield return null;
         probeHands[0].TryToggle(probeAim);
         Reference(probeFusion, "orbPrefab", null);
         bool rejectedMissingPrefab = !probeFusion.TryToggle(probeAim);

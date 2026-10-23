@@ -49,6 +49,7 @@ MonoBehaviour:
   speed: 12
   maximumDistance: 20
   radius: 0.24
+  persistenceDuration: 3
 --- !u!1 &7745715871119499874
 GameObject:
   m_ObjectHideFlags: 0

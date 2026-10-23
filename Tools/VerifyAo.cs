@@ -1,4 +1,4 @@
-// Fresh Play mode. Exercises generation, holding and launch through real Q input.
+// Fresh Play mode. Q input through holding, flight, one impact and a temporary Ao field.
 if (!Application.isPlaying)
 {
     throw new InvalidOperationException("Enter Play mode first.");
@@ -47,8 +47,10 @@ System.Collections.IEnumerator Verify()
     GameObject wall = null;
     GameObject contactProbe = null;
     JujutsuDuel.Prototype.SpellOrb probeOrb = null;
+    GameObject lifecycleOwner = null;
     Vector3 aim = dummy.transform.position;
     int startFrame = Time.frameCount;
+    bool completed = false;
 
     void Keys(params UnityEngine.InputSystem.Key[] keys)
     {
@@ -103,6 +105,15 @@ System.Collections.IEnumerator Verify()
             && new SerializedObject(punch).FindProperty("aoSpell").objectReferenceValue == spell
             && new SerializedObject(spell).FindProperty("orbPrefab").objectReferenceValue == prefab,
             "Input, punch guard and prefab are connected.");
+        Check("only_ao_has_three_second_persistence", Mathf.Approximately(new SerializedObject(prefab)
+            .FindProperty("persistenceDuration").floatValue, 3f)
+            && new SerializedObject(AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Prefabs/Prototype/AkaOrb.prefab").GetComponent<JujutsuDuel.Prototype.SpellOrb>())
+                .FindProperty("persistenceDuration").floatValue == 0f
+            && new SerializedObject(AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Prefabs/Prototype/MurasakiOrb.prefab").GetComponent<JujutsuDuel.Prototype.SpellOrb>())
+                .FindProperty("persistenceDuration").floatValue == 0f,
+            "Ao=3 seconds, Aka=0, hand-fused Murasaki=0; no scene overrides.");
 
         Mouse(true, aim);
         yield return null;
@@ -200,10 +211,36 @@ System.Collections.IEnumerator Verify()
             new { flightDot, distance = displacement.magnitude });
         UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/Ao-flight.png"));
         yield return new WaitForSeconds(0.8f);
-        Check("hit_deals_40_once_and_removes_orb", health.CurrentHealth == 60
-            && reaction.HitCount == 1 && OrbCount() == 0
-            && spell.State == JujutsuDuel.Prototype.SpellState.Empty && energy.CurrentEnergy == 75,
+        Check("hit_deals_40_once_and_keeps_same_orb_as_field", health.CurrentHealth == 60
+            && reaction.HitCount == 1 && OrbCount() == 1
+            && spell.State == JujutsuDuel.Prototype.SpellState.Persistent && energy.CurrentEnergy == 75
+            && System.Object.ReferenceEquals(spell.ActiveOrb, heldOrb) && heldOrb.transform.parent == null,
             new { health.CurrentHealth, reaction.HitCount, orbs = OrbCount(), energy.CurrentEnergy });
+        Vector3 fieldPosition = heldOrb.transform.position;
+        UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/Ao-persistent-target.png"));
+        yield return TapQ();
+        Check("q_during_persistence_cannot_duplicate_relaunch_or_spend", OrbCount() == 1
+            && System.Object.ReferenceEquals(spell.ActiveOrb, heldOrb) && energy.CurrentEnergy == 75
+            && spell.State == JujutsuDuel.Prototype.SpellState.Persistent,
+            new { state = spell.State.ToString(), orbs = OrbCount(), energy.CurrentEnergy });
+        Keys(UnityEngine.InputSystem.Key.D);
+        Mouse(false, new Vector3(-6f, 0f, -3f));
+        yield return new WaitForSeconds(0.25f);
+        Keys();
+        Check("persistent_field_stays_at_impact_without_damage_ticks", Vector3.Distance(
+            heldOrb.transform.position, fieldPosition) < 0.001f && health.CurrentHealth == 60
+            && reaction.HitCount == 1, new { positionError = Vector3.Distance(
+                heldOrb.transform.position, fieldPosition), health.CurrentHealth, reaction.HitCount });
+        Mouse(true, aim);
+        yield return new WaitForSeconds(0.05f);
+        Check("persistent_field_does_not_add_a_punch_lock", punch.IsAttacking && energy.CurrentEnergy == 75,
+            new { punch.IsAttacking, energy.CurrentEnergy });
+        Mouse(false, aim);
+        yield return new WaitForSeconds(3.1f);
+        Check("enemy_impact_field_expires_without_another_hit", heldOrb == null && OrbCount() == 0
+            && spell.State == JujutsuDuel.Prototype.SpellState.Empty
+            && health.CurrentHealth == 60 && reaction.HitCount == 1,
+            new { state = spell.State.ToString(), orbs = OrbCount(), health.CurrentHealth, reaction.HitCount });
 
         Place(new Vector3(0f, 0f, -4f), dummy.transform.position);
         yield return new WaitForSeconds(0.15f);
@@ -214,12 +251,40 @@ System.Collections.IEnumerator Verify()
         wall.transform.localScale = new Vector3(3f, 2.8f, 0.02f);
         Physics.SyncTransforms();
         yield return TapQ();
-        yield return new WaitForSeconds(0.8f);
+        float impactDeadline = Time.time + 1.5f;
+        while (spell.State == JujutsuDuel.Prototype.SpellState.Flying && Time.time < impactDeadline)
+        {
+            yield return null;
+        }
+        var wallField = spell.ActiveOrb;
+        float observedImpactAt = Time.time;
         Check("thin_wall_blocks_projectile", health.CurrentHealth == 60 && reaction.HitCount == 1
-            && OrbCount() == 0 && energy.CurrentEnergy == 50,
+            && OrbCount() == 1 && energy.CurrentEnergy == 50
+            && spell.State == JujutsuDuel.Prototype.SpellState.Persistent,
             new { health.CurrentHealth, orbs = OrbCount(), energy.CurrentEnergy });
+        float expectedZ = wall.GetComponent<Collider>().bounds.min.z
+            - new SerializedObject(prefab).FindProperty("radius").floatValue;
+        Check("field_center_stops_at_swept_contact_before_thin_wall", wallField != null
+            && Mathf.Abs(wallField.transform.position.z - expectedZ) < 0.02f,
+            new { z = wallField == null ? 999f : wallField.transform.position.z, expectedZ });
+        Vector3 wallPosition = wallField.transform.position;
+        UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/Ao-persistent-wall.png"));
+        yield return null;
         UnityEngine.Object.Destroy(wall);
         yield return null;
+        yield return new WaitForSeconds(2f);
+        Check("field_survives_two_seconds_without_attaching_to_hit_object", wallField != null
+            && wallField.IsPersistent && Vector3.Distance(wallField.transform.position, wallPosition) < 0.001f,
+            new { fieldAlive = wallField != null, elapsed = Time.time - observedImpactAt });
+        yield return TapQ();
+        while (wallField != null && Time.time - observedImpactAt < 3.6f)
+        {
+            yield return null;
+        }
+        float observedLifetime = Time.time - observedImpactAt;
+        Check("three_second_lifetime_expires_and_rejected_q_does_not_extend_it", wallField == null
+            && OrbCount() == 0 && observedLifetime >= 2.8f && observedLifetime <= 3.35f
+            && energy.CurrentEnergy == 50, new { observedLifetime, energy.CurrentEnergy, orbs = OrbCount() });
 
         Place(new Vector3(-8f, 0f, -8f), new Vector3(-3f, 0f, -3f));
         yield return new WaitForSeconds(0.2f);
@@ -241,8 +306,10 @@ System.Collections.IEnumerator Verify()
         yield return TapQ();
         yield return new WaitForSeconds(0.8f);
         Check("held_orb_can_launch_with_zero_energy", energy.CurrentEnergy == 0
-            && health.CurrentHealth == 20 && reaction.HitCount == 2 && OrbCount() == 0,
+            && health.CurrentHealth == 20 && reaction.HitCount == 2 && OrbCount() == 1
+            && spell.State == JujutsuDuel.Prototype.SpellState.Persistent,
             new { health.CurrentHealth, energy.CurrentEnergy, reaction.HitCount });
+        yield return new WaitForSeconds(3.1f);
         yield return TapQ();
         Check("insufficient_energy_cannot_create_orb", energy.CurrentEnergy == 0 && OrbCount() == 0
             && spell.State == JujutsuDuel.Prototype.SpellState.Empty
@@ -282,16 +349,64 @@ System.Collections.IEnumerator Verify()
         yield return null;
         Check("hand_cannot_launch_from_far_side_of_a_wall", probeOrb == null,
             new { consumedByBlocker = probeOrb == null });
+
+        lifecycleOwner = new GameObject("Verification-only persistent Ao owner");
+        lifecycleOwner.transform.position = new Vector3(7f, 0f, -6f);
+        var lifecycleEnergy = lifecycleOwner.AddComponent<JujutsuDuel.Prototype.CursedEnergy>();
+        var lifecycleSpell = lifecycleOwner.AddComponent<JujutsuDuel.Prototype.HeldSpell>();
+        var lifecycleAnchor = new GameObject("Hand").transform;
+        lifecycleAnchor.SetParent(lifecycleOwner.transform, false);
+        lifecycleAnchor.localPosition = new Vector3(0f, 1.4f, 1f);
+        var lifecycleSettings = new SerializedObject(lifecycleSpell);
+        lifecycleSettings.FindProperty("energy").objectReferenceValue = lifecycleEnergy;
+        lifecycleSettings.FindProperty("handAnchor").objectReferenceValue = lifecycleAnchor;
+        lifecycleSettings.FindProperty("orbPrefab").objectReferenceValue = prefab;
+        lifecycleSettings.ApplyModifiedProperties();
+        wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.transform.position = new Vector3(7f, 1.4f, -3f);
+        wall.transform.localScale = new Vector3(2f, 2.8f, 0.02f);
+        Physics.SyncTransforms();
+        Vector3 lifecycleAim = new Vector3(7f, 0f, 2f);
+        lifecycleSpell.TryToggle(lifecycleAim);
+        lifecycleSpell.TryToggle(lifecycleAim);
+        yield return new WaitForSeconds(0.4f);
+        var lifecycleField = lifecycleSpell.ActiveOrb;
+        Check("lifecycle_probe_reaches_persistent_state", lifecycleSpell.State
+            == JujutsuDuel.Prototype.SpellState.Persistent && OrbCount() == 1,
+            new { state = lifecycleSpell.State.ToString(), orbs = OrbCount() });
+        lifecycleSpell.enabled = false;
+        yield return null;
+        Check("hand_disable_removes_detached_persistent_field", lifecycleField == null
+            && lifecycleSpell.State == JujutsuDuel.Prototype.SpellState.Empty && OrbCount() == 0,
+            new { orbs = OrbCount() });
+        lifecycleSpell.enabled = true;
+        Check("reenabling_hand_does_not_restore_field_or_spend", lifecycleSpell.State
+            == JujutsuDuel.Prototype.SpellState.Empty && lifecycleEnergy.CurrentEnergy == 75,
+            new { lifecycleEnergy.CurrentEnergy });
+        lifecycleSpell.TryToggle(lifecycleAim);
+        lifecycleSpell.TryToggle(lifecycleAim);
+        yield return new WaitForSeconds(0.4f);
+        lifecycleField = lifecycleSpell.ActiveOrb;
+        bool persistentBeforeOwnerDisable = lifecycleSpell.State == JujutsuDuel.Prototype.SpellState.Persistent;
+        lifecycleOwner.SetActive(false);
+        yield return null;
+        Check("owner_disable_removes_detached_persistent_field", persistentBeforeOwnerDisable
+            && lifecycleField == null && OrbCount() == 0, new { persistentBeforeOwnerDisable, orbs = OrbCount() });
+        UnityEngine.Object.Destroy(lifecycleOwner);
+        UnityEngine.Object.Destroy(wall);
+        yield return null;
         Check("no_orbs_remain", OrbCount() == 0,
             new { orbs = OrbCount() });
         Check("frames_advance", Time.frameCount > startFrame + 30,
             new { frames = Time.frameCount - startFrame });
+        completed = true;
     }
     finally
     {
         if (wall != null) UnityEngine.Object.Destroy(wall);
         if (contactProbe != null) UnityEngine.Object.Destroy(contactProbe);
         if (probeOrb != null) UnityEngine.Object.Destroy(probeOrb.gameObject);
+        if (lifecycleOwner != null) UnityEngine.Object.Destroy(lifecycleOwner);
         UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard);
         UnityEngine.InputSystem.InputSystem.RemoveDevice(mouse);
         if (previousKeyboard != null && previousKeyboard.added) previousKeyboard.MakeCurrent();
@@ -300,6 +415,7 @@ System.Collections.IEnumerator Verify()
         {
             scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path,
             method = "Play-mode integration through synthetic Input System devices",
+            completed,
             checks
         }, Newtonsoft.Json.Formatting.Indented));
         Debug.Log("Ao verification finished: " + reportPath);
