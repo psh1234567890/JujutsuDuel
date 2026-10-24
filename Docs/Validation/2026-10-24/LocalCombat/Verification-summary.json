@@ -1,0 +1,90 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "e23e7abd7bfcdabe5263a80ea0d8df20a1d73078",
+  "unity": "6000.5.5f1",
+  "stage": "Deterministic two-actor local combat integration harness; general Play scene is still a training dummy",
+  "totalChecks": 120,
+  "passed": 120,
+  "failed": 0,
+  "reports": [
+    {
+      "name": "LocalCombat",
+      "count": 31,
+      "failed": 0
+    },
+    {
+      "name": "Amplification",
+      "count": 50,
+      "failed": 0
+    },
+    {
+      "name": "Infinity",
+      "count": 39,
+      "failed": 0
+    }
+  ],
+  "localCombatChecks": 31,
+  "sceneReloads": 3,
+  "method": "Fresh Play first eval_file per suite; existing production components on temporary independent Gojo/Sukuna actors, real attacks/HUD/result, actual R scene reloads",
+  "preservedUserChanges": {
+    "sceneSerializedHealthAndEnergy": 100,
+    "energyClassDefault": 1000,
+    "sceneUnchangedSha256": "4db285799f83c3fcec5185b47a2abe7bcd3199f0120fb308c1913a72a0664dd4",
+    "sceneCharacter": "Saved Sukuna selection preserved and not committed",
+    "energySourceSha256": "3cb1af800e3c57b35ca1fc8c30a853912ae98f73b1eed9079e8eafac30c2b0e6"
+  },
+  "notes": [
+    "No production runtime, scene, prefab, camera or build-setting changes in this unit. Only a verification tool, README and archived evidence were added.",
+    "Temporary pair uses explicit 500 HP/1000 CE for the long exchange, then a fresh 100 HP/100 CE reverse match. These are fixture values, not final game balance.",
+    "Gojo/Sukuna damage exchanges use actual projectiles, melee, fields, fusion and independent Health events. Victory and reverse defeat come from actual attacks; draw deliberately uses controlled same-frame legacy Health API calls.",
+    "Real R reloads the saved scene three times, clearing both new defense modes and temporary actors and restoring saved profile/resources/references.",
+    "The temporary actors have disabled PlayerInputReader; the harness drives production movement/attack APIs deterministically. It is not an AI controller, local two-human input or control-switching feature.",
+    "Saved scene and user CursedEnergy source hashes match the start-of-unit snapshot; user changes remain unstaged.",
+    "Console error count stayed zero. Play stopped, temporary background overrides restored, saved Prototype scene remained clean."
+  ],
+  "pendingDecision": "User was asked whether actual local opponent control should be simple practice automation, one-PC two-person play, or a development control-switch key. Do not implement one without their choice; independent verifier compatibility/full regression work can proceed.",
+  "limitations": [
+    "General saved scene opponent remains a non-attacking dummy. A playable two-actor control mode is not complete.",
+    "Manual input feel, executable build, online, physical Infinity approach barrier and future advanced techniques remain unverified or outside scope.",
+    "31 integration plus 50 Amplification plus 39 Infinity checks; not a repeated full legacy 507-check run.",
+    "Custom Play assertions, not Unity Test Runner results."
+  ],
+  "hashes": [
+    {
+      "path": "README.md",
+      "sha256": "2c0428464716fbbe250591c504329a6782dc16ca05a694a57797239f11bcd36d"
+    },
+    {
+      "path": "Tools/VerifyLocalCombat.cs",
+      "sha256": "115773825e32fc9df68c5250fa8dd43285699fb4d258d38503a6b67792850d96"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/LocalCombat/Amplification-playtest.json",
+      "sha256": "f51f9bf44a3594ad39bb3516e0f0b7a094dfdb7a6332533e83e159a570425598"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/LocalCombat/Editor-checks.json",
+      "sha256": "848ad8347f4cbcde1dc90d9420de803ae43fb71241d6c78c2f13323b6b650d83"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/LocalCombat/Infinity-playtest.json",
+      "sha256": "6e2d7b1d82a1ed448245afecd0eb716f835fefea3ab61366c3e82d3d7b83f088"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/LocalCombat/LocalCombat-exchange.png",
+      "sha256": "dcd0a47d2ac3fd4dea41bff2d977598520baad593dadb5befd3daaa70d54f7e6"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/LocalCombat/LocalCombat-playtest.json",
+      "sha256": "d00c6ac552800ee3139d55189460c3abb3055f5fdd6d07b9ff015e1f41444f01"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/LocalCombat/LocalCombat-victory.png",
+      "sha256": "d6e36078b69a4ba1b51a5d043527b3d2136bdb058a4e8991f34f4c0f73f81660"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/LocalCombat/Suite-counts.json",
+      "sha256": "c95dd4da4d3439e0867082ceadd6774a4e147f97adbb288582d7f1febde65af8"
+    }
+  ]
+}

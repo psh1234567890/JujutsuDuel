@@ -1,0 +1,246 @@
+{
+  "completed": true,
+  "savedCharacter": 1,
+  "method": "Runtime Gojo C input, actual punch/slash/cleave physics and isolated Health/lifecycle cases",
+  "checks": [
+    {
+      "name": "saved_profile_and_inactive_references",
+      "passed": true,
+      "evidence": {
+        "selectedCharacter": 1,
+        "CurrentEnergy": 100,
+        "MaximumEnergy": 100
+      }
+    },
+    {
+      "name": "activation_spends_once",
+      "passed": true,
+      "evidence": "Clone retains its explicitly serialized scene energy limit."
+    },
+    {
+      "name": "BasicPunch_is_blocked_without_hp_or_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changedEvents": 0
+      }
+    },
+    {
+      "name": "EmpoweredPunch_is_blocked_without_hp_or_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changedEvents": 0
+      }
+    },
+    {
+      "name": "Ao_is_blocked_without_hp_or_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changedEvents": 0
+      }
+    },
+    {
+      "name": "Aka_is_blocked_without_hp_or_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changedEvents": 0
+      }
+    },
+    {
+      "name": "Murasaki_is_blocked_without_hp_or_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changedEvents": 0
+      }
+    },
+    {
+      "name": "RemoteMurasaki_is_blocked_without_hp_or_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changedEvents": 0
+      }
+    },
+    {
+      "name": "Dismantle_is_blocked_without_hp_or_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changedEvents": 0
+      }
+    },
+    {
+      "name": "Cleave_is_blocked_without_hp_or_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changedEvents": 0
+      }
+    },
+    {
+      "name": "active_repeated_request_has_no_extra_cost",
+      "passed": true,
+      "evidence": "No extension, refund or queued activation."
+    },
+    {
+      "name": "duration_expires_and_hides_indicator",
+      "passed": true,
+      "evidence": "Short isolated duration elapsed."
+    },
+    {
+      "name": "blocked_attack_id_is_not_replayed_after_expiry",
+      "passed": true,
+      "evidence": "A blocked contact cannot retry the same attack ID later."
+    },
+    {
+      "name": "new_attack_after_expiry_applies_normally",
+      "passed": true,
+      "evidence": "Normal damage resumes."
+    },
+    {
+      "name": "cooldown_prevents_early_reactivation",
+      "passed": true,
+      "evidence": "No infinite uptime."
+    },
+    {
+      "name": "legacy_damage_is_not_reclassified",
+      "passed": true,
+      "evidence": "Only attributed external attacks are intercepted; legacy API semantics remain intact."
+    },
+    {
+      "name": "missing-owner_damage_is_not_reclassified",
+      "passed": true,
+      "evidence": "Only attributed external attacks are intercepted; legacy API semantics remain intact."
+    },
+    {
+      "name": "self_damage_is_not_reclassified",
+      "passed": true,
+      "evidence": "Only attributed external attacks are intercepted; legacy API semantics remain intact."
+    },
+    {
+      "name": "zero_energy_cannot_activate",
+      "passed": true,
+      "evidence": "No free fallback."
+    },
+    {
+      "name": "disable_cancels_without_refund_or_cooldown_reset",
+      "passed": true,
+      "evidence": "Reenable does not restore an interrupted effect."
+    },
+    {
+      "name": "new_activation_after_cooldown_spends_again",
+      "passed": true,
+      "evidence": "Cooldown permits a separate paid activation."
+    },
+    {
+      "name": "health-disabled_cancels_and_blocks_requests",
+      "passed": true,
+      "evidence": "Inactive/dead/stopped actors cannot retain defense or spend again."
+    },
+    {
+      "name": "object-disabled_cancels_and_blocks_requests",
+      "passed": true,
+      "evidence": "Inactive/dead/stopped actors cannot retain defense or spend again."
+    },
+    {
+      "name": "ko_cancels_and_blocks_requests",
+      "passed": true,
+      "evidence": "Inactive/dead/stopped actors cannot retain defense or spend again."
+    },
+    {
+      "name": "damage-stop_cancels_and_blocks_requests",
+      "passed": true,
+      "evidence": "Inactive/dead/stopped actors cannot retain defense or spend again."
+    },
+    {
+      "name": "combat-stop_cancels_and_blocks_requests",
+      "passed": true,
+      "evidence": "Inactive/dead/stopped actors cannot retain defense or spend again."
+    },
+    {
+      "name": "inactive_sukuna_profile_does_not_enable_gojo_defense",
+      "passed": true,
+      "evidence": "Saved Inspector choice stays on disk; no implicit defense activation."
+    },
+    {
+      "name": "real_gojo_c_activates_visible_defense_and_keeps_movement",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "CurrentEnergy": 90
+      }
+    },
+    {
+      "name": "real_basic_punch_is_blocked",
+      "passed": true,
+      "evidence": "Actual PunchAttack overlap/LOS reached the defended player."
+    },
+    {
+      "name": "real_empowered_punch_is_blocked_but_attacker_pays",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "CurrentEnergy": 980
+      }
+    },
+    {
+      "name": "real_invisible_slash_is_consumed_without_damage",
+      "passed": true,
+      "evidence": "Real renderer-free projectile asset, not a direct Health call."
+    },
+    {
+      "name": "real_cleave_is_blocked",
+      "passed": true,
+      "evidence": "Actual CleaveAttack windup and nearest-target geometry reached the player."
+    },
+    {
+      "name": "real_default_two_second_duration_ends",
+      "passed": true,
+      "evidence": "Holding C does not extend the paid window."
+    },
+    {
+      "name": "same_enemy_punch_damages_after_expiry",
+      "passed": true,
+      "evidence": "The same reachable target is vulnerable outside the defense window."
+    },
+    {
+      "name": "real_c_in_cooldown_has_no_cost",
+      "passed": true,
+      "evidence": "No input reservation."
+    },
+    {
+      "name": "holding_c_through_cooldown_does_not_auto_repeat",
+      "passed": true,
+      "evidence": "A new press is required after cooldown."
+    },
+    {
+      "name": "real_new_press_after_cooldown_activates_again",
+      "passed": true,
+      "evidence": "Second paid window."
+    },
+    {
+      "name": "duel_result_stops_active_infinity",
+      "passed": true,
+      "evidence": "Existing result observer stops both actors, including the living defender."
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 2416
+      }
+    }
+  ]
+}
