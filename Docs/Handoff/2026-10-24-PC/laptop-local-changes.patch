@@ -1,0 +1,39 @@
+diff --git a/Assets/Scenes/Prototype.unity b/Assets/Scenes/Prototype.unity
+index a225aab6476e8ffa2460d6ccea8f1e5e5c858e2a..3f58068b44dd0b9e979e0ed04ba0e114f99b3904 100644
+--- a/Assets/Scenes/Prototype.unity
++++ b/Assets/Scenes/Prototype.unity
+@@ -702,7 +702,7 @@ MonoBehaviour:
+   aoSpell: {fileID: 255463436}
+   akaSpell: {fileID: 255463437}
+   murasakiSpell: {fileID: 255463438}
+-  character: 0
++  character: 1
+   dismantleAttack: {fileID: 255463443}
+   cleaveAttack: {fileID: 255463444}
+   infinityDefense: {fileID: 255463445}
+diff --git a/Assets/Scenes/Sparring.unity b/Assets/Scenes/Sparring.unity
+index 3ad30fbc8b68461213dd5e103e5b2fce6e3545a4..c5502687e0710379149d08109202f97932c9ab73 100644
+--- a/Assets/Scenes/Sparring.unity
++++ b/Assets/Scenes/Sparring.unity
+@@ -1157,7 +1157,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d35231b7b7890184d9529768d40140bc, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CursedEnergy
+-  maximumEnergy: 100
++  maximumEnergy: 1000
+ --- !u!114 &255463436
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+diff --git a/Assets/Scripts/Prototype/CursedEnergy.cs b/Assets/Scripts/Prototype/CursedEnergy.cs
+index 5c468ccdc49e373b78e41d0feaa3c63ccc944075..318e14b696109e2c37eb75c46e4b564605ba6b35 100644
+--- a/Assets/Scripts/Prototype/CursedEnergy.cs
++++ b/Assets/Scripts/Prototype/CursedEnergy.cs
+@@ -7,7 +7,7 @@ namespace JujutsuDuel.Prototype
+     [DefaultExecutionOrder(-100)]
+     public sealed class CursedEnergy : MonoBehaviour
+     {
+-        [SerializeField, Min(1)] private int maximumEnergy = 100;
++        [SerializeField, Min(1)] private int maximumEnergy = 1000;
+ 
+         public int MaximumEnergy => Mathf.Max(1, maximumEnergy);
+         public int CurrentEnergy { get; private set; }

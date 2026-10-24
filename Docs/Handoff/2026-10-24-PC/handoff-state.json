@@ -1,0 +1,45 @@
+{
+  "capturedAt": "2026-10-24T16:44:14.3878608+09:00",
+  "repository": "https://github.com/psh1234567890/JujutsuDuel",
+  "repositoryVisibility": "private",
+  "branch": "main",
+  "gameplayBaseCommit": "edaf6f3ae7e776517e7d8666ea589b861c2d9589",
+  "sourceProject": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel",
+  "unityVersion": "6000.5.5f1",
+  "sourceFiles": [
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "4db285799f83c3fcec5185b47a2abe7bcd3199f0120fb308c1913a72a0664dd4",
+      "gitBlob": "3f58068b44dd0b9e979e0ed04ba0e114f99b3904"
+    },
+    {
+      "path": "Assets/Scenes/Sparring.unity",
+      "sha256": "ac4d36aaa8b8937b21e84f69da30226c5c84605da3417af5da0de0f0ebd7865d",
+      "gitBlob": "c5502687e0710379149d08109202f97932c9ab73"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CursedEnergy.cs",
+      "sha256": "3cb1af800e3c57b35ca1fc8c30a853912ae98f73b1eed9079e8eafac30c2b0e6",
+      "gitBlob": "318e14b696109e2c37eb75c46e4b564605ba6b35"
+    }
+  ],
+  "patch": {
+    "path": "laptop-local-changes.patch",
+    "sha256": "28f6dbb586fc142af3a984b3dd1d298d96a59a53e5c8625e030a86d8a4e5c288",
+    "verified": "Forward apply in isolated Git index and reverse check against source; all three normalized blobs match; source working files and real index unchanged."
+  },
+  "referenceImage": {
+    "path": "gameplay-target.png",
+    "sha256": "942b6ffdb01fe68d5b4ba15302a419e853daa32afa0a04c0ea887c15914569cc",
+    "bytes": 2935644,
+    "status": "Generated concept image, not a gameplay capture or confirmed camera/HUD requirement."
+  },
+  "originalPlanning": {
+    "path": "combat-expansion-v0.2-original.txt",
+    "sha256": "4307d861e80179146d8859dce406665eacda0c8191bf724f05155ad8126b6b54",
+    "status": "Historical reference; superseded scope and key proposals must not override the current handoff or later human instructions."
+  },
+  "destinationPcVerified": false,
+  "playTestsRunInThisHandoff": false,
+  "autoDevelopmentLoopActive": false
+}
