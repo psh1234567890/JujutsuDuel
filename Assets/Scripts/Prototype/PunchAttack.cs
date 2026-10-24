@@ -31,6 +31,10 @@ namespace JujutsuDuel.Prototype
 
         public bool IsAttacking { get; private set; }
         public bool IsEmpowered { get; private set; }
+        // Read-only presentation timing. Hit resolution remains owned by this component.
+        public float WindupDuration => windup;
+        public float RecoveryDuration => recovery;
+        public float AttackElapsed => IsAttacking ? Mathf.Max(0f, Time.time - startedAt) : 0f;
 
         private void Awake()
         {

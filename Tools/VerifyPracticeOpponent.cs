@@ -18,6 +18,9 @@ JujutsuDuel.Prototype.PlayerInputReader reader = null;
 JujutsuDuel.Prototype.Health playerHealth = null, opponentHealth = null;
 int savedCharacter = new SerializedObject(GameObject.Find("Player").GetComponent<JujutsuDuel.Prototype.PlayerInputReader>())
     .FindProperty("character").enumValueIndex;
+// The user can change serialized capacity without changing combat costs.
+int savedPlayerEnergy = GameObject.Find("Player").GetComponent<JujutsuDuel.Prototype.CursedEnergy>().MaximumEnergy;
+int savedOpponentEnergy = GameObject.Find("PracticeOpponent").GetComponent<JujutsuDuel.Prototype.CursedEnergy>().MaximumEnergy;
 var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
 void Check(string name, bool passed, object evidence) { checks.Add(new { name, passed, evidence }); }
 void Record(JujutsuDuel.Prototype.DamageResult result) { hits.Add(result); }
@@ -127,9 +130,9 @@ System.Collections.IEnumerator Verify()
         }
         yield return Restart(1);
         Check("saved_character_and_resources_survive_sparring_restart", new SerializedObject(reader).FindProperty("character").enumValueIndex == savedCharacter
-            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 100
-            && opponent.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 100,
-            new { savedCharacter });
+            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == savedPlayerEnergy
+            && opponent.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == savedOpponentEnergy,
+            new { savedCharacter, savedPlayerEnergy, savedOpponentEnergy });
         playerHealth.Damaged += Record;
         Vector3 spawn = opponent.transform.position;
         ai.enabled = true;
@@ -143,8 +146,8 @@ System.Collections.IEnumerator Verify()
             && hits[0].Attack.Attacker == opponent.transform && hits[0].Attack.Kind == JujutsuDuel.Prototype.AttackKind.BasicPunch
             && hits[0].ActualDamage == 20 && Vector3.Distance(player.transform.position, opponent.transform.position) < 1.7f,
             new { playerHealth.CurrentHealth, distance = Vector3.Distance(player.transform.position, opponent.transform.position) });
-        Check("ai_uses_free_punch_without_touching_player_input", opponent.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 100
-            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 100 && !reader.enabled,
+        Check("ai_uses_free_punch_without_touching_player_input", opponent.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == savedOpponentEnergy
+            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == savedPlayerEnergy && !reader.enabled,
             "AI has its own controller; no synthetic player attack caused this hit.");
         UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/PracticeOpponent-hit.png"));
         yield return new WaitForSeconds(0.5f);
@@ -182,7 +185,7 @@ System.Collections.IEnumerator Verify()
         }
         yield return new WaitForSeconds(0.25f);
         Check("real_player_dash_can_dodge_ai_windup", dashed && playerHealth.CurrentHealth == 80 && hits.Count == 1
-            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 90,
+            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == savedPlayerEnergy - 10,
             "The existing swept/collision movement and melee geometry permit a miss.");
         Place(player, new Vector3(0f, 0f, -2f), Vector3.forward);
         Place(opponent, new Vector3(0f, 0f, 2f), Vector3.back);
@@ -211,7 +214,7 @@ System.Collections.IEnumerator Verify()
         Keys(); reader.enabled = false;
         var infinity = player.GetComponent<JujutsuDuel.Prototype.InfinityDefense>();
         Check("real_gojo_c_activates_against_practice_opponent", infinity.IsActive
-            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 80, "Runtime Gojo probe preserves saved character selection.");
+            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == savedPlayerEnergy - 20, "Runtime Gojo probe preserves saved character selection.");
         AllowNextAttack(); ai.enabled = true;
         yield return new WaitForSeconds(1.2f);
         ai.enabled = false;
@@ -226,7 +229,7 @@ System.Collections.IEnumerator Verify()
         }
         yield return WaitOutcome(JujutsuDuel.Prototype.DuelOutcome.Victory);
         Check("real_player_input_can_defeat_practice_opponent", opponentHealth.IsDefeated && playerHealth.CurrentHealth == 80
-            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 80,
+            && player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == savedPlayerEnergy - 20,
             "Five real click attacks dealt 20 each; basic punches remain free.");
         Check("victory_stops_ai_and_freezes_both_sides", !ai.enabled && playerHealth.IsDamageStopped && opponentHealth.IsDamageStopped
             && player.GetComponent<JujutsuDuel.Prototype.CombatantDefeat>().IsStopped
@@ -248,7 +251,7 @@ System.Collections.IEnumerator Verify()
         while (Result().Outcome == JujutsuDuel.Prototype.DuelOutcome.Fighting && Time.time < deadline) yield return null;
         yield return WaitOutcome(JujutsuDuel.Prototype.DuelOutcome.Defeat);
         Check("autonomous_opponent_can_finish_a_real_round", playerHealth.IsDefeated && opponentHealth.CurrentHealth == 100
-            && hits.Count == 5 && opponent.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 100,
+            && hits.Count == 5 && opponent.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == savedOpponentEnergy,
             "Uncontrolled player loses to five actual AI basic punches.");
         Check("defeat_label_names_opponent_and_stops_living_ai", !ai.enabled
             && GameObject.Find("Prototype HUD/Duel Result/Detail").GetComponent<TMPro.TMP_Text>().text == "OPPONENT WINS",
@@ -272,7 +275,7 @@ System.Collections.IEnumerator Verify()
         if (previousKeyboard != null && previousKeyboard.added) previousKeyboard.MakeCurrent();
         if (previousMouse != null && previousMouse.added) previousMouse.MakeCurrent();
         System.IO.File.WriteAllText(reportPath, Newtonsoft.Json.JsonConvert.SerializeObject(new
-        { completed, savedCharacter, sceneReloads = reloads, elapsedSeconds = Time.realtimeSinceStartup - began,
+        { completed, savedCharacter, savedPlayerEnergy, savedOpponentEnergy, sceneReloads = reloads, elapsedSeconds = Time.realtimeSinceStartup - began,
             method = "Saved Sparring AI Update, real motor/punch physics, synthetic player dash/C/click and three actual R reloads", checks },
             Newtonsoft.Json.Formatting.Indented));
         UnityEngine.Object.Destroy(host);

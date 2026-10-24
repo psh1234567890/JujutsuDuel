@@ -1,0 +1,239 @@
+{
+  "completed": true,
+  "checks": [
+    {
+      "name": "New scene uses the existing restored player energy",
+      "passed": true,
+      "evidence": 1000
+    },
+    {
+      "name": "Scene alone selects Gojo",
+      "passed": true,
+      "evidence": "Gojo test scene only"
+    },
+    {
+      "name": "Avatar and graph are valid",
+      "passed": true,
+      "evidence": "Humanoid + manual presentation graph"
+    },
+    {
+      "name": "Root motion remains off",
+      "passed": true,
+      "evidence": false
+    },
+    {
+      "name": "No extra model colliders",
+      "passed": true,
+      "evidence": 0
+    },
+    {
+      "name": "Original CharacterController remains",
+      "passed": true,
+      "evidence": 1
+    },
+    {
+      "name": "Original punch timing remains",
+      "passed": true,
+      "evidence": {
+        "WindupDuration": 0.12,
+        "RecoveryDuration": 0.3
+      }
+    },
+    {
+      "name": "Idle does not move the actor",
+      "passed": true,
+      "evidence": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      }
+    },
+    {
+      "name": "Idle selected at rest",
+      "passed": true,
+      "evidence": "Idle"
+    },
+    {
+      "name": "Motor movement selects Walk",
+      "passed": true,
+      "evidence": {
+        "walking": true,
+        "travel": {
+          "x": 0.0,
+          "y": 0.03999996,
+          "z": 2.21943259
+        }
+      }
+    },
+    {
+      "name": "Walk changes the actual knee pose",
+      "passed": true,
+      "evidence": 0.02489379
+    },
+    {
+      "name": "Walk returns to Idle",
+      "passed": true,
+      "evidence": "Idle"
+    },
+    {
+      "name": "Accepted normal punch selects Punch",
+      "passed": true,
+      "evidence": {
+        "accepted": true,
+        "action": "Punch"
+      }
+    },
+    {
+      "name": "One source strike, not the whole combo",
+      "passed": true,
+      "evidence": 0.886166334
+    },
+    {
+      "name": "Normal punch retains one 20 damage hit",
+      "passed": true,
+      "evidence": {
+        "before": 100,
+        "after": 80,
+        "events": 1
+      }
+    },
+    {
+      "name": "Normal punch still costs no energy",
+      "passed": true,
+      "evidence": {
+        "before": 1000,
+        "after": 1000
+      }
+    },
+    {
+      "name": "Normal punch has no empowered marker",
+      "passed": true,
+      "evidence": false
+    },
+    {
+      "name": "Punch returns to Idle",
+      "passed": true,
+      "evidence": "Idle"
+    },
+    {
+      "name": "Unused combo strikes cause no extra damage",
+      "passed": true,
+      "evidence": {
+        "hp": 80,
+        "events": 1
+      }
+    },
+    {
+      "name": "Empowered punch uses the same presentation",
+      "passed": true,
+      "evidence": {
+        "accepted": true,
+        "IsEmpowered": true
+      }
+    },
+    {
+      "name": "Empowered marker follows the real rigged hand",
+      "passed": true,
+      "evidence": true
+    },
+    {
+      "name": "Empowered cost and damage unchanged",
+      "passed": true,
+      "evidence": {
+        "energyBefore": 1000,
+        "afterEnergy": 980,
+        "enemyBefore": 80,
+        "afterHp": 45
+      }
+    },
+    {
+      "name": "Empowered marker clears after recovery",
+      "passed": true,
+      "evidence": false
+    },
+    {
+      "name": "Animation does not replace the original dash",
+      "passed": true,
+      "evidence": {
+        "accepted": true,
+        "displacement": {
+          "x": 3.0,
+          "y": 0.0399998426,
+          "z": 0.0
+        },
+        "energyBefore": 980,
+        "afterEnergy": 970
+      }
+    },
+    {
+      "name": "Held Ao still blocks punch start",
+      "passed": true,
+      "evidence": {
+        "accepted": true,
+        "punchWhileHolding": false
+      }
+    },
+    {
+      "name": "Disabling presentation releases its graph",
+      "passed": true,
+      "evidence": false
+    },
+    {
+      "name": "Re-enabling rebuilds its graph",
+      "passed": true,
+      "evidence": true
+    },
+    {
+      "name": "Defeat freezes presentation",
+      "passed": true,
+      "evidence": "Stopped"
+    },
+    {
+      "name": "Defeat clears the empowered marker",
+      "passed": true,
+      "evidence": false
+    },
+    {
+      "name": "Existing defeat result remains",
+      "passed": true,
+      "evidence": "Defeat"
+    },
+    {
+      "name": "Test scene supports existing restart",
+      "passed": true,
+      "evidence": {
+        "accepted": true,
+        "reloads": 1,
+        "CurrentHealth": 100,
+        "CurrentEnergy": 1000
+      }
+    },
+    {
+      "name": "Reload creates exactly one valid presenter",
+      "passed": true,
+      "evidence": "one presenter after scene reload"
+    },
+    {
+      "name": "Winning also stops the living Gojo pose",
+      "passed": true,
+      "evidence": {
+        "IsDefeated": false,
+        "state": "Stopped",
+        "outcome": "Victory"
+      }
+    },
+    {
+      "name": "Play loop advanced",
+      "passed": true,
+      "evidence": 869
+    },
+    {
+      "name": "No new runtime errors",
+      "passed": true,
+      "evidence": 0
+    }
+  ],
+  "errors": 0,
+  "frameCount": 1150,
+  "note": "Automated real Play-mode component checks, not a human play-feel review or a frame-rate benchmark"
+}

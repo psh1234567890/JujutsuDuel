@@ -1,0 +1,31 @@
+{
+  "model": "Assets/Art/Characters/Gojo/Gojo_Idle_Rigged.fbx",
+  "avatarValid": true,
+  "avatarHuman": true,
+  "clips": [
+    {
+      "name": "Idle",
+      "length": 8.333334,
+      "frameRate": 30.0,
+      "isLooping": true,
+      "humanMotion": true
+    },
+    {
+      "name": "Walk",
+      "length": 1.03333342,
+      "frameRate": 30.0,
+      "isLooping": true,
+      "humanMotion": true
+    },
+    {
+      "name": "PunchCombo",
+      "length": 2.2,
+      "frameRate": 30.0,
+      "isLooping": false,
+      "humanMotion": true
+    }
+  ],
+  "scene": "Assets/Scenes/GojoMotionReview.unity",
+  "rootMotion": false,
+  "material": "URP Lit, source albedo; final normal/roughness tuning deferred"
+}

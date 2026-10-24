@@ -15,8 +15,23 @@ function Invoke-Editor {
     return $taskResult
 }
 function Wait-Editor {
-    $taskRaw=& $UnityCli status --until-ready --project-path $taskRoot --format json --non-interactive
-    if($LASTEXITCODE -ne 0){throw ($taskRaw -join "`n")}
+    # Recent CLI versions fail fast on progress windows during a domain reload.
+    # Retry only known loading states, never dismiss an interactive dialog.
+    $taskDeadline=[DateTime]::UtcNow.AddSeconds(45)
+    do {
+        $taskRaw=& $UnityCli status --until-ready --timeout 10 --project-path $taskRoot --format json --non-interactive
+        if($LASTEXITCODE -eq 0){return}
+        $taskState=($taskRaw -join "`n") | ConvertFrom-Json
+        $taskError=$taskState.errors[0].code
+        $taskTransient=$taskError -in @('STATUS_NO_INSTANCES','STATUS_NOT_READY','STATUS_ALL_UNREACHABLE','STATUS_PIPELINE_LOAD_PENDING')
+        if($taskError -eq 'STATUS_BLOCKED_BY_DIALOG'){
+            $taskDialogs=@($taskState.data.instances | ForEach-Object {$_.blockedBy.dialogs} | ForEach-Object {$_.title})
+            $taskTransient=$taskDialogs.Count -gt 0 -and @($taskDialogs | Where-Object {$_ -notmatch '^(Reloading Domain|Running managed callbacks|Compiling|Importing|Hold on)'}).Count -eq 0
+        }
+        if(-not $taskTransient){throw ($taskRaw -join "`n")}
+        Start-Sleep -Milliseconds 750
+    } while([DateTime]::UtcNow -lt $taskDeadline)
+    throw ($taskRaw -join "`n")
 }
 $taskSummary=@()
 try {

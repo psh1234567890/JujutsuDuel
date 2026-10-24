@@ -1,0 +1,164 @@
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace JujutsuDuel.Prototype
+{
+    public enum GojoMotion
+    {
+        Idle,
+        Walk,
+        Punch,
+        Stopped
+    }
+
+    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(150)]
+    public sealed class GojoMotionPresenter : MonoBehaviour
+    {
+        [SerializeField] private Animator animator;
+        [SerializeField] private Transform actor;
+        [SerializeField] private PlayerMotor motor;
+        [SerializeField] private PunchAttack punch;
+        [SerializeField] private Health health;
+        [SerializeField] private CombatantDefeat life;
+        [SerializeField] private AnimationClip idleClip;
+        [SerializeField] private AnimationClip walkClip;
+        [SerializeField] private AnimationClip punchClip;
+        [SerializeField] private GameObject empoweredFistVisual;
+        [SerializeField, Min(0.01f)] private float referenceWalkSpeed = 1.8f;
+        [SerializeField, Min(0.01f)] private float blendSeconds = 0.08f;
+        [Tooltip("One right-hand strike selected from the downloaded combo, in source seconds.")]
+        [SerializeField] private Vector3 punchWindow = new Vector3(0.75f, 0.866667f, 1.066667f);
+
+        private PlayableGraph graph;
+        private AnimationMixerPlayable mixer;
+        private AnimationClipPlayable idlePlayable, walkPlayable, punchPlayable;
+        private Vector3 previousPosition;
+        private double idleTime, walkTime;
+        private float walkWeight, punchWeight;
+
+        public GojoMotion CurrentMotion { get; private set; }
+        public float CurrentSpeed { get; private set; }
+        public float PunchSourceTime { get; private set; }
+        public bool GraphReady => graph.IsValid();
+        public Animator Animator => animator;
+        public bool EmpoweredFistVisible => empoweredFistVisual != null && empoweredFistVisual.activeSelf;
+
+        private void OnEnable()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+            if (animator == null || actor == null || idleClip == null || walkClip == null || punchClip == null
+                || animator.avatar == null || !animator.avatar.isValid || !animator.avatar.isHuman)
+            {
+                Debug.LogError("Gojo motion presentation is missing valid Humanoid references.", this);
+                enabled = false;
+                return;
+            }
+            animator.runtimeAnimatorController = null;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            previousPosition = actor.position;
+            ShowEmpoweredFist(false);
+            idleTime = walkTime = 0;
+            walkWeight = punchWeight = 0;
+            graph = PlayableGraph.Create("Gojo presentation only");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            mixer = AnimationMixerPlayable.Create(graph, 3);
+            idlePlayable = CreateClip(idleClip, 0);
+            walkPlayable = CreateClip(walkClip, 1);
+            punchPlayable = CreateClip(punchClip, 2);
+            var output = AnimationPlayableOutput.Create(graph, "Gojo pose", animator);
+            output.SetSourcePlayable(mixer);
+            mixer.SetInputWeight(0, 1);
+            graph.Play();
+            graph.Evaluate(0);
+        }
+
+        private AnimationClipPlayable CreateClip(AnimationClip clip, int input)
+        {
+            var playable = AnimationClipPlayable.Create(graph, clip);
+            playable.SetApplyFootIK(false);
+            playable.SetApplyPlayableIK(false);
+            graph.Connect(playable, 0, mixer, input);
+            return playable;
+        }
+
+        private void LateUpdate()
+        {
+            if (!graph.IsValid())
+            {
+                return;
+            }
+            var delta = actor.position - previousPosition;
+            previousPosition = actor.position;
+            if ((life != null && life.IsStopped) || (health != null && (health.IsDefeated || health.IsDamageStopped)))
+            {
+                CurrentMotion = GojoMotion.Stopped;
+                CurrentSpeed = 0;
+                ShowEmpoweredFist(false);
+                // Freeze only the visual pose; no movement, damage, or combat-state writes.
+                return;
+            }
+            float dt = Time.deltaTime;
+            if (dt <= 0)
+            {
+                return;
+            }
+            delta.y = 0;
+            CurrentSpeed = delta.magnitude / dt;
+            bool attacking = punch != null && punch.IsAttacking;
+            ShowEmpoweredFist(attacking && punch.IsEmpowered);
+            bool walking = CurrentSpeed > 0.05f && (motor == null || !motor.IsDashing);
+            CurrentMotion = attacking ? GojoMotion.Punch : walking ? GojoMotion.Walk : GojoMotion.Idle;
+            float step = dt / Mathf.Max(0.01f, blendSeconds);
+            punchWeight = Mathf.MoveTowards(punchWeight, attacking ? 1 : 0, step);
+            walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1 : 0, step);
+            idleTime += dt;
+            float direction = Vector3.Dot(delta, actor.forward) < -0.00001f ? -1 : 1;
+            walkTime += dt * direction * Mathf.Clamp(CurrentSpeed / referenceWalkSpeed, 0.25f, 3.2f);
+            idlePlayable.SetTime(Wrapped(idleTime, idleClip.length));
+            walkPlayable.SetTime(Wrapped(walkTime, walkClip.length));
+            if (attacking)
+            {
+                float windup = Mathf.Max(0.001f, punch.WindupDuration);
+                float recovery = Mathf.Max(0.001f, punch.RecoveryDuration);
+                float elapsed = punch.AttackElapsed;
+                PunchSourceTime = elapsed <= windup
+                    ? Mathf.Lerp(punchWindow.x, punchWindow.y, Mathf.Clamp01(elapsed / windup))
+                    : Mathf.Lerp(punchWindow.y, punchWindow.z, Mathf.Clamp01((elapsed - windup) / recovery));
+                punchPlayable.SetTime(Mathf.Clamp(PunchSourceTime, 0, punchClip.length));
+            }
+            mixer.SetInputWeight(0, (1 - punchWeight) * (1 - walkWeight));
+            mixer.SetInputWeight(1, (1 - punchWeight) * walkWeight);
+            mixer.SetInputWeight(2, punchWeight);
+            graph.Evaluate(0);
+        }
+
+        private static double Wrapped(double value, float length)
+        {
+            double duration = Mathf.Max(0.001f, length);
+            return (value % duration + duration) % duration;
+        }
+
+        private void OnDisable()
+        {
+            ShowEmpoweredFist(false);
+            if (graph.IsValid())
+            {
+                graph.Destroy();
+            }
+        }
+
+        private void ShowEmpoweredFist(bool visible)
+        {
+            if (empoweredFistVisual != null && empoweredFistVisual.activeSelf != visible)
+            {
+                empoweredFistVisual.SetActive(visible);
+            }
+        }
+    }
+}
