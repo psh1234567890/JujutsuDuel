@@ -1,0 +1,28 @@
+{
+  "copiedAt": "2026-10-24T16:53:05.9387936+09:00",
+  "status": "Existing generated reference previews, not actual meshes, textures, rigging or Unity captures. No new image generation.",
+  "visualInspection": true,
+  "images": [
+    {
+      "file": "gojo-sukuna-192-175cm.png",
+      "sourceFilename": "exec-8c346c6f-cfd6-4cee-a9b0-18c7351445f6.png",
+      "description": "Gojo and Megumi-body Sukuna: facial revision and requested 192/175 cm proportions.",
+      "sha256": "c29c37c04b7537e8b693aed5b6c80488324520af247da6733c29bc617b204e9e",
+      "bytes": 1680257
+    },
+    {
+      "file": "mahoraga-head-revised.png",
+      "sourceFilename": "exec-c073ca81-b99d-4ca2-aff0-ad750121d0cc.png",
+      "description": "Mahoraga: revised integrated head extension, smooth chest, and separate dark eight-node wheel.",
+      "sha256": "0f0a6ecd8bd2ffa4e1c71661d3454500650ccb2f7a62360bc9f53186e5c22fd8",
+      "bytes": 1748589
+    },
+    {
+      "file": "malevolent-shrine.png",
+      "sourceFilename": "exec-1168496f-192c-4326-8cdc-b94f3c7e65eb.png",
+      "description": "Malevolent Shrine: revised roof, horns, tooth-lined entrance and horned skull base.",
+      "sha256": "7d6f47541461e7b22c54416bd1cc28d335df62f6059b5f75d30bed16274777c8",
+      "bytes": 2293543
+    }
+  ]
+}
