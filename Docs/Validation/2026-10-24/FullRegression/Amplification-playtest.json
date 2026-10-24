@@ -1,0 +1,294 @@
+{
+  "completed": true,
+  "savedCharacter": 1,
+  "method": "Actual C/Q/E/click against an Infinity-protected temporary opponent plus maintenance/lifecycle/geometry probes",
+  "checks": [
+    {
+      "name": "fresh_wired_inactive_state",
+      "passed": true,
+      "evidence": {
+        "savedCharacter": 1,
+        "CurrentEnergy": 100
+      }
+    },
+    {
+      "name": "activation_prepays_first_interval",
+      "passed": true,
+      "evidence": "Every activation prepays 2 CE for 0.2 seconds, including rapid toggles."
+    },
+    {
+      "name": "unpaid_deadline_cannot_grant_bypass_before_update",
+      "passed": true,
+      "evidence": "An overdue mode still blocks new techniques until maintenance or deactivation resolves it."
+    },
+    {
+      "name": "long_frame_pays_all_three_due_ticks",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 92,
+        "start": 100
+      }
+    },
+    {
+      "name": "toggle_off_is_immediate",
+      "passed": true,
+      "evidence": "No refund or lingering bypass."
+    },
+    {
+      "name": "inactive_mode_stops_drain",
+      "passed": true,
+      "evidence": "Maintenance stops when toggled off."
+    },
+    {
+      "name": "rapid_reactivation_is_not_free",
+      "passed": true,
+      "evidence": "The first interval is paid again."
+    },
+    {
+      "name": "resource_0_never_grants_unpaid_mode",
+      "passed": true,
+      "evidence": {
+        "available": 0,
+        "CurrentEnergy": 0,
+        "started": false
+      }
+    },
+    {
+      "name": "resource_1_never_grants_unpaid_mode",
+      "passed": true,
+      "evidence": {
+        "available": 1,
+        "CurrentEnergy": 1,
+        "started": false
+      }
+    },
+    {
+      "name": "resource_3_never_grants_unpaid_mode",
+      "passed": true,
+      "evidence": {
+        "available": 3,
+        "CurrentEnergy": 1,
+        "started": true
+      }
+    },
+    {
+      "name": "resource_7_never_grants_unpaid_mode",
+      "passed": true,
+      "evidence": {
+        "available": 7,
+        "CurrentEnergy": 1,
+        "started": true
+      }
+    },
+    {
+      "name": "component_cancels_mode_and_requests",
+      "passed": true,
+      "evidence": "No active state or hidden upkeep after actor shutdown."
+    },
+    {
+      "name": "object_cancels_mode_and_requests",
+      "passed": true,
+      "evidence": "No active state or hidden upkeep after actor shutdown."
+    },
+    {
+      "name": "energy_cancels_mode_and_requests",
+      "passed": true,
+      "evidence": "No active state or hidden upkeep after actor shutdown."
+    },
+    {
+      "name": "health_cancels_mode_and_requests",
+      "passed": true,
+      "evidence": "No active state or hidden upkeep after actor shutdown."
+    },
+    {
+      "name": "ko_cancels_mode_and_requests",
+      "passed": true,
+      "evidence": "No active state or hidden upkeep after actor shutdown."
+    },
+    {
+      "name": "damage-stop_cancels_mode_and_requests",
+      "passed": true,
+      "evidence": "No active state or hidden upkeep after actor shutdown."
+    },
+    {
+      "name": "combat-stop_cancels_mode_and_requests",
+      "passed": true,
+      "evidence": "No active state or hidden upkeep after actor shutdown."
+    },
+    {
+      "name": "pending_cleave_prevents_mode_overlap_without_cost",
+      "passed": true,
+      "evidence": "Cleave windup/recovery finishes before amplification can begin."
+    },
+    {
+      "name": "finished_cleave_allows_paid_mode",
+      "passed": true,
+      "evidence": "No permanent lock."
+    },
+    {
+      "name": "live_dismantle_prevents_mode_overlap_without_cost",
+      "passed": true,
+      "evidence": "Previously launched direct technique must finish."
+    },
+    {
+      "name": "expired_dismantle_allows_paid_mode",
+      "passed": true,
+      "evidence": "No lingering projectile lock."
+    },
+    {
+      "name": "BasicPunch_has_only_close_melee_exception",
+      "passed": true,
+      "evidence": "Defense stays enabled; this source's paid close punch is accepted."
+    },
+    {
+      "name": "EmpoweredPunch_has_only_close_melee_exception",
+      "passed": true,
+      "evidence": "Defense stays enabled; this source's paid close punch is accepted."
+    },
+    {
+      "name": "Ao_does_not_inherit_bypass",
+      "passed": true,
+      "evidence": "Amplification does not turn projectiles/techniques into Infinity-piercing attacks."
+    },
+    {
+      "name": "Aka_does_not_inherit_bypass",
+      "passed": true,
+      "evidence": "Amplification does not turn projectiles/techniques into Infinity-piercing attacks."
+    },
+    {
+      "name": "Murasaki_does_not_inherit_bypass",
+      "passed": true,
+      "evidence": "Amplification does not turn projectiles/techniques into Infinity-piercing attacks."
+    },
+    {
+      "name": "RemoteMurasaki_does_not_inherit_bypass",
+      "passed": true,
+      "evidence": "Amplification does not turn projectiles/techniques into Infinity-piercing attacks."
+    },
+    {
+      "name": "Dismantle_does_not_inherit_bypass",
+      "passed": true,
+      "evidence": "Amplification does not turn projectiles/techniques into Infinity-piercing attacks."
+    },
+    {
+      "name": "Cleave_does_not_inherit_bypass",
+      "passed": true,
+      "evidence": "Amplification does not turn projectiles/techniques into Infinity-piercing attacks."
+    },
+    {
+      "name": "other_attackers_do_not_gain_global_bypass",
+      "passed": true,
+      "evidence": "Infinity was not globally switched off."
+    },
+    {
+      "name": "far_punch_metadata_does_not_bypass",
+      "passed": true,
+      "evidence": "No remote damage exception."
+    },
+    {
+      "name": "turning_mode_off_removes_melee_exception",
+      "passed": true,
+      "evidence": "The hit-time mode controls the exception."
+    },
+    {
+      "name": "real_normal_punch_is_blocked_before_c",
+      "passed": true,
+      "evidence": "Reachable opponent has active Infinity."
+    },
+    {
+      "name": "real_c_activates_and_same_frame_q_e_click_are_restricted",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 98
+      }
+    },
+    {
+      "name": "direct_q_e_requests_are_rejected_without_extra_cost",
+      "passed": true,
+      "evidence": "Restriction is in the technique APIs, not only input routing."
+    },
+    {
+      "name": "real_e_click_does_not_fall_back_during_mode",
+      "passed": true,
+      "evidence": "Rejected technique input cannot produce a basic punch."
+    },
+    {
+      "name": "movement_is_available_during_mode",
+      "passed": true,
+      "evidence": "Existing locomotion is retained."
+    },
+    {
+      "name": "real_mode_drains_in_maintenance_units",
+      "passed": true,
+      "evidence": {
+        "before": 98,
+        "CurrentEnergy": 94
+      }
+    },
+    {
+      "name": "amplified_real_punch_still_respects_wall",
+      "passed": true,
+      "evidence": "The exception does not skip PunchAttack's line-of-sight check."
+    },
+    {
+      "name": "real_amplified_punch_hits_without_disabling_infinity",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 80,
+        "CurrentEnergy": 84
+      }
+    },
+    {
+      "name": "real_empowered_punch_keeps_original_35_damage",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 45,
+        "CurrentEnergy": 60
+      }
+    },
+    {
+      "name": "real_new_c_disables_mode",
+      "passed": true,
+      "evidence": "New C press toggles off immediately."
+    },
+    {
+      "name": "normal_punch_is_blocked_again_after_off",
+      "passed": true,
+      "evidence": "No lingering exception or upkeep."
+    },
+    {
+      "name": "q_is_available_again_after_off",
+      "passed": true,
+      "evidence": "Original Q cast and cost are restored."
+    },
+    {
+      "name": "e_is_available_again_after_off",
+      "passed": true,
+      "evidence": "Original E cast and cost are restored."
+    },
+    {
+      "name": "restored_q_e_do_not_pierce_infinity",
+      "passed": true,
+      "evidence": "Only an active paid close punch gains the exception."
+    },
+    {
+      "name": "mode_can_restart_after_techniques_finish",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 18
+      }
+    },
+    {
+      "name": "duel_result_cancels_mode_and_stops_upkeep",
+      "passed": true,
+      "evidence": "Living winner loses mode and cannot spend after result."
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 1830
+      }
+    }
+  ]
+}

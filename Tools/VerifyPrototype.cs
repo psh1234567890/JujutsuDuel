@@ -62,11 +62,22 @@ results.Add(new
 });
 results.Add(new
 {
-    name = "default_gojo_loadout_keeps_sukuna_reference_ready",
-    passed = readerSettings.FindProperty("character").enumValueIndex == 0
+    name = "selected_profile_keeps_sukuna_reference_ready",
+    passed = readerSettings.FindProperty("character").enumValueIndex >= 0
+        && readerSettings.FindProperty("character").enumValueIndex <= 1
         && readerSettings.FindProperty("dismantleAttack").objectReferenceValue
             == player.GetComponent<JujutsuDuel.Prototype.DismantleAttack>()
         && player.GetComponent<JujutsuDuel.Prototype.DismantleAttack>().enabled
+});
+results.Add(new
+{
+    name = "defense_modes_restore_idle_references",
+    passed = readerSettings.FindProperty("infinityDefense").objectReferenceValue == player.GetComponent<JujutsuDuel.Prototype.InfinityDefense>()
+        && readerSettings.FindProperty("domainAmplification").objectReferenceValue == player.GetComponent<JujutsuDuel.Prototype.DomainAmplification>()
+        && player.GetComponent<JujutsuDuel.Prototype.InfinityDefense>().enabled
+        && player.GetComponent<JujutsuDuel.Prototype.DomainAmplification>().enabled
+        && !player.GetComponent<JujutsuDuel.Prototype.InfinityDefense>().IsActive
+        && !player.GetComponent<JujutsuDuel.Prototype.DomainAmplification>().IsActive
 });
 var sceneResult = GameObject.Find("Prototype HUD").GetComponent<JujutsuDuel.Prototype.DuelResult>();
 results.Add(new

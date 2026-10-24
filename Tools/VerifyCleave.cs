@@ -47,6 +47,7 @@ JujutsuDuel.Prototype.Health Victim(string name, Vector3 position)
 void Fixture()
 {
     var actor = Track(new GameObject("Verification-only cleave caster"));
+    actor.SetActive(false);
     actor.transform.position = new Vector3(40f, 0f, 40f);
     var ownCollider = actor.AddComponent<CapsuleCollider>();
     ownCollider.center = Vector3.up;
@@ -57,6 +58,9 @@ void Fixture()
     casterDismantle = actor.AddComponent<JujutsuDuel.Prototype.DismantleAttack>();
     owner = actor.transform;
     var actorEnergy = actor.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
+    var actorBudget = new SerializedObject(actorEnergy);
+    actorBudget.FindProperty("maximumEnergy").intValue = 100;
+    actorBudget.ApplyModifiedPropertiesWithoutUndo();
     Reference(caster, "energy", actorEnergy);
     Reference(caster, "punchAttack", casterPunch);
     Reference(casterPunch, "cleaveAttack", caster);
@@ -69,6 +73,7 @@ void Fixture()
     Reference(casterDismantle, "castOrigin", origin.transform);
     Reference(casterDismantle, "slashPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(
         "Assets/Prefabs/Prototype/DismantleSlash.prefab").GetComponent<JujutsuDuel.Prototype.SpellOrb>());
+    actor.SetActive(true);
     target = Victim("cleave target", new Vector3(40f, 0f, 41.4f));
     Physics.SyncTransforms();
 }

@@ -232,7 +232,12 @@ System.Collections.IEnumerator Verify()
             new { energy.CurrentEnergy });
 
         probe = new GameObject("Verification-only resource boundary");
+        probe.SetActive(false);
         var probeEnergy = probe.AddComponent<JujutsuDuel.Prototype.CursedEnergy>();
+        var probeBudget = new SerializedObject(probeEnergy);
+        probeBudget.FindProperty("maximumEnergy").intValue = 100;
+        probeBudget.ApplyModifiedPropertiesWithoutUndo();
+        probe.SetActive(true);
         bool firstSpend = probeEnergy.TrySpend(85);
         bool overspend = probeEnergy.TrySpend(20);
         Check("partial_budget_rejects_overspend", firstSpend && !overspend

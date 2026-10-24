@@ -6,6 +6,10 @@ if (!Application.isPlaying)
 
 var player = GameObject.Find("Player");
 var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
+// This suite exercises Gojo input; change only the Play instance, never the saved selection.
+var profileSettings = new SerializedObject(reader);
+profileSettings.FindProperty("character").enumValueIndex = (int)JujutsuDuel.Prototype.CombatCharacter.Gojo;
+profileSettings.ApplyModifiedPropertiesWithoutUndo();
 var controller = player.GetComponent<CharacterController>();
 var punch = player.GetComponent<JujutsuDuel.Prototype.PunchAttack>();
 var spell = (JujutsuDuel.Prototype.HeldSpell)new SerializedObject(reader)
@@ -351,8 +355,12 @@ System.Collections.IEnumerator Verify()
             new { consumedByBlocker = probeOrb == null });
 
         lifecycleOwner = new GameObject("Verification-only persistent Ao owner");
+        lifecycleOwner.SetActive(false);
         lifecycleOwner.transform.position = new Vector3(7f, 0f, -6f);
         var lifecycleEnergy = lifecycleOwner.AddComponent<JujutsuDuel.Prototype.CursedEnergy>();
+        var lifecycleBudget = new SerializedObject(lifecycleEnergy);
+        lifecycleBudget.FindProperty("maximumEnergy").intValue = 100;
+        lifecycleBudget.ApplyModifiedPropertiesWithoutUndo();
         var lifecycleSpell = lifecycleOwner.AddComponent<JujutsuDuel.Prototype.HeldSpell>();
         var lifecycleAnchor = new GameObject("Hand").transform;
         lifecycleAnchor.SetParent(lifecycleOwner.transform, false);
@@ -362,6 +370,7 @@ System.Collections.IEnumerator Verify()
         lifecycleSettings.FindProperty("handAnchor").objectReferenceValue = lifecycleAnchor;
         lifecycleSettings.FindProperty("orbPrefab").objectReferenceValue = prefab;
         lifecycleSettings.ApplyModifiedProperties();
+        lifecycleOwner.SetActive(true);
         wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
         wall.transform.position = new Vector3(7f, 1.4f, -3f);
         wall.transform.localScale = new Vector3(2f, 2.8f, 0.02f);

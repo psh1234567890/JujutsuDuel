@@ -8,6 +8,8 @@ var previousMouse = UnityEngine.InputSystem.Mouse.current;
 var checks = new System.Collections.Generic.List<object>();
 int reloads = 0;
 string targetPath = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
+int savedCharacter = new SerializedObject(GameObject.Find("Player").GetComponent<JujutsuDuel.Prototype.PlayerInputReader>())
+    .FindProperty("character").enumValueIndex;
 string reportPath = System.IO.Path.GetFullPath("Logs/DuelRestart-playtest.json");
 if (reportPath.IndexOf("OneDrive", StringComparison.OrdinalIgnoreCase) >= 0)
 {
@@ -98,6 +100,12 @@ System.Collections.IEnumerator Verify()
             && actor.GetComponent<JujutsuDuel.Prototype.PunchAttack>().enabled
             && actor.GetComponent<JujutsuDuel.Prototype.MurasakiSpell>().enabled
             && actor.GetComponent<JujutsuDuel.Prototype.CombatMotion>().enabled
+            && actor.GetComponent<JujutsuDuel.Prototype.DismantleAttack>().enabled
+            && actor.GetComponent<JujutsuDuel.Prototype.CleaveAttack>().enabled
+            && actor.GetComponent<JujutsuDuel.Prototype.InfinityDefense>().enabled
+            && actor.GetComponent<JujutsuDuel.Prototype.DomainAmplification>().enabled
+            && !actor.GetComponent<JujutsuDuel.Prototype.InfinityDefense>().IsActive
+            && !actor.GetComponent<JujutsuDuel.Prototype.DomainAmplification>().IsActive
             && Hand("aoSpell").enabled && Hand("akaSpell").enabled;
     }
     UnityEngine.SceneManagement.SceneManager.sceneLoaded += loaded;
@@ -208,6 +216,13 @@ System.Collections.IEnumerator Verify()
         Check("actual_punch_input_works_after_restart", Player().GetComponent<JujutsuDuel.Prototype.PunchAttack>().IsAttacking
             && Player().GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 100, "Basic punch remains free.");
         Mouse(false); yield return new WaitForSeconds(0.5f);
+        var profileSettings = new SerializedObject(Player().GetComponent<JujutsuDuel.Prototype.PlayerInputReader>());
+        Check("restart_preserves_saved_character_before_gojo_input_probe",
+            profileSettings.FindProperty("character").enumValueIndex == savedCharacter,
+            new { savedCharacter });
+        // Only this final runtime Q probe requires Gojo; reloaded saved selection was verified above.
+        profileSettings.FindProperty("character").enumValueIndex = (int)JujutsuDuel.Prototype.CombatCharacter.Gojo;
+        profileSettings.ApplyModifiedPropertiesWithoutUndo();
         Keys(UnityEngine.InputSystem.Key.Q); yield return null;
         Check("actual_spell_input_works_after_restart", Hand("aoSpell").State == JujutsuDuel.Prototype.SpellState.Holding
             && Player().GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == 75, "New actor's Q creates Ao once.");

@@ -6,6 +6,10 @@ if (!Application.isPlaying)
 
 var player = GameObject.Find("Player");
 var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
+// Explicit runtime Gojo fixture; preserve the user's saved character selection.
+var profileSettings = new SerializedObject(reader);
+profileSettings.FindProperty("character").enumValueIndex = (int)JujutsuDuel.Prototype.CombatCharacter.Gojo;
+profileSettings.ApplyModifiedPropertiesWithoutUndo();
 var settings = new SerializedObject(reader);
 var ao = (JujutsuDuel.Prototype.HeldSpell)settings.FindProperty("aoSpell").objectReferenceValue;
 var aka = (JujutsuDuel.Prototype.HeldSpell)settings.FindProperty("akaSpell").objectReferenceValue;
@@ -322,8 +326,12 @@ System.Collections.IEnumerator Verify()
 
         // A separate minimal actor tests component/owner cleanup and insufficient shared energy.
         probeActor = new GameObject("Verification-only spell owner");
+        probeActor.SetActive(false);
         probeActor.transform.position = new Vector3(7f, 0f, -4f);
         var probeEnergy = probeActor.AddComponent<JujutsuDuel.Prototype.CursedEnergy>();
+        var probeBudget = new SerializedObject(probeEnergy);
+        probeBudget.FindProperty("maximumEnergy").intValue = 100;
+        probeBudget.ApplyModifiedPropertiesWithoutUndo();
         var probeAo = probeActor.AddComponent<JujutsuDuel.Prototype.HeldSpell>();
         var probeAka = probeActor.AddComponent<JujutsuDuel.Prototype.HeldSpell>();
         var left = new GameObject("Left hand");
@@ -338,6 +346,7 @@ System.Collections.IEnumerator Verify()
         Reference(probeAka, "handAnchor", right.transform);
         Reference(probeAo, "orbPrefab", new SerializedObject(ao).FindProperty("orbPrefab").objectReferenceValue);
         Reference(probeAka, "orbPrefab", prefab);
+        probeActor.SetActive(true);
         probeAo.TryToggle(Vector3.forward * 4f);
         probeAka.TryToggle(Vector3.forward * 4f);
         var heldProbeAka = probeAka.ActiveOrb;

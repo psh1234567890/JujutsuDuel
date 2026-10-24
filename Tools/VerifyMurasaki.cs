@@ -6,6 +6,10 @@ if (!Application.isPlaying)
 
 var player = GameObject.Find("Player");
 var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
+// Explicit runtime Gojo fixture; preserve the user's saved character selection.
+var profileSettings = new SerializedObject(reader);
+profileSettings.FindProperty("character").enumValueIndex = (int)JujutsuDuel.Prototype.CombatCharacter.Gojo;
+profileSettings.ApplyModifiedPropertiesWithoutUndo();
 var readerSettings = new SerializedObject(reader);
 var ao = (JujutsuDuel.Prototype.HeldSpell)readerSettings.FindProperty("aoSpell").objectReferenceValue;
 var aka = (JujutsuDuel.Prototype.HeldSpell)readerSettings.FindProperty("akaSpell").objectReferenceValue;
@@ -50,8 +54,12 @@ void Reference(Component component, string field, UnityEngine.Object value)
 GameObject CreateProbe()
 {
     var actor = new GameObject("Verification-only fusion owner");
+    actor.SetActive(false);
     actor.transform.position = new Vector3(6f, 0f, -6f);
     var actorEnergy = actor.AddComponent<JujutsuDuel.Prototype.CursedEnergy>();
+    var actorBudget = new SerializedObject(actorEnergy);
+    actorBudget.FindProperty("maximumEnergy").intValue = 100;
+    actorBudget.ApplyModifiedPropertiesWithoutUndo();
     var actorAo = actor.AddComponent<JujutsuDuel.Prototype.HeldSpell>();
     var actorAka = actor.AddComponent<JujutsuDuel.Prototype.HeldSpell>();
     var actorFusion = actor.AddComponent<JujutsuDuel.Prototype.MurasakiSpell>();
@@ -70,6 +78,7 @@ GameObject CreateProbe()
     Reference(actorFusion, "akaSpell", actorAka);
     Reference(actorFusion, "handAnchor", hand.transform);
     Reference(actorFusion, "orbPrefab", prefab);
+    actor.SetActive(true);
     return actor;
 }
 

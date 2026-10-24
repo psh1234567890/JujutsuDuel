@@ -5,6 +5,10 @@ if (!Application.isPlaying)
 }
 var player = GameObject.Find("Player");
 var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
+// Explicit runtime Gojo fixture; preserve the user's saved character selection.
+var profileSettings = new SerializedObject(reader);
+profileSettings.FindProperty("character").enumValueIndex = (int)JujutsuDuel.Prototype.CombatCharacter.Gojo;
+profileSettings.ApplyModifiedPropertiesWithoutUndo();
 var inputSettings = new SerializedObject(reader);
 var ao = (JujutsuDuel.Prototype.HeldSpell)inputSettings.FindProperty("aoSpell").objectReferenceValue;
 var aka = (JujutsuDuel.Prototype.HeldSpell)inputSettings.FindProperty("akaSpell").objectReferenceValue;

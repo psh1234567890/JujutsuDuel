@@ -45,12 +45,16 @@ Transform owner = null;
 void Fixture()
 {
     var actor = Track(new GameObject("Verification-only slash caster"));
+    actor.SetActive(false);
     actor.transform.position = new Vector3(40f, 0f, 40f);
     var ownCollider = actor.AddComponent<CapsuleCollider>();
     ownCollider.center = Vector3.up;
     ownCollider.height = 2f;
     ownCollider.radius = 0.5f;
     caster = actor.AddComponent<JujutsuDuel.Prototype.DismantleAttack>();
+    var actorBudget = new SerializedObject(actor.GetComponent<JujutsuDuel.Prototype.CursedEnergy>());
+    actorBudget.FindProperty("maximumEnergy").intValue = 100;
+    actorBudget.ApplyModifiedPropertiesWithoutUndo();
     owner = actor.transform;
     var origin = new GameObject("Cast Origin");
     origin.transform.SetParent(owner, false);
@@ -58,6 +62,7 @@ void Fixture()
     Reference(caster, "castOrigin", origin.transform);
     Reference(caster, "energy", actor.GetComponent<JujutsuDuel.Prototype.CursedEnergy>());
     Reference(caster, "slashPrefab", prefab);
+    actor.SetActive(true);
     var victim = Track(new GameObject("Verification-only slash target"));
     victim.transform.position = new Vector3(40f, 0f, 46f);
     target = victim.AddComponent<JujutsuDuel.Prototype.Health>();

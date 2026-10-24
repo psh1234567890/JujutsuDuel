@@ -6,6 +6,10 @@ if (!Application.isPlaying)
 
 var player = GameObject.Find("Player");
 var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
+// Held-spell checks in this suite need Gojo, independently of the saved selection.
+var profileSettings = new SerializedObject(reader);
+profileSettings.FindProperty("character").enumValueIndex = (int)JujutsuDuel.Prototype.CombatCharacter.Gojo;
+profileSettings.ApplyModifiedPropertiesWithoutUndo();
 var motor = player.GetComponent<JujutsuDuel.Prototype.PlayerMotor>();
 var controller = player.GetComponent<CharacterController>();
 var energy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
@@ -220,6 +224,7 @@ System.Collections.IEnumerator Verify()
         Mouse(false, aim);
 
         probe = new GameObject("Verification-only dash controller");
+        probe.SetActive(false);
         probe.transform.position = new Vector3(-6f, 0f, -8f);
         var probeController = probe.AddComponent<CharacterController>();
         probeController.height = 2f;
@@ -229,10 +234,14 @@ System.Collections.IEnumerator Verify()
         probeController.stepOffset = 0.25f;
         probeController.minMoveDistance = 0f;
         var probeEnergy = probe.AddComponent<JujutsuDuel.Prototype.CursedEnergy>();
+        var probeBudget = new SerializedObject(probeEnergy);
+        probeBudget.FindProperty("maximumEnergy").intValue = 100;
+        probeBudget.ApplyModifiedPropertiesWithoutUndo();
         var probeMotor = probe.AddComponent<JujutsuDuel.Prototype.PlayerMotor>();
         var probeSettings = new SerializedObject(probeMotor);
         probeSettings.FindProperty("energy").objectReferenceValue = probeEnergy;
         probeSettings.ApplyModifiedProperties();
+        probe.SetActive(true);
         Physics.SyncTransforms();
         before = probe.transform.position;
         bool accepted = probeMotor.TryDash(Vector3.right);

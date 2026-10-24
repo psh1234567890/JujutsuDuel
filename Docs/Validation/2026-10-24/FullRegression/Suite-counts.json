@@ -1,0 +1,112 @@
+[
+  {
+    "name": "Dismantle",
+    "count": 24,
+    "failed": 0
+  },
+  {
+    "name": "Cleave",
+    "count": 29,
+    "failed": 0
+  },
+  {
+    "name": "DuelRestart",
+    "count": 21,
+    "failed": 0
+  },
+  {
+    "name": "Prototype",
+    "count": 27,
+    "failed": 0
+  },
+  {
+    "name": "Ao",
+    "count": 37,
+    "failed": 0
+  },
+  {
+    "name": "Aka",
+    "count": 36,
+    "failed": 0
+  },
+  {
+    "name": "Murasaki",
+    "count": 40,
+    "failed": 0
+  },
+  {
+    "name": "Dash",
+    "count": 31,
+    "failed": 0
+  },
+  {
+    "name": "Energy",
+    "count": 24,
+    "failed": 0
+  },
+  {
+    "name": "AoPull",
+    "count": 28,
+    "failed": 0
+  },
+  {
+    "name": "AkaKnockback",
+    "count": 26,
+    "failed": 0
+  },
+  {
+    "name": "RemoteFusion",
+    "count": 19,
+    "failed": 0
+  },
+  {
+    "name": "RemoteMurasakiArea",
+    "count": 23,
+    "failed": 0
+  },
+  {
+    "name": "LocalCombat",
+    "count": 31,
+    "failed": 0
+  },
+  {
+    "name": "Amplification",
+    "count": 50,
+    "failed": 0
+  },
+  {
+    "name": "Infinity",
+    "count": 39,
+    "failed": 0
+  },
+  {
+    "name": "Damage",
+    "count": 35,
+    "failed": 0
+  },
+  {
+    "name": "PlayerHealth",
+    "count": 27,
+    "failed": 0
+  },
+  {
+    "name": "DuelStop",
+    "count": 17,
+    "failed": 0
+  },
+  {
+    "name": "DuelResult",
+    "count": 18,
+    "failed": 0
+  },
+  {
+    "name": "DefeatStop",
+    "count": 20,
+    "failed": 0
+  },
+  {
+    "name": "Combat",
+    "count": 27,
+    "failed": 0
+  }
+]

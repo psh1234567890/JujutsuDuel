@@ -1,0 +1,392 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "3eff7a27d2a415222426bf6ad6c2c9cc72c8e271",
+  "unity": "6000.5.5f1",
+  "stage": "Verification fixtures independent of saved character choice and CursedEnergy class default; all 22 suites",
+  "totalChecks": 629,
+  "passed": 629,
+  "failed": 0,
+  "reports": [
+    {
+      "name": "Dismantle",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Cleave",
+      "count": 29,
+      "passed": 29,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelRestart",
+      "count": 21,
+      "passed": 21,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Prototype",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Ao",
+      "count": 37,
+      "passed": 37,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Aka",
+      "count": 36,
+      "passed": 36,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Murasaki",
+      "count": 40,
+      "passed": 40,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Dash",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Energy",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "AoPull",
+      "count": 28,
+      "passed": 28,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "AkaKnockback",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "RemoteFusion",
+      "count": 19,
+      "passed": 19,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "RemoteMurasakiArea",
+      "count": 23,
+      "passed": 23,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "LocalCombat",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Amplification",
+      "count": 50,
+      "passed": 50,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Infinity",
+      "count": 39,
+      "passed": 39,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Damage",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false
+    },
+    {
+      "name": "PlayerHealth",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelStop",
+      "count": 17,
+      "passed": 17,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelResult",
+      "count": 18,
+      "passed": 18,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DefeatStop",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false
+    },
+    {
+      "name": "Combat",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    }
+  ],
+  "method": "Every suite in its own fresh Play session as first eval_file, followed by native compile/scene/console/editor cleanup checks",
+  "preservedUserChanges": {
+    "energySourceSha256": "3cb1af800e3c57b35ca1fc8c30a853912ae98f73b1eed9079e8eafac30c2b0e6",
+    "excludedFromCommit": true,
+    "sceneSerializedEnergy": 100,
+    "energyClassDefault": 1000,
+    "sceneSha256": "4db285799f83c3fcec5185b47a2abe7bcd3199f0120fb308c1913a72a0664dd4",
+    "unchangedFromStart": true,
+    "savedCharacter": "Sukuna"
+  },
+  "notes": [
+    "Only 12 verification scripts, README and evidence changed. Production runtime/scenes/prefabs/packages/build settings were not changed in this unit.",
+    "Gojo input suites explicitly select Gojo on the runtime player, not in saved scene. New isolated energy probes specify 100 before Awake without resetting live game resources.",
+    "Prototype 27 includes idle Infinity/Amplification input references. DuelRestart 21 checks the saved selected character before its final temporary Gojo Q probe and validates new component availability.",
+    "Damage and DefeatStop keep their intentional match-end-observer separation; other relevant suites and the local integration harness use actual result observers.",
+    "Temporary 500 HP/1000 CE local exchange and 100 HP/100 CE reverse exchange are explicit fixtures, not final balance. LocalCombat draw is controlled Health API input, not simultaneous melee proof.",
+    "No extra partial runs were added to 629: this is one successful fresh full 22-suite run.",
+    "Native compile completed, current Console errors 0, historical error count stayed 0, current warning count 1. Play stopped and temporary background overrides restored.",
+    "User has not selected actual local opponent control; pending choice is simple practice automation, one-PC two-person input, or development control switching. No option was assumed."
+  ],
+  "limitations": [
+    "General Play scene still has a non-attacking dummy; a two-actor playable control mode is pending the user choice.",
+    "No manual feel evaluation, executable build/run, multiplayer, network quality measurements or final character resources.",
+    "629 custom Play assertions are not Unity Test Runner results or a claim of finished gameplay."
+  ],
+  "hashes": [
+    {
+      "path": "README.md",
+      "sha256": "0b0faf89df7548b7805e1baac813d75e04753371c03738e901f899774aff1766"
+    },
+    {
+      "path": "Tools/RunPlayVerification.ps1",
+      "sha256": "e17c9b4fa00ea15a504652c67132b534273348af6aed4074fa7749713d4d1345"
+    },
+    {
+      "path": "Tools/VerifyAka.cs",
+      "sha256": "0da83b1b01f8a45a49e2c7c65243a76b093fa25e53ff5466a137cc59eda2233a"
+    },
+    {
+      "path": "Tools/VerifyAkaKnockback.cs",
+      "sha256": "55096d82c70e9a936e3fefff14e6770f2cd6db855fc0768e7cd96f999998f620"
+    },
+    {
+      "path": "Tools/VerifyAmplification.cs",
+      "sha256": "b93881d0bf871d938065253486e348609016bbab254d1de8cfe9d5925482e0c9"
+    },
+    {
+      "path": "Tools/VerifyAo.cs",
+      "sha256": "7e550f18fe38e6e2403e64227710ed685ebda4350e0ea5393ed27b8b4e7b2c8b"
+    },
+    {
+      "path": "Tools/VerifyAoPull.cs",
+      "sha256": "da4ba0402b9b658ac01376b5bda53dcb688ca0e24628c7ace3b76e4399c8c23f"
+    },
+    {
+      "path": "Tools/VerifyCleave.cs",
+      "sha256": "fb69ae3149de9ae5055c4726f5f4949514ac7cdbf8a7248ca049bf30c5f7c29f"
+    },
+    {
+      "path": "Tools/VerifyCursedEnergy.cs",
+      "sha256": "28b84e5b1b7f326ee4d4c7df5e7e823270145a2dc25b9fab612b3d5018889fc8"
+    },
+    {
+      "path": "Tools/VerifyDamage.cs",
+      "sha256": "b01b8c2a1cfc5954daf816b4b45789a818de3a1612af6bceffa08c8ce02d1858"
+    },
+    {
+      "path": "Tools/VerifyDash.cs",
+      "sha256": "1988a8788597308f17b297452a0c8e0ce5ece8997cad1b9b976779ca64f74f18"
+    },
+    {
+      "path": "Tools/VerifyDefeatStop.cs",
+      "sha256": "0f93ebed8b82717068bb2da76b3b6e1722e87ccc15ddd9f1f2c697d4f6828a71"
+    },
+    {
+      "path": "Tools/VerifyDismantle.cs",
+      "sha256": "f0d295b94d8cf69cef502db122bcd7743e4646cc1bc1b8373bbe9a3826046c16"
+    },
+    {
+      "path": "Tools/VerifyDuelRestart.cs",
+      "sha256": "46611db170e9bed701cb3d9863b7d9957d9bd0012e96444c950c4f8dc1feb0d9"
+    },
+    {
+      "path": "Tools/VerifyDuelResult.cs",
+      "sha256": "aaa37d3226cb03043265a30cea118fb255465e7963acd509542d848f034cd641"
+    },
+    {
+      "path": "Tools/VerifyDuelStop.cs",
+      "sha256": "0d0241c5be6f52a3a23e1075f73be2989a6d1f079defcbae55956dcf305e8cbf"
+    },
+    {
+      "path": "Tools/VerifyInfinity.cs",
+      "sha256": "02c33934e2e75f350e641062981a7d9381d932e1d96c651c1eead511e9cb357c"
+    },
+    {
+      "path": "Tools/VerifyLocalCombat.cs",
+      "sha256": "115773825e32fc9df68c5250fa8dd43285699fb4d258d38503a6b67792850d96"
+    },
+    {
+      "path": "Tools/VerifyMurasaki.cs",
+      "sha256": "18cd498e395a71c7d13e0e58b238daf9d968adf19235a340797ccada744113ac"
+    },
+    {
+      "path": "Tools/VerifyPlayerHealth.cs",
+      "sha256": "8b18c5b5b066e6a973dbab1cb00155f8c336beff2060b24c4c81a8dbc1927496"
+    },
+    {
+      "path": "Tools/VerifyPrototype.cs",
+      "sha256": "934a2fa9c3bb78689cb58e552693258fee9b0e38c3dbb3fd7638e62928b779f4"
+    },
+    {
+      "path": "Tools/VerifyPunch.cs",
+      "sha256": "9f7955d360e23fcdc5899e44a80c0bc4f5c2330c6fc36e940c3d298eb1dff591"
+    },
+    {
+      "path": "Tools/VerifyRemoteFusion.cs",
+      "sha256": "bbb169a508549ddd5214f9570597e7521f7838f3667fe919815bc282b78c2339"
+    },
+    {
+      "path": "Tools/VerifyRemoteMurasakiArea.cs",
+      "sha256": "de0b2def82dc6170e8b11e179df64420db1cb91863e7273729cd70b0ca19453f"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Aka-playtest.json",
+      "sha256": "82c927c4cad08e170b4dc9436aac80f8e725610e79cce259f4efef713788d8d3"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/AkaKnockback-playtest.json",
+      "sha256": "344ba48ca3347ca11a80e93679b59a318c13d1c18cd02fbccd2e9ce846559b9b"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Amplification-playtest.json",
+      "sha256": "29a4c30758062c2b91cd600094fcb3cbbe5682dc00402824ba7007910b1bdfd7"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Ao-playtest.json",
+      "sha256": "8a2fc2b1b104bcbc0339d840d43f2839cb6fd5818e9f2e70e1700ab25d7cd188"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/AoPull-playtest.json",
+      "sha256": "a995e27a697a176bd5fdc28279b847c03aec7ced0901b4564dcb73634f301dd0"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Cleave-playtest.json",
+      "sha256": "d1549e9847f5e1dd3cd77389376428834b3ea09fbfc24ef72f855ca90fa32a02"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Combat-playtest.json",
+      "sha256": "78376c33465680ff0e96df052484264be210ec5e4ba878693d3e5da9d294070f"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Damage-playtest.json",
+      "sha256": "9582157df46e1d3a8b15ee990cdd44713db18d87e245d05096f0f2ccf00779b0"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Dash-playtest.json",
+      "sha256": "bc233dc1fd5189195a14129f4fe7b28655574c362b49fbb6d0f8014dc8a10602"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/DefeatStop-playtest.json",
+      "sha256": "f10dcf0ca3baac7bf0d98eb6c88930352be3f007e7e7532d443a2e8f3a9e83fe"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Dismantle-playtest.json",
+      "sha256": "1cc689de6ba08203cfbd2dd1d3dd6a0a99ed8f7b38be29a31fd7c5456a3c65d9"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/DuelRestart-playtest.json",
+      "sha256": "f2d179fb7ad339999435cad403a3d5140cc3a4ebdd612a815bafc4288da961b9"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/DuelResult-playtest.json",
+      "sha256": "05d44c4b7036dfdf4d26568bc545b2445b250e78698b4ce54734de210a6d236e"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/DuelStop-playtest.json",
+      "sha256": "1eafbc15d11665244f31e66ad58e7c8311af4426ed551209c3d175cf8e355be4"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Editor-checks.json",
+      "sha256": "cf3ca30b3c9be6c1c9b6cfc5968fe529c5b79ec1c45228d92de901c429587087"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Energy-playtest.json",
+      "sha256": "22623add83c41067a21501c4475b11f47155ad9b82c42c3e188890fff393e93a"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Infinity-playtest.json",
+      "sha256": "ce87f03128897d43d7e2777ea48d0e8a9d03647204c4edb6f02d598880e0424d"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/LocalCombat-exchange.png",
+      "sha256": "0e0b9b196124dd92b0cbb6d0e0d480c546a02ae9868de50f96644d424bca17ff"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/LocalCombat-playtest.json",
+      "sha256": "ac857286ae48f1b8f20f62d98fcb2080a146725a86d9f58609873de3a06f8451"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/LocalCombat-victory.png",
+      "sha256": "56d7279459caa2af66ba5a1c415bf8ae11e9e08843abcd8a1979b20503ec415d"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Murasaki-playtest.json",
+      "sha256": "ae9829ed6257603c81cb3e27d7a559c280557f87da9baf001e3e59b0874c73da"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/PlayerHealth-playtest.json",
+      "sha256": "8894ae4cfd45c182b1a9430996f9be31fbae12fcf2c810c1a82bf010c5abc2e5"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Prototype-playtest.json",
+      "sha256": "1639ff27a786b2d66a29877bb90319422aced737fd5012325a52a86ab7fd5769"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/RemoteFusion-playtest.json",
+      "sha256": "55683428cd7797d65c39046fea84050c80968a8a7690bb3a2aaa8bb120abeb4c"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/RemoteMurasakiArea-playtest.json",
+      "sha256": "4d95d71b56ddef78a6cf1190b49f7d5bc2f1359f42a20c9f816b8951c9039501"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/FullRegression/Suite-counts.json",
+      "sha256": "951ccac076977b7b3b835bc7f204f4ac77635c44da0e8852d4b5d1f2ad2f9159"
+    }
+  ]
+}
