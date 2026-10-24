@@ -23,6 +23,7 @@ namespace JujutsuDuel.Prototype
         private MaterialPropertyBlock coreProperties;
 
         public bool IsDetonated { get; private set; }
+        public Transform Owner => owner;
 
         public bool Initialize(Transform attacker)
         {

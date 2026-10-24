@@ -39,6 +39,7 @@ namespace JujutsuDuel.Prototype
         public bool IsLaunched { get; private set; }
         public bool IsPersistent { get; private set; }
         public bool IsAvailable => !consumed && isActiveAndEnabled && gameObject.activeInHierarchy;
+        public Transform Owner => owner;
 
         public void Initialize(Transform ownerTransform)
         {

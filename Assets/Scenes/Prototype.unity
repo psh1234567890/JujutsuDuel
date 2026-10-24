@@ -254,6 +254,7 @@ GameObject:
   - component: {fileID: 111265765}
   - component: {fileID: 111265766}
   - component: {fileID: 111265767}
+  - component: {fileID: 111265768}
   m_Layer: 0
   m_Name: TargetDummy
   m_TagString: Untagged
@@ -369,6 +370,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ca5ca65ec91e4cc42ace6ff70f8255d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CombatMotion
+--- !u!114 &111265768
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 111265761}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: abadfeea4748ebc4aaab6eb9bde2839e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CombatantDefeat
 --- !u!1 &120344780
 GameObject:
   m_ObjectHideFlags: 0
@@ -659,6 +672,7 @@ GameObject:
   - component: {fileID: 255463439}
   - component: {fileID: 255463441}
   - component: {fileID: 255463440}
+  - component: {fileID: 255463442}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -882,6 +896,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ca5ca65ec91e4cc42ace6ff70f8255d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CombatMotion
+--- !u!114 &255463442
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255463429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: abadfeea4748ebc4aaab6eb9bde2839e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CombatantDefeat
 --- !u!1 &298363445
 GameObject:
   m_ObjectHideFlags: 0

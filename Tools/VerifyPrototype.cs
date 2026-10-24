@@ -55,6 +55,15 @@ var trainingEnergy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
 var playerHealth = player.GetComponent<JujutsuDuel.Prototype.Health>();
 results.Add(new
 {
+    name = "play_restart_restores_actor_ko_controls",
+    passed = player.GetComponent<JujutsuDuel.Prototype.CombatantDefeat>().enabled
+        && GameObject.Find("TargetDummy").GetComponent<JujutsuDuel.Prototype.CombatantDefeat>().enabled
+        && runner.enabled && player.GetComponent<JujutsuDuel.Prototype.PlayerMotor>().enabled
+        && player.GetComponent<JujutsuDuel.Prototype.PunchAttack>().enabled
+        && player.GetComponent<JujutsuDuel.Prototype.CombatMotion>().enabled
+});
+results.Add(new
+{
     name = "play_restart_restores_player_health_and_hud",
     passed = playerHealth != null && playerHealth.CurrentHealth == 100 && !playerHealth.IsDefeated
         && GameObject.Find("Prototype HUD/Player Health/Health Value")

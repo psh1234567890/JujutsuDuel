@@ -1,0 +1,232 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "49c94b9922e03d976b1ce6afe2069597b4047a49",
+  "unity": "6000.5.5f1",
+  "stage": "Per-actor KO action stop and owned-effect cancellation; match verdict and in-game restart pending",
+  "totalChecks": 391.0,
+  "passed": 391.0,
+  "failed": 0,
+  "method": "Each suite was the first eval_file in a fresh Play session; real scene combat components, same-call lethal Health callback, synthetic Input System and isolated physics/API probes",
+  "reports": [
+    {
+      "report": "DefeatStop-playtest.json",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "updatedUtc": "2026-10-23T23:59:46.6261005Z"
+    },
+    {
+      "report": "PlayerHealth-playtest.json",
+      "count": 25,
+      "passed": 25,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:00:04.9025645Z"
+    },
+    {
+      "report": "Prototype-playtest.json",
+      "count": 21,
+      "passed": 21,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:00:23.2306116Z"
+    },
+    {
+      "report": "Damage-playtest.json",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:00:42.7627665Z"
+    },
+    {
+      "report": "RemoteFusion-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:00:57.2836366Z"
+    },
+    {
+      "report": "RemoteMurasakiArea-playtest.json",
+      "count": 23,
+      "passed": 23,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:01:10.6317942Z"
+    },
+    {
+      "report": "AkaKnockback-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:01:26.2291700Z"
+    },
+    {
+      "report": "AoPull-playtest.json",
+      "count": 28,
+      "passed": 28,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:01:42.9321743Z"
+    },
+    {
+      "report": "Ao-playtest.json",
+      "count": 37,
+      "passed": 37,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:02:12.4392779Z"
+    },
+    {
+      "report": "Aka-playtest.json",
+      "count": 36,
+      "passed": 36,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:02:37.8397098Z"
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:02:57.1465803Z"
+    },
+    {
+      "report": "Dash-playtest.json",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:03:20.7793339Z"
+    },
+    {
+      "report": "Combat-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:03:41.2814419Z"
+    },
+    {
+      "report": "Energy-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:03:58.8652780Z"
+    }
+  ],
+  "notes": [
+    "20 new KO checks, one new Play-reentry control reset check; all prior 370 checks rerun.",
+    "Lethal callback immediately disabled pending windup, dash, ingredient/fused holding, persistent/flying orbs and owned remote warning.",
+    "Direct requests and synthetic movement/attack inputs after KO did not move, turn, damage or spend energy.",
+    "Other owners and their effects are untouched until their own KO. Health, collision, camera and presentation are kept active.",
+    "KO cancels remaining owned attacks as a provisional prototype rule; final trade and simultaneous-KO semantics remain open.",
+    "Final native Console groundTruth has zero errors and one Unity AI Account API timeout warning; no auth changes made.",
+    "Scene modified by Unity Editor APIs; original scene GUID and spell prefab settings preserved."
+  ],
+  "limitations": [
+    "Not the full match verdict/restart stage",
+    "No global match end, winner display or in-game restart yet",
+    "No final simultaneous-KO/trade rule",
+    "Not Unity Test Runner counts",
+    "No physical input feel assessment, standalone build, two-player local duel or online verification"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/CombatantDefeat.cs",
+      "sha256": "BD00E760BE2AAA70405EC4DE4E3F17C8CCCF8EAEFC190B6956B6D197B3FD1F15"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatantDefeat.cs.meta",
+      "sha256": "CBC476D7D953CB5FFE502EA6DDDAAD3907BB30D2EC01F283BC7D52F13AE7F590"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/SpellOrb.cs",
+      "sha256": "B462EC59D0BE31860648CE101FA1FD2355EFE81355E682B19D2DABD7E821FAD5"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/RemoteMurasaki.cs",
+      "sha256": "504516652C32F0BD654051B6D287F4256776BDA32EA1A22DC54B0AE379E2F1BE"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "2D34F5FBDF63E89658BDCB43D16CA2272B2907912974599A5252390075111F1F"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity.meta",
+      "sha256": "35FD782B5F31057103D135AD595BC277EB039D15F3442220064FFB33DE380D27"
+    },
+    {
+      "path": "Tools/AddCombatantDefeat.cs",
+      "sha256": "132863FB14B402A21A13B0449FF0B346BD0E4A5BFCB1222B7B307A9A9D7D681A"
+    },
+    {
+      "path": "Tools/VerifyDefeatStop.cs",
+      "sha256": "87F1F8A4FF75AA917FB7E652AB4C0241C8E259472A5456BF0E0441AED3D1F5D6"
+    },
+    {
+      "path": "Tools/VerifyPrototype.cs",
+      "sha256": "252A1BC026EF9E84DE942B734CB6E28739DF4F6B5D783521FBC4663E12A21F87"
+    },
+    {
+      "path": "README.md",
+      "sha256": "364C8C719722572425C943938C00BAE6687AE3B545C07DB18910DF32F0638892"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Aka-playtest.json",
+      "sha256": "5E83F5A8AE4B911856BF1CA7D664B5BA68E186615E15BA4B188F4B79440701EA"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/AkaKnockback-playtest.json",
+      "sha256": "C07801BB6E7D4016B3F129BFA8C95A4DCCF85C7D03DF6AFA06994806DD1CDC66"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Ao-playtest.json",
+      "sha256": "1750CB3E9B2A370F285B307ADB12837D2E18ED5527899734EA2761F526CB288E"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/AoPull-playtest.json",
+      "sha256": "89901C02AD55CC85A9E078AB91CE2DAD5AF0FF7E324BC440A070F338FD78F4A3"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Combat-playtest.json",
+      "sha256": "DBF72F8E7BD4F1186715145D3F0FC642BA50989E84553F7D9E5B2D2C8B37A927"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Damage-playtest.json",
+      "sha256": "734FF44C5E82A4E7D0FD653458C11961D6BA6FF1719C1669B3597EE4F3165E79"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Dash-playtest.json",
+      "sha256": "0F7F0D50D08E31CA927122DFA71F06EFD164A6AC14D4C6B2D8836F42795CEDEA"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Defeat-stop.png",
+      "sha256": "5171EC444AF11EAE9AF7F3DE252A1439B2C599C21E8B5560FDD01D96CB6F70D6"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/DefeatStop-playtest.json",
+      "sha256": "32EF5586F71A23D84D8C5861D63A024B83B38A9A2443C63DF23A125D9AC915CD"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Editor-checks.json",
+      "sha256": "558DE1CF45304C7867586287A092A23DBA6CAD33C786A5DA508C129CE2AEF243"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Energy-playtest.json",
+      "sha256": "A202FD74DE36FBFD9CCC343FB85D74D3B135DE8C3404EFF0BDAE8228A235BBE1"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Murasaki-playtest.json",
+      "sha256": "8C03F92070A4CA8E36C47F38D7A8AAC547D3271D838DE032E8FB4C451119AC62"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/PlayerHealth-playtest.json",
+      "sha256": "08264ED3B552B22670B8E743022B13FDE4DA0A56B3E9EE6D35C551AF3B2CC6CF"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/Prototype-playtest.json",
+      "sha256": "B4DB6644DF9C6182A864DE7521C4380879A3A367C899E8AAAC2EB956252F5026"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/RemoteFusion-playtest.json",
+      "sha256": "607FC9CBAA5D6A2A85090D719B817A9C04CF4EF9198C254601C8EDDE337FE1E5"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DefeatStop/RemoteMurasakiArea-playtest.json",
+      "sha256": "1B401AF793A86F1DB20BF392EB5438012242EFDFE1D0DA3D8C4250659F7E199A"
+    }
+  ]
+}

@@ -1,0 +1,310 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Synthetic Q/E/F and punch input; isolated invalid-reference/lifecycle probes",
+  "completed": true,
+  "checks": [
+    {
+      "name": "starts_empty_and_fully_resourced",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 100,
+        "orbs": 0
+      }
+    },
+    {
+      "name": "scene_fusion_references",
+      "passed": true,
+      "evidence": "Input, punch and both ingredient blockers are wired."
+    },
+    {
+      "name": "f_without_ingredients_does_nothing",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 100,
+        "orbs": 0
+      }
+    },
+    {
+      "name": "one_ingredient_cannot_fuse_or_be_consumed",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 75,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "two_ingredients_remain_separate_until_f",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "f_takes_priority_over_same_frame_q_e",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "ingredients_destroyed_and_state_released",
+      "passed": true,
+      "evidence": "Both paid ingredients were consumed; only the result remains."
+    },
+    {
+      "name": "result_is_held_at_center_anchor",
+      "passed": true,
+      "evidence": {
+        "parent": "Murasaki Hand Anchor"
+      }
+    },
+    {
+      "name": "held_f_never_auto_launches_or_repeats_fusion",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "CurrentHealth": 100,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "purple_result_has_no_contact_collider",
+      "passed": true,
+      "evidence": {
+        "r": 0.58,
+        "g": 0.0599999651,
+        "b": 1.0
+      }
+    },
+    {
+      "name": "held_result_follows_movement",
+      "passed": true,
+      "evidence": {
+        "distanceX": 1.66289735
+      }
+    },
+    {
+      "name": "aiming_works_while_holding_murasaki",
+      "passed": true,
+      "evidence": {
+        "facingDot": 0.9991675
+      }
+    },
+    {
+      "name": "q_e_cannot_recreate_materials_while_result_is_held",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "ingredient_api_also_blocks_during_result",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50
+      }
+    },
+    {
+      "name": "held_result_blocks_basic_punch",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": false,
+        "CurrentEnergy": 50
+      }
+    },
+    {
+      "name": "held_result_blocks_empowered_punch_before_cost",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": false,
+        "CurrentEnergy": 50
+      }
+    },
+    {
+      "name": "held_murasaki_never_deals_contact_damage",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "separate_f_launches_same_result_for_no_extra_cost",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "f_during_flight_cannot_duplicate_or_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "q_e_blocked_until_flying_result_is_gone",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "murasaki_flight_is_fixed_without_homing",
+      "passed": true,
+      "evidence": {
+        "flightDot": 1.0
+      }
+    },
+    {
+      "name": "one_result_deals_80_once_even_with_extra_collider",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20,
+        "HitCount": 1,
+        "orbs": 0
+      }
+    },
+    {
+      "name": "ingredients_unlock_after_result_removal",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "paid_ingredients_can_fuse_at_zero_energy",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "held_result_can_launch_at_zero_energy",
+      "passed": true,
+      "evidence": {
+        "state": "Flying",
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "thin_wall_blocks_result_and_no_ingredients_survive",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20,
+        "HitCount": 1,
+        "orbs": 0
+      }
+    },
+    {
+      "name": "empty_f_cannot_create_a_free_result_at_zero",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0,
+        "orbs": 0
+      }
+    },
+    {
+      "name": "basic_punch_unlocks_after_result_removal",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "HitCount": 2,
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "a_flying_ingredient_cannot_fuse_or_consume_held_partner",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 50,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "persistent_ao_cannot_fuse_or_consume_held_aka",
+      "passed": true,
+      "evidence": {
+        "state": "Persistent",
+        "CurrentEnergy": 50,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "missing_result_prefab_preserves_both_ingredients",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 25,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "one_hand_reference_cannot_supply_both_ingredients",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 25,
+        "orbs": 2
+      }
+    },
+    {
+      "name": "consumed_ingredients_are_disabled_in_same_call",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 25,
+        "orbs": 1
+      }
+    },
+    {
+      "name": "consumed_objects_are_destroyed_after_frame",
+      "passed": true,
+      "evidence": "No inactive ingredient objects remain."
+    },
+    {
+      "name": "component_disable_cleans_up_held_result",
+      "passed": true,
+      "evidence": {
+        "orbs": 0
+      }
+    },
+    {
+      "name": "disabled_fusion_cannot_create_again",
+      "passed": true,
+      "evidence": "Disabled component rejects requests."
+    },
+    {
+      "name": "lifecycle_probe_result_is_detached_in_flight",
+      "passed": true,
+      "evidence": {
+        "isDetached": true
+      }
+    },
+    {
+      "name": "owner_disable_removes_flying_result",
+      "passed": true,
+      "evidence": {
+        "orbs": 0
+      }
+    },
+    {
+      "name": "no_orbs_remain",
+      "passed": true,
+      "evidence": {
+        "orbs": 0
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 3004
+      }
+    }
+  ]
+}
