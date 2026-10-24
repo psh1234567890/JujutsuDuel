@@ -1,0 +1,440 @@
+{
+  "completed": true,
+  "savedCharacter": 1,
+  "sceneReloads": 3,
+  "elapsedSeconds": 21.2824249,
+  "method": "Two temporary real actors driven deterministically; all existing skills, defense exchange, damage/HUD, real victory/defeat and R reload; controlled API draw",
+  "checks": [
+    {
+      "name": "temporary_pair_has_independent_profiles_health_energy_and_input",
+      "passed": true,
+      "evidence": "Explicit test-only 500 HP/1000 CE permit a full skill sequence without early KO."
+    },
+    {
+      "name": "second_actor_approaches_using_real_motor_and_collision",
+      "passed": true,
+      "evidence": "Production PlayerMotor drives the second CharacterController; no player-input duplication."
+    },
+    {
+      "name": "sukuna_dismantle_damages_actual_gojo",
+      "passed": true,
+      "evidence": {
+        "hp": 470,
+        "ce": 985
+      }
+    },
+    {
+      "name": "gojo_holds_ao_without_contact_or_automatic_fire",
+      "passed": true,
+      "evidence": "Separate creation and release retained."
+    },
+    {
+      "name": "gojo_ao_damages_actual_sukuna_and_persists",
+      "passed": true,
+      "evidence": {
+        "hp": 460
+      }
+    },
+    {
+      "name": "ao_field_expires_before_independent_aka_probe",
+      "passed": true,
+      "evidence": "Do not accidentally test remote fusion here."
+    },
+    {
+      "name": "gojo_aka_damages_and_pushes_sukuna_character_controller",
+      "passed": true,
+      "evidence": {
+        "hp": 420,
+        "pushed": 2.999999
+      }
+    },
+    {
+      "name": "hand_fusion_consumes_materials_and_keeps_result_held",
+      "passed": true,
+      "evidence": "No leftover ingredient attacks or automatic result release."
+    },
+    {
+      "name": "hand_murasaki_hits_sukuna_once",
+      "passed": true,
+      "evidence": {
+        "hp": 340,
+        "ce": 900
+      }
+    },
+    {
+      "name": "remote_fusion_hits_sukuna_without_extra_aka_damage",
+      "passed": true,
+      "evidence": {
+        "hp": 220,
+        "ce": 850
+      }
+    },
+    {
+      "name": "sukuna_cleave_damages_actual_gojo",
+      "passed": true,
+      "evidence": {
+        "hp": 415,
+        "ce": 960
+      }
+    },
+    {
+      "name": "infinity_blocks_incoming_sukuna_dismantle",
+      "passed": true,
+      "evidence": "Actual projectile impact, not an injected damage result."
+    },
+    {
+      "name": "amplified_sukuna_cannot_use_q_or_e",
+      "passed": true,
+      "evidence": "Only paid maintenance remains, with no rejected-technique cost."
+    },
+    {
+      "name": "amplified_basic_punch_counters_live_gojo_infinity",
+      "passed": true,
+      "evidence": {
+        "hp": 395
+      }
+    },
+    {
+      "name": "amplified_empowered_punch_keeps_35_damage",
+      "passed": true,
+      "evidence": {
+        "hp": 360
+      }
+    },
+    {
+      "name": "turning_amplification_off_restores_infinity_block",
+      "passed": true,
+      "evidence": "No global shutdown or permanent exception."
+    },
+    {
+      "name": "ordinary_punch_hits_after_infinity_expires",
+      "passed": true,
+      "evidence": {
+        "hp": 340
+      }
+    },
+    {
+      "name": "gojo_can_answer_with_free_basic_punch",
+      "passed": true,
+      "evidence": {
+        "hp": 200,
+        "ce": 840
+      }
+    },
+    {
+      "name": "both_fighter_huds_follow_real_independent_damage",
+      "passed": true,
+      "evidence": "GOJO 340/500, SUKUNA 200/500."
+    },
+    {
+      "name": "actual_gojo_attacks_finish_sukuna_and_stop_both_fighters",
+      "passed": true,
+      "evidence": "Victory is latched from real combat damage; both resources and actions stop."
+    },
+    {
+      "name": "restart_1_clears_temporary_pair_and_defense_modes",
+      "passed": true,
+      "evidence": {
+        "reloads": 1
+      }
+    },
+    {
+      "name": "restart_1_restores_saved_selection_resources_and_references",
+      "passed": true,
+      "evidence": "Fresh saved scene, not a fake reset of health fields."
+    },
+    {
+      "name": "fresh_reverse_match_has_30_then_55_damage",
+      "passed": true,
+      "evidence": "Fresh pair uses original scene-sized 100 HP/100 CE."
+    },
+    {
+      "name": "actual_sukuna_attacks_finish_gojo_and_stop_both_fighters",
+      "passed": true,
+      "evidence": "Defeat is Gojo POV; last actual loss is clamped to 15."
+    },
+    {
+      "name": "restart_2_clears_temporary_pair_and_defense_modes",
+      "passed": true,
+      "evidence": {
+        "reloads": 2
+      }
+    },
+    {
+      "name": "restart_2_restores_saved_selection_resources_and_references",
+      "passed": true,
+      "evidence": "Fresh saved scene, not a fake reset of health fields."
+    },
+    {
+      "name": "controlled_double_ko_stops_both_defense_modes",
+      "passed": true,
+      "evidence": "Draw fixture uses legacy damage intentionally."
+    },
+    {
+      "name": "restart_3_clears_temporary_pair_and_defense_modes",
+      "passed": true,
+      "evidence": {
+        "reloads": 3
+      }
+    },
+    {
+      "name": "restart_3_restores_saved_selection_resources_and_references",
+      "passed": true,
+      "evidence": "Fresh saved scene, not a fake reset of health fields."
+    },
+    {
+      "name": "three_scene_reloads_leave_one_fresh_observer",
+      "passed": true,
+      "evidence": "Temporary actors do not become a persistent game mode."
+    },
+    {
+      "name": "frames_advance_through_combined_combat_and_restarts",
+      "passed": true,
+      "evidence": {
+        "frames": 6775
+      }
+    }
+  ],
+  "damageLog": [
+    {
+      "attacker": "Verification-only Sukuna",
+      "target": "Verification-only Gojo",
+      "kind": "Dismantle",
+      "AttackId": 1,
+      "RequestedDamage": 30,
+      "ActualDamage": 30,
+      "BeforeHealth": 500,
+      "AfterHealth": 470
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "Ao",
+      "AttackId": 2,
+      "RequestedDamage": 40,
+      "ActualDamage": 40,
+      "BeforeHealth": 500,
+      "AfterHealth": 460
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "Aka",
+      "AttackId": 3,
+      "RequestedDamage": 40,
+      "ActualDamage": 40,
+      "BeforeHealth": 460,
+      "AfterHealth": 420
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "Murasaki",
+      "AttackId": 4,
+      "RequestedDamage": 80,
+      "ActualDamage": 80,
+      "BeforeHealth": 420,
+      "AfterHealth": 340
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "Ao",
+      "AttackId": 5,
+      "RequestedDamage": 40,
+      "ActualDamage": 40,
+      "BeforeHealth": 340,
+      "AfterHealth": 300
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "RemoteMurasaki",
+      "AttackId": 7,
+      "RequestedDamage": 80,
+      "ActualDamage": 80,
+      "BeforeHealth": 300,
+      "AfterHealth": 220
+    },
+    {
+      "attacker": "Verification-only Sukuna",
+      "target": "Verification-only Gojo",
+      "kind": "Cleave",
+      "AttackId": 8,
+      "RequestedDamage": 55,
+      "ActualDamage": 55,
+      "BeforeHealth": 470,
+      "AfterHealth": 415
+    },
+    {
+      "attacker": "Verification-only Sukuna",
+      "target": "Verification-only Gojo",
+      "kind": "BasicPunch",
+      "AttackId": 10,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 415,
+      "AfterHealth": 395
+    },
+    {
+      "attacker": "Verification-only Sukuna",
+      "target": "Verification-only Gojo",
+      "kind": "EmpoweredPunch",
+      "AttackId": 11,
+      "RequestedDamage": 35,
+      "ActualDamage": 35,
+      "BeforeHealth": 395,
+      "AfterHealth": 360
+    },
+    {
+      "attacker": "Verification-only Sukuna",
+      "target": "Verification-only Gojo",
+      "kind": "BasicPunch",
+      "AttackId": 13,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 360,
+      "AfterHealth": 340
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 14,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 220,
+      "AfterHealth": 200
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 15,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 200,
+      "AfterHealth": 180
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 16,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 180,
+      "AfterHealth": 160
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 17,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 160,
+      "AfterHealth": 140
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 18,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 140,
+      "AfterHealth": 120
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 19,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 120,
+      "AfterHealth": 100
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 20,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 100,
+      "AfterHealth": 80
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 21,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 80,
+      "AfterHealth": 60
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 22,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 60,
+      "AfterHealth": 40
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 23,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 40,
+      "AfterHealth": 20
+    },
+    {
+      "attacker": "Verification-only Gojo",
+      "target": "Verification-only Sukuna",
+      "kind": "BasicPunch",
+      "AttackId": 24,
+      "RequestedDamage": 20,
+      "ActualDamage": 20,
+      "BeforeHealth": 20,
+      "AfterHealth": 0
+    },
+    {
+      "attacker": "Verification-only Sukuna",
+      "target": "Verification-only Gojo",
+      "kind": "Dismantle",
+      "AttackId": 25,
+      "RequestedDamage": 30,
+      "ActualDamage": 30,
+      "BeforeHealth": 100,
+      "AfterHealth": 70
+    },
+    {
+      "attacker": "Verification-only Sukuna",
+      "target": "Verification-only Gojo",
+      "kind": "Cleave",
+      "AttackId": 26,
+      "RequestedDamage": 55,
+      "ActualDamage": 55,
+      "BeforeHealth": 70,
+      "AfterHealth": 15
+    },
+    {
+      "attacker": "Verification-only Sukuna",
+      "target": "Verification-only Gojo",
+      "kind": "BasicPunch",
+      "AttackId": 27,
+      "RequestedDamage": 20,
+      "ActualDamage": 15,
+      "BeforeHealth": 15,
+      "AfterHealth": 0
+    }
+  ]
+}

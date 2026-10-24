@@ -62,6 +62,7 @@ namespace JujutsuDuel.Prototype
             }
 
             Stop<PlayerInputReader>();
+            Stop<PracticeOpponent>();
             Stop<PlayerMotor>();
             Stop<PunchAttack>();
             Stop<HeldSpell>();

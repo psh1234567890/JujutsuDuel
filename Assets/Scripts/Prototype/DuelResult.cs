@@ -20,6 +20,8 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private TMPro.TMP_Text outcomeLabel;
         [SerializeField] private TMPro.TMP_Text detailLabel;
         [SerializeField] private TMPro.TMP_Text restartLabel;
+        [SerializeField] private string playerName = "PLAYER";
+        [SerializeField] private string opponentName = "DUMMY";
 
         public DuelOutcome Outcome { get; private set; }
         public bool IsRestarting { get; private set; }
@@ -118,8 +120,8 @@ namespace JujutsuDuel.Prototype
 
             if (detailLabel != null)
             {
-                detailLabel.text = Outcome == DuelOutcome.Victory ? "PLAYER WINS"
-                    : Outcome == DuelOutcome.Defeat ? "DUMMY WINS"
+                detailLabel.text = Outcome == DuelOutcome.Victory ? playerName + " WINS"
+                    : Outcome == DuelOutcome.Defeat ? opponentName + " WINS"
                     : Outcome == DuelOutcome.Draw ? "DOUBLE KO" : string.Empty;
             }
 

@@ -1,0 +1,134 @@
+{
+  "completed": true,
+  "method": "Real R input after victory/defeat and direct draw restart; persistent verification-only observer across actual scene loads",
+  "sceneReloads": 3,
+  "elapsedSeconds": 3.32325363,
+  "checks": [
+    {
+      "name": "active_scene_is_registered_for_runtime_reload",
+      "passed": true,
+      "evidence": "Assets/Scenes/Prototype.unity"
+    },
+    {
+      "name": "direct_restart_during_fighting_is_rejected",
+      "passed": true,
+      "evidence": "Fighting"
+    },
+    {
+      "name": "r_during_fighting_does_not_reload_or_queue",
+      "passed": true,
+      "evidence": {
+        "reloads": 0
+      }
+    },
+    {
+      "name": "victory_round_has_changed_hp_energy_position_and_end_lock",
+      "passed": true,
+      "evidence": "70 HP, 40 energy and moved actor will all reset together."
+    },
+    {
+      "name": "result_shows_noninteractive_restart_hint",
+      "passed": true,
+      "evidence": "PRESS R TO PLAY AGAIN"
+    },
+    {
+      "name": "real_r_after_victory_reloads_scene_once",
+      "passed": true,
+      "evidence": {
+        "reloads": 1
+      }
+    },
+    {
+      "name": "victory_restart_restores_hp_energy_and_huds",
+      "passed": true,
+      "evidence": "Both HP 100 and player energy 100."
+    },
+    {
+      "name": "restart_restores_spawn_and_empty_spell_states",
+      "passed": true,
+      "evidence": "Scene-owned resources, effects and position recreated."
+    },
+    {
+      "name": "restart_clears_damage_and_action_stop_flags",
+      "passed": true,
+      "evidence": "Living actors can act and take damage again."
+    },
+    {
+      "name": "restart_clears_result_latch_reactions_and_duplicate_hud",
+      "passed": true,
+      "evidence": "One fresh result observer; no prior reaction or panel remains."
+    },
+    {
+      "name": "camera_input_and_health_hud_bind_to_new_actor",
+      "passed": true,
+      "evidence": "References point to reloaded scene objects."
+    },
+    {
+      "name": "holding_r_across_reload_cannot_repeat",
+      "passed": true,
+      "evidence": {
+        "reloads": 1
+      }
+    },
+    {
+      "name": "r_held_before_ko_is_not_a_queued_restart",
+      "passed": true,
+      "evidence": {
+        "reloads": 1
+      }
+    },
+    {
+      "name": "fresh_r_after_defeat_restarts_and_unlocks",
+      "passed": true,
+      "evidence": {
+        "reloads": 2
+      }
+    },
+    {
+      "name": "draw_restart_accepts_once_and_rejects_same_frame_duplicate",
+      "passed": true,
+      "evidence": {
+        "accepted": true,
+        "duplicate": false
+      }
+    },
+    {
+      "name": "three_result_types_restart_without_old_state",
+      "passed": true,
+      "evidence": {
+        "reloads": 3
+      }
+    },
+    {
+      "name": "actual_movement_input_works_after_repeated_restart",
+      "passed": true,
+      "evidence": {
+        "distance": 1.10283637
+      }
+    },
+    {
+      "name": "actual_punch_input_works_after_restart",
+      "passed": true,
+      "evidence": "Basic punch remains free."
+    },
+    {
+      "name": "restart_preserves_saved_character_before_gojo_input_probe",
+      "passed": true,
+      "evidence": {
+        "savedCharacter": 1
+      }
+    },
+    {
+      "name": "actual_spell_input_works_after_restart",
+      "passed": true,
+      "evidence": "New actor's Q creates Ao once."
+    },
+    {
+      "name": "frames_advance_through_scene_loads",
+      "passed": true,
+      "evidence": {
+        "frames": 610
+      }
+    }
+  ]
+}

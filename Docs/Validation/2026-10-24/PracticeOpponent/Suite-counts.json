@@ -1,0 +1,47 @@
+[
+  {
+    "name": "PracticeOpponent",
+    "count": 28,
+    "failed": 0
+  },
+  {
+    "name": "DuelResult",
+    "count": 18,
+    "failed": 0
+  },
+  {
+    "name": "DuelStop",
+    "count": 17,
+    "failed": 0
+  },
+  {
+    "name": "DefeatStop",
+    "count": 20,
+    "failed": 0
+  },
+  {
+    "name": "PlayerHealth",
+    "count": 27,
+    "failed": 0
+  },
+  {
+    "name": "DuelRestart",
+    "count": 21,
+    "failed": 0
+  },
+  {
+    "name": "Prototype",
+    "count": 27,
+    "failed": 0
+  },
+  {
+    "name": "Combat",
+    "count": 27,
+    "failed": 0
+  },
+  {
+    "name": "LocalCombat",
+    "count": 31,
+    "failed": 0
+  }
+]

@@ -1,0 +1,206 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "16dd5cc01e98f03ce79849cc7488b430cd5ed2b7",
+  "unity": "6000.5.5f1",
+  "stage": "Saved Sparring scene with autonomous direct approach and ordinary punches",
+  "totalChecks": 216,
+  "passed": 216,
+  "failed": 0,
+  "reports": [
+    {
+      "name": "PracticeOpponent",
+      "count": 28,
+      "passed": 28,
+      "failed": 0,
+      "scene": "Assets/Scenes/Sparring.unity",
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelResult",
+      "count": 18,
+      "passed": 18,
+      "failed": 0,
+      "scene": "Assets/Scenes/Prototype.unity",
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelStop",
+      "count": 17,
+      "passed": 17,
+      "failed": 0,
+      "scene": "Assets/Scenes/Prototype.unity",
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DefeatStop",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "scene": "Assets/Scenes/Prototype.unity",
+      "matchEndObserverEnabledDuringChecks": false
+    },
+    {
+      "name": "PlayerHealth",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "scene": "Assets/Scenes/Prototype.unity",
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelRestart",
+      "count": 21,
+      "passed": 21,
+      "failed": 0,
+      "scene": "Assets/Scenes/Prototype.unity",
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Prototype",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "scene": "Assets/Scenes/Prototype.unity",
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Combat",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "scene": "Assets/Scenes/Prototype.unity",
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "LocalCombat",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "scene": "Assets/Scenes/Prototype.unity",
+      "matchEndObserverEnabledDuringChecks": true
+    }
+  ],
+  "method": "Final saved-Sparring AI suite 28 after build-list persistence, plus eight relevant Prototype regression suites 188; fresh Play first eval_file for every suite",
+  "preservedUserChanges": {
+    "energyClassDefault": 1000,
+    "prototypeUnchangedSha256": "4db285799f83c3fcec5185b47a2abe7bcd3199f0120fb308c1913a72a0664dd4",
+    "excludedFromCommit": true,
+    "prototypeSelection": "Sukuna",
+    "energySourceUnchangedSha256": "3cb1af800e3c57b35ca1fc8c30a853912ae98f73b1eed9079e8eafac30c2b0e6",
+    "sceneSerializedEnergy": 100
+  },
+  "notes": [
+    "User selected a simple practice opponent that automatically approaches and attacks. Scope here is ordinary movement and basic punches only.",
+    "New Sparring scene was authored through Unity Editor APIs from a copy of Prototype. Original Prototype and user resource source remained unchanged; new opponent has independent CharacterController/Health/motor/punch and no active player input reader.",
+    "AI respects ordinary windup, reach, walls and damage APIs. Player dash evades a started punch, Gojo Infinity blocks normal AI hits, invalid actor/target states prevent actions.",
+    "Real player click attacks defeat the opponent; autonomous opponent defeats an idle player with five 20-damage basic punches. Both outcomes stop both actors and actual R recreates actors/state.",
+    "Three R reloads in the practice suite include initial controlled-state setup, victory and defeat. No duplicate initial practice run is added to the 216 total.",
+    "Build list contains SampleScene, Prototype and Sparring in that order on disk. The initial memory-only registration was persisted using native scene save after registration; final practice suite then reran successfully. Creator now uses that ordering plus SaveAssets.",
+    "DuelResult label defaults preserve old PLAYER/DUMMY wording; Sparring config names the other actor OPPONENT. Relevant old result/health/stop/restart regressions passed.",
+    "Native final compile completed, Console errors stayed 0, one current warning, saved clean Sparring scene has 8 roots. Play stopped and temporary background overrides restored."
+  ],
+  "limitations": [
+    "No enemy dash, empowerment, automatic dodge/pathfinding or character-specific spells/defenses in this first practice AI.",
+    "Prototype remains a stationary dummy scene; users open Sparring for the active opponent.",
+    "No manual control-feel evaluation, executable build/run, cross-PC execution, online synchronization or final character model verification.",
+    "216 related custom Play assertions, not a repeated 629-test full suite and not Unity Test Runner results."
+  ],
+  "hashes": [
+    {
+      "path": "README.md",
+      "sha256": "1cffdbd88ace60c6bcd1bc53fd96fdc9cd989e40cebb0ab342c92dfefc826a25"
+    },
+    {
+      "path": "Assets/Scenes/Sparring.unity",
+      "sha256": "28b943c2ba8e2613eaff686755ca24eae903d11556f5366d7b74e549224a98e7"
+    },
+    {
+      "path": "Assets/Scenes/Sparring.unity.meta",
+      "sha256": "1339cdbaef285707a9613a68fa7d8aceb6af396460c3c1ee7e1a14bb26e5551d"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/PracticeOpponent.cs",
+      "sha256": "ec56c8ade1edcff54f610fd84b2cb53f989dfcf5016f230e38f57049a047454a"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/PracticeOpponent.cs.meta",
+      "sha256": "9ba7acc8a7f8d8e24df5c4ca5ccad512c730ed2c9860fa1489173d9a3a8d10ba"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatantDefeat.cs",
+      "sha256": "41d6b4d2eb9edd05c5c8e0ed8c929f894e7b6ada6bbc715169580b4053682153"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DuelResult.cs",
+      "sha256": "94dc2242ce88388d887e8e54e58b792aba6acef17bcbae76e0922ba74790291b"
+    },
+    {
+      "path": "ProjectSettings/EditorBuildSettings.asset",
+      "sha256": "3506c9c7cdf1486bbb65aa94a0930abdc81f39f4702e0fd813f34238ec943d38"
+    },
+    {
+      "path": "Tools/CreateSparring.cs",
+      "sha256": "da554cabd8210b9ccd1d0d6a430d2a57eac392263e0ac59c78374bcb6c480d4a"
+    },
+    {
+      "path": "Tools/VerifyPracticeOpponent.cs",
+      "sha256": "0f7c638591193a0adba629d33f26a2d06cdaabedc3169db1759073a89df63772"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/Combat-playtest.json",
+      "sha256": "6c4db72e95ebf787f04eb6fa1ac6903fe7f4d648e18c6779661bd92a4ffb46a9"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/DefeatStop-playtest.json",
+      "sha256": "320561d4d041028ed517d31c54e89331c04b360e13339f40a38f35af48bdd80a"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/DuelRestart-playtest.json",
+      "sha256": "c0d1c35771d9d435ade4e4a079d79bbd256514abb973d67bc7d4fa3f29c9e6d6"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/DuelResult-playtest.json",
+      "sha256": "05d44c4b7036dfdf4d26568bc545b2445b250e78698b4ce54734de210a6d236e"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/DuelStop-playtest.json",
+      "sha256": "e7bd1fd0b80f5006a98c73e7567d01c32f33dbb37444b58d13040a31422ca32e"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/Editor-checks.json",
+      "sha256": "fb07754845eb8fe9ac336ea1b46076a9785f1860c437f78195747400cd270b99"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/LocalCombat-playtest.json",
+      "sha256": "8a3816178b51c138a36f0e3a967854f4cb6bb6a77cc9367c4f91b0648cb5d518"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/PlayerHealth-playtest.json",
+      "sha256": "a94fa34db93bb25bef61162da005b27e4bc075ca2213700581a0a431b0c11df6"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/PracticeOpponent-defeat.png",
+      "sha256": "6d8ca53c9fb45870ed8f60b673a4e793c38da0829fcb247ce109fdbd0bdd10b0"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/PracticeOpponent-hit.png",
+      "sha256": "99669fc7f75943fc0411282b040328c12dc5479bde97c63e0efa67b63b710b76"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/PracticeOpponent-playtest.json",
+      "sha256": "55da13726c1c69c5cf2a10d92141bf291f7703c09a3d1fc56a4b3f11fa19ecc8"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/PracticeOpponent-victory.png",
+      "sha256": "f6a04b8c2e801b87c8f74415a5aa51ca23738b2966b8d6974dc16ea99142568f"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/Prototype-playtest.json",
+      "sha256": "6323b0f545cdaca7dd0b6960f6e51665ede7a080a0c2ec06faafefa726a60774"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/PracticeOpponent/Suite-counts.json",
+      "sha256": "2c02e6ed96f4bf0339fca953e971ead681cfcfa2d911117c408291ad6d567d6f"
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "completed": true,
+  "savedCharacter": 1,
+  "sceneReloads": 3,
+  "elapsedSeconds": 21.13707,
+  "method": "Saved Sparring AI Update, real motor/punch physics, synthetic player dash/C/click and three actual R reloads",
+  "checks": [
+    {
+      "name": "real_scene_has_one_ai_and_no_dummy_input",
+      "passed": true,
+      "evidence": "Independent actor uses production motor, punch, health and collision."
+    },
+    {
+      "name": "ai_and_hud_result_references_are_wired",
+      "passed": true,
+      "evidence": "Saved scene connections are real, not verifier-created AI."
+    },
+    {
+      "name": "restart_1_creates_fresh_actors_and_ai",
+      "passed": true,
+      "evidence": "Actual Sparring scene reload; verifier pauses new AI only after observing its enabled state."
+    },
+    {
+      "name": "saved_character_and_resources_survive_sparring_restart",
+      "passed": true,
+      "evidence": {
+        "savedCharacter": 1
+      }
+    },
+    {
+      "name": "opening_delay_gives_time_before_approach",
+      "passed": true,
+      "evidence": "New scene's one-second grace interval is respected."
+    },
+    {
+      "name": "ai_approaches_and_lands_real_basic_punch",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 80,
+        "distance": 1.34463239
+      }
+    },
+    {
+      "name": "ai_uses_free_punch_without_touching_player_input",
+      "passed": true,
+      "evidence": "AI has its own controller; no synthetic player attack caused this hit."
+    },
+    {
+      "name": "missing-target_does_not_move_or_attack",
+      "passed": true,
+      "evidence": "Invalid/stopped target or actor produces no free damage."
+    },
+    {
+      "name": "self-target_does_not_move_or_attack",
+      "passed": true,
+      "evidence": "Invalid/stopped target or actor produces no free damage."
+    },
+    {
+      "name": "target-health-disabled_does_not_move_or_attack",
+      "passed": true,
+      "evidence": "Invalid/stopped target or actor produces no free damage."
+    },
+    {
+      "name": "own-health-disabled_does_not_move_or_attack",
+      "passed": true,
+      "evidence": "Invalid/stopped target or actor produces no free damage."
+    },
+    {
+      "name": "motor-disabled_does_not_move_or_attack",
+      "passed": true,
+      "evidence": "Invalid/stopped target or actor produces no free damage."
+    },
+    {
+      "name": "ai_attack_has_normal_windup",
+      "passed": true,
+      "evidence": "Starting an attack does not directly change HP."
+    },
+    {
+      "name": "real_player_dash_can_dodge_ai_windup",
+      "passed": true,
+      "evidence": "The existing swept/collision movement and melee geometry permit a miss."
+    },
+    {
+      "name": "ai_movement_respects_wall_collision",
+      "passed": true,
+      "evidence": "Simple direct approach stops at the wall; it does not teleport or pathfind around it."
+    },
+    {
+      "name": "ai_punch_does_not_damage_through_wall",
+      "passed": true,
+      "evidence": "Normal PunchAttack line-of-sight remains authoritative."
+    },
+    {
+      "name": "real_gojo_c_activates_against_practice_opponent",
+      "passed": true,
+      "evidence": "Runtime Gojo probe preserves saved character selection."
+    },
+    {
+      "name": "normal_ai_punches_respect_active_infinity",
+      "passed": true,
+      "evidence": "First practice AI has no Domain Amplification or special defense bypass."
+    },
+    {
+      "name": "real_player_input_can_defeat_practice_opponent",
+      "passed": true,
+      "evidence": "Five real click attacks dealt 20 each; basic punches remain free."
+    },
+    {
+      "name": "victory_stops_ai_and_freezes_both_sides",
+      "passed": true,
+      "evidence": "Both actors retain HUD and collision after result."
+    },
+    {
+      "name": "reenabling_ai_after_result_cannot_resume_combat",
+      "passed": true,
+      "evidence": "Sticky life/result guards remain in force."
+    },
+    {
+      "name": "restart_2_creates_fresh_actors_and_ai",
+      "passed": true,
+      "evidence": "Actual Sparring scene reload; verifier pauses new AI only after observing its enabled state."
+    },
+    {
+      "name": "restart_after_victory_restores_saved_profile_and_ai_target",
+      "passed": true,
+      "evidence": "No prior runtime Gojo override or old actor reference survives."
+    },
+    {
+      "name": "autonomous_opponent_can_finish_a_real_round",
+      "passed": true,
+      "evidence": "Uncontrolled player loses to five actual AI basic punches."
+    },
+    {
+      "name": "defeat_label_names_opponent_and_stops_living_ai",
+      "passed": true,
+      "evidence": "Sparring uses its own label; Prototype retains DUMMY WINS."
+    },
+    {
+      "name": "restart_3_creates_fresh_actors_and_ai",
+      "passed": true,
+      "evidence": "Actual Sparring scene reload; verifier pauses new AI only after observing its enabled state."
+    },
+    {
+      "name": "fresh_sparring_has_no_stale_defense_or_attack",
+      "passed": true,
+      "evidence": "R reconstructs normal ready state."
+    },
+    {
+      "name": "frames_advance_through_ai_and_restarts",
+      "passed": true,
+      "evidence": {
+        "frames": 7778,
+        "reloads": 3
+      }
+    }
+  ]
+}

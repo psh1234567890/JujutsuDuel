@@ -1,0 +1,175 @@
+{
+  "sampledUtc": "2026-10-24T06:43:24.3009598Z",
+  "scene": {
+    "success": true,
+    "command": "command scene",
+    "data": {
+      "command": "scene",
+      "parameters": {},
+      "result": {
+        "count": 1,
+        "scenes": [
+          {
+            "name": "Sparring",
+            "path": "Assets/Scenes/Sparring.unity",
+            "isLoaded": true,
+            "isDirty": false,
+            "isActive": true,
+            "rootCount": 8
+          }
+        ]
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "console": {
+    "success": true,
+    "command": "command console",
+    "data": {
+      "command": "console",
+      "parameters": {},
+      "result": {
+        "entries": [],
+        "cursor": 60,
+        "session": "9947f52f6d504707801700c5fd4ee53f",
+        "returned": 0,
+        "dropped": false,
+        "reset": false,
+        "counts": {
+          "error": 0,
+          "warn": 44,
+          "log": 16
+        },
+        "groundTruth": {
+          "sampledUtc": "2026-10-24T06:43:25.005097Z",
+          "ageMs": 44,
+          "compilationFailed": false,
+          "compiling": false,
+          "consoleErrors": 0,
+          "consoleWarnings": 1,
+          "consoleLogs": 0,
+          "seeded": true
+        }
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "compile": {
+    "success": true,
+    "command": "command script",
+    "data": {
+      "command": "script",
+      "parameters": {},
+      "result": {
+        "status": "completed",
+        "failed": false,
+        "errors": [],
+        "compilationFailed": false
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "editor": {
+    "success": true,
+    "command": "command editor",
+    "data": {
+      "command": "editor",
+      "parameters": {},
+      "result": {
+        "status": "ready",
+        "compiling": false,
+        "domainReloadInProgress": false,
+        "playMode": "stopped",
+        "runInBackground": false,
+        "lastHeartbeat": "2026-10-24T06:43:26.1991942Z",
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel",
+        "unityVersion": "6000.5.5f1",
+        "role": "main",
+        "instanceName": "Main Editor"
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "build": {
+    "success": true,
+    "command": "command build",
+    "data": {
+      "command": "build",
+      "parameters": {},
+      "result": {
+        "activeBuildTarget": "StandaloneWindows64",
+        "activeBuildTargetGroup": "Standalone",
+        "developmentBuild": false,
+        "allowDebugging": false,
+        "connectWithProfiler": false,
+        "buildScriptsOnly": false,
+        "symlinkSources": false,
+        "il2CppCodeGeneration": "OptimizeSpeed",
+        "scenes": [
+          {
+            "path": "Assets/Scenes/SampleScene.unity",
+            "guid": "99c9720ab356a0642a771bea13969a05",
+            "enabled": true
+          },
+          {
+            "path": "Assets/Scenes/Prototype.unity",
+            "guid": "3a243855baeed2a4b8baeb137462ba11",
+            "enabled": true
+          },
+          {
+            "path": "Assets/Scenes/Sparring.unity",
+            "guid": "b346aeac2e41b4a42a94d665a603c6e1",
+            "enabled": true
+          }
+        ]
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "pipelineConfig": {
+    "m_Port": 0,
+    "m_AutoStart": true,
+    "m_WatchdogEnabled": true,
+    "m_WatchdogIntervalSeconds": 5,
+    "m_LogRequestsResponses": false,
+    "m_EvalTelemetryEnabled": true,
+    "m_StoreEvalSource": false,
+    "m_AllowBrowserClients": false,
+    "m_MethodReloadRepushOnConnect": true,
+    "m_RunInBackgroundInPlayMode": false,
+    "m_RunInBackgroundOverridden": false,
+    "m_RunInBackgroundOriginal": false,
+    "m_RunInBackgroundCommandOverride": false
+  },
+  "historicalErrorCountBefore": 0
+}
