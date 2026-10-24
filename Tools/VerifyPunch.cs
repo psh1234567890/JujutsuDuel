@@ -241,7 +241,8 @@ System.Collections.IEnumerator Verify()
         Check("five_real_punches_display_player_victory",
             GameObject.Find("Prototype HUD").GetComponent<JujutsuDuel.Prototype.DuelResult>().Outcome
                 == JujutsuDuel.Prototype.DuelOutcome.Victory
-            && GameObject.Find("Prototype HUD/Duel Result/Outcome").GetComponent<TMPro.TMP_Text>().text == "VICTORY",
+            && GameObject.Find("Prototype HUD/Duel Result/Outcome").GetComponent<TMPro.TMP_Text>().text == "VICTORY"
+            && !reader.enabled && player.GetComponent<JujutsuDuel.Prototype.Health>().IsDamageStopped,
             "The stored scene result follows actual punch damage.");
         Check("defeated_hud", Mathf.Approximately(fill.anchorMax.x, 0f)
             && healthLabel.text == "0 / 100" && statusLabel.text == "DEFEATED",

@@ -191,6 +191,11 @@ System.Collections.IEnumerator Verify()
                 == JujutsuDuel.Prototype.DuelOutcome.Defeat
             && GameObject.Find("Prototype HUD/Duel Result/Outcome").GetComponent<TMPro.TMP_Text>().text == "DEFEAT",
             "The stored scene result follows real projectile damage.");
+        Check("defeat_stops_surviving_opponent_without_removing_hp", dummyHealth.CurrentHealth == 100
+            && dummyHealth.IsDamageStopped && !dummyHealth.IsDefeated
+            && dummyHealth.GetComponent<JujutsuDuel.Prototype.CombatantDefeat>().IsStopped
+            && !dummyHealth.GetComponent<JujutsuDuel.Prototype.CombatMotion>().enabled,
+            "The winning actor also stops after the result.");
         var properties = new MaterialPropertyBlock();
         body.GetPropertyBlock(properties);
         Check("player_defeat_updates_only_its_hud_and_visual", label.text == "0 / 100" && status.text == "DEFEATED"

@@ -4,6 +4,11 @@ if (!Application.isPlaying)
     throw new InvalidOperationException("Enter Play mode first.");
 }
 
+// Isolate attack metadata/API regression from the separately verified match-end observer.
+var resultObserver = GameObject.Find("Prototype HUD").GetComponent<JujutsuDuel.Prototype.DuelResult>();
+bool originalResultObserverEnabled = resultObserver.enabled;
+resultObserver.enabled = false;
+
 var player = GameObject.Find("Player");
 var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
 var settings = new SerializedObject(reader);
@@ -345,11 +350,13 @@ System.Collections.IEnumerator Verify()
         if (genericTarget != null) UnityEngine.Object.Destroy(genericTarget);
         if (orb != null) UnityEngine.Object.Destroy(orb.gameObject);
         foreach (var probe in probes) UnityEngine.Object.Destroy(probe);
+        resultObserver.enabled = originalResultObserverEnabled;
         System.IO.File.WriteAllText(reportPath, Newtonsoft.Json.JsonConvert.SerializeObject(new
         {
             scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path,
             method = "Live combat requests and physics; isolated damage API, deduplication and event probes",
             completed,
+            matchEndObserverEnabledDuringChecks = false,
             damageEvents = eventEvidence,
             checks
         }, Newtonsoft.Json.Formatting.Indented));

@@ -106,10 +106,11 @@ System.Collections.IEnumerator Verify()
         Check("opponent_only_ko_is_victory", fixtureResult.Outcome == JujutsuDuel.Prototype.DuelOutcome.Victory
             && fixtureTitle.text == "VICTORY" && fixtureDetail.text == "PLAYER WINS" && fixturePanel.activeSelf,
             fixtureResult.Outcome.ToString());
-        fixturePlayer.ApplyDamage(100);
+        bool laterDamageApplied = fixturePlayer.ApplyDamage(100);
         yield return null;
-        Check("latched_victory_does_not_flip_after_later_player_ko",
-            fixtureResult.Outcome == JujutsuDuel.Prototype.DuelOutcome.Victory && fixtureTitle.text == "VICTORY",
+        Check("latched_victory_freezes_remaining_hp_and_cannot_flip", !laterDamageApplied
+            && fixturePlayer.CurrentHealth == 100 && fixturePlayer.IsDamageStopped
+            && fixtureResult.Outcome == JujutsuDuel.Prototype.DuelOutcome.Victory && fixtureTitle.text == "VICTORY",
             fixtureResult.Outcome.ToString());
         fixtureResult.enabled = false;
         Check("disabled_result_hides_its_banner", !fixturePanel.activeSelf, "Observer disabled.");

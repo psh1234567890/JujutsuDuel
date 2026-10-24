@@ -1,0 +1,282 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "0b11cd32ee01b8b0ec96cb892d658c194ca44baf",
+  "unity": "6000.5.5f1",
+  "stage": "Result commits stop both configured actors and freeze damage; in-game restart pending",
+  "totalChecks": 431.0,
+  "passed": 431.0,
+  "failed": 0,
+  "method": "Each suite was the first eval_file in a fresh Play session; actual scene victory with pending actions, real input, frozen damage API and scoped surviving-holder fixtures",
+  "reports": [
+    {
+      "report": "DuelStop-playtest.json",
+      "count": 17,
+      "passed": 17,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:25:36.0512005Z"
+    },
+    {
+      "report": "Combat-playtest.json",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:25:55.8377766Z"
+    },
+    {
+      "report": "PlayerHealth-playtest.json",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:26:15.0956803Z"
+    },
+    {
+      "report": "DuelResult-playtest.json",
+      "count": 18,
+      "passed": 18,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:26:27.0740543Z"
+    },
+    {
+      "report": "Prototype-playtest.json",
+      "count": 23,
+      "passed": 23,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:26:46.6627218Z"
+    },
+    {
+      "report": "DefeatStop-playtest.json",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false,
+      "updatedUtc": "2026-10-24T00:26:59.7240003Z"
+    },
+    {
+      "report": "Damage-playtest.json",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false,
+      "updatedUtc": "2026-10-24T00:27:20.0205238Z"
+    },
+    {
+      "report": "RemoteFusion-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:27:36.4541627Z"
+    },
+    {
+      "report": "RemoteMurasakiArea-playtest.json",
+      "count": 23,
+      "passed": 23,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:27:51.0795214Z"
+    },
+    {
+      "report": "AkaKnockback-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:28:08.1414795Z"
+    },
+    {
+      "report": "AoPull-playtest.json",
+      "count": 28,
+      "passed": 28,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:28:25.6979524Z"
+    },
+    {
+      "report": "Ao-playtest.json",
+      "count": 37,
+      "passed": 37,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:28:56.5513253Z"
+    },
+    {
+      "report": "Aka-playtest.json",
+      "count": 36,
+      "passed": 36,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:29:22.8946177Z"
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:29:43.6938740Z"
+    },
+    {
+      "report": "Dash-playtest.json",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:30:08.1370933Z"
+    },
+    {
+      "report": "Energy-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T00:30:27.5267569Z"
+    }
+  ],
+  "notes": [
+    "17 new end-stop checks plus one surviving-opponent stop integration check and one Play-reentry reset check.",
+    "Victory preserves winner HP 100 and energy 40 while stopping both actors and cancelling their pending effects.",
+    "Post-result damage reports zero actual loss without HP/Changed/Damaged updates; input and direct action requests cannot move, turn, attack or spend.",
+    "Time scale, frame loop, camera, collision and HUD remain active; only the configured duel pair is stopped.",
+    "Damage and DefeatStop suites temporarily disable the result observer for isolated metadata/API and per-actor KO ownership checks, then restore it. That layer is explicit in each report.",
+    "Actual match-end behavior remains enabled in the new suite, punch victory, player defeat, result and other integration suites.",
+    "Saved scene hash matches prior stage; no prefab, GUID, stat, package or build-setting change.",
+    "Current Console has zero errors and one recurring Unity AI Account API timeout warning; no auth changes made."
+  ],
+  "limitations": [
+    "In-game restart is not implemented yet; only fresh Play reentry reset verified",
+    "Not Unity Test Runner counts",
+    "No final round, timer or attack-trade rule chosen",
+    "No physical input feel assessment, standalone build, two-player local duel or online verification"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/Health.cs",
+      "sha256": "70741564F3FB0667C9C5E60ED84058E6ED43FAD33E29507D04C80B2B5A1F73D4"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatantDefeat.cs",
+      "sha256": "9D26D7766117BBCB5F50C6DA65B9336D5C520CDBFDFBA43B57305339E8D26DDB"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DuelResult.cs",
+      "sha256": "6374FF418407EF00A66B9F76588E8D04EFA1EBBE5C9BBBBF4F548A2A4B98C32A"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "5164C1850A35C840CCFF90C3C067013C7DB46868D18BB4730C5473A780E9B445"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity.meta",
+      "sha256": "35FD782B5F31057103D135AD595BC277EB039D15F3442220064FFB33DE380D27"
+    },
+    {
+      "path": "Tools/VerifyDuelStop.cs",
+      "sha256": "0D0241C5BE6F52A3A23E1075F73BE2989A6D1F079DEFCBAE55956DCF305E8CBF"
+    },
+    {
+      "path": "Tools/VerifyDamage.cs",
+      "sha256": "B01B8C2A1CFC5954DAF816B4B45789A818DE3A1612AF6BCEFFA08C8CE02D1858"
+    },
+    {
+      "path": "Tools/VerifyDefeatStop.cs",
+      "sha256": "0F93EBED8B82717068BB2DA76B3B6E1722E87CCC15DDD9F1F2C697D4F6828A71"
+    },
+    {
+      "path": "Tools/VerifyDuelResult.cs",
+      "sha256": "AAA37D3226CB03043265A30CEA118FB255465E7963ACD509542D848F034CD641"
+    },
+    {
+      "path": "Tools/VerifyPlayerHealth.cs",
+      "sha256": "8B18C5B5B066E6A973DBAB1CB00155F8C336BEFF2060B24C4C81A8DBC1927496"
+    },
+    {
+      "path": "Tools/VerifyPrototype.cs",
+      "sha256": "C8247F0725358E224FFEC493669184FD3DB903826020D2B7B25F75D24192FC9E"
+    },
+    {
+      "path": "Tools/VerifyPunch.cs",
+      "sha256": "9F7955D360E23FCDC5899E44A80C0BC4F5C2330C6FC36E940C3D298EB1DFF591"
+    },
+    {
+      "path": "README.md",
+      "sha256": "50643ED8A99368BE3C1293CC3042B84CAE576011E7987C2254CA96C19DF36A32"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Aka-playtest.json",
+      "sha256": "BA360DAE5233128E7F57C9BE7D45C8948B477DE2C7C0B0018BA1F84285C7CD48"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/AkaKnockback-playtest.json",
+      "sha256": "5F128FFDD91A0ABCE24A104D86E62192C2F0CD7B42BFF411280722FE509CFAA7"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Ao-playtest.json",
+      "sha256": "5985FB9F3C1CDAE6C1584D1FF1984160A104F25A694516D46EAF60DD1987CB05"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/AoPull-playtest.json",
+      "sha256": "89083797C4C09049EC331E27DDBF0C536D4A6BF6952C49CFF29EF4756358247A"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Combat-playtest.json",
+      "sha256": "9132AC84F0F2D3DBB70455BC4F48E2864E5B547B0116B9125CD6E1571E93B487"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Damage-playtest.json",
+      "sha256": "0D6F55F397686C5B79D462046439288FFF3B35F4129BD3DD483170EB054DA7B1"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Dash-playtest.json",
+      "sha256": "3A7365992DD902F17A67923DE1FE0F687710F66684BFBF4C18720D5183281283"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/DefeatStop-playtest.json",
+      "sha256": "C395F5AC605AE6019BF7E9BDAAE2928D48343F8611EE2712EAB51417CF6214C4"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Duel-stop-victory.png",
+      "sha256": "E322AA4C1768A55AF5FB02924BF98318D80B1CE1928C1CDD041609E8A512547B"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/DuelResult-playtest.json",
+      "sha256": "05D44C4B7036DFDF4D26568BC545B2445B250E78698B4CE54734DE210A6D236E"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/DuelStop-playtest.json",
+      "sha256": "E664DE1CCE426A4A12D962E3074640F086386A5034655FE4AD17EBF2EE6E706D"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Editor-checks.json",
+      "sha256": "5DA27A586E0A58CC3D2E014A6F775D1855CBE189041D0ECD4F19B661FA5CAE2E"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Energy-playtest.json",
+      "sha256": "E78C362AE14A5DF61EF0BA7C73F75733755A913A7D76049AD3CAA6450612AABF"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Murasaki-playtest.json",
+      "sha256": "59562AC3905A23DF035F42F4E2116DAB34A1FA374F3A6CF86186188493C64D2A"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/PlayerHealth-playtest.json",
+      "sha256": "9A69D8F7779C0814127C615498DDFD207736E7E04F9FD71AEA95C6B48C8A4379"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/Prototype-playtest.json",
+      "sha256": "3258089312C9679B7D28DB5CAC3127E48344215842496F669CDA8D3549E0B730"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/RemoteFusion-playtest.json",
+      "sha256": "03D9EAAC88961F5D528A3A8CE3724B7E4FA9DDE6B31368234EBF3CF0A6458235"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelStop/RemoteMurasakiArea-playtest.json",
+      "sha256": "EF3D2BB04984774B1A6AF0A68738C7D3ABCFC7CA5A96401827E8E994B1B02F8A"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ namespace JujutsuDuel.Prototype
         public int MaximumHealth => Mathf.Max(1, maximumHealth);
         public int CurrentHealth { get; private set; }
         public bool IsDefeated => CurrentHealth <= 0;
+        public bool IsDamageStopped { get; private set; }
         public event Action Changed;
         public event Action<DamageResult> Damaged;
 
@@ -29,11 +30,16 @@ namespace JujutsuDuel.Prototype
             return ApplyDamage(AttackContext.Create(null, AttackKind.Unknown, amount, Vector3.zero)).Applied;
         }
 
+        public void StopReceivingDamage()
+        {
+            IsDamageStopped = true;
+        }
+
         public DamageResult ApplyDamage(AttackContext attack)
         {
             int before = CurrentHealth;
 
-            if (!isActiveAndEnabled || IsDefeated || attack.RequestedDamage <= 0
+            if (!isActiveAndEnabled || IsDefeated || IsDamageStopped || attack.RequestedDamage <= 0
                 || attack.AttackId <= 0 || !appliedAttacks.Add(attack.AttackId))
             {
                 return new DamageResult(attack, this, before, before);

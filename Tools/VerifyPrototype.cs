@@ -55,6 +55,13 @@ var trainingEnergy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
 var playerHealth = player.GetComponent<JujutsuDuel.Prototype.Health>();
 results.Add(new
 {
+    name = "play_restart_clears_match_stop_and_damage_freeze",
+    passed = !playerHealth.IsDamageStopped && !trainingHealth.IsDamageStopped
+        && !player.GetComponent<JujutsuDuel.Prototype.CombatantDefeat>().IsStopped
+        && !GameObject.Find("TargetDummy").GetComponent<JujutsuDuel.Prototype.CombatantDefeat>().IsStopped
+});
+results.Add(new
+{
     name = "play_restart_clears_duel_result",
     passed = GameObject.Find("Prototype HUD").GetComponent<JujutsuDuel.Prototype.DuelResult>().Outcome
         == JujutsuDuel.Prototype.DuelOutcome.Fighting

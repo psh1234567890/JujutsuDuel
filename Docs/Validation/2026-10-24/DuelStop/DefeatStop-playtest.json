@@ -1,0 +1,125 @@
+{
+  "completed": true,
+  "method": "Same-frame lethal Health callback, real held/flying spells, windup/dash cancellation and synthetic input",
+  "matchEndObserverEnabledDuringChecks": false,
+  "checks": [
+    {
+      "name": "both_scene_actors_have_active_defeat_handling",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "fixture_holding_states_use_real_scene_components",
+      "passed": true,
+      "evidence": "Two actual player clones: both ingredients and fused purple."
+    },
+    {
+      "name": "nonlethal_hit_preserves_authored_disabled_input",
+      "passed": true,
+      "evidence": "An alive actor is not enabled or disabled by the KO helper."
+    },
+    {
+      "name": "nonlethal_hit_keeps_scene_controls_enabled",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 99
+      }
+    },
+    {
+      "name": "owned_ao_is_persistent_before_ko",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60
+      }
+    },
+    {
+      "name": "punch_dash_flight_and_warning_are_pending_before_ko",
+      "passed": true,
+      "evidence": "KO happens synchronously before their next tick."
+    },
+    {
+      "name": "lethal_damage_stops_controls_in_same_call",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0
+      }
+    },
+    {
+      "name": "pending_punch_and_dash_are_cancelled_immediately",
+      "passed": true,
+      "evidence": {
+        "IsAttacking": false,
+        "IsDashing": false
+      }
+    },
+    {
+      "name": "all_owned_orbs_are_inactive_before_deferred_destruction",
+      "passed": true,
+      "evidence": "Persistent, tracked flight, untracked flight and remote warning retired immediately."
+    },
+    {
+      "name": "ko_does_not_cancel_other_owners_effects",
+      "passed": true,
+      "evidence": "No global actor or time-scale freeze."
+    },
+    {
+      "name": "direct_actions_reject_ko_without_spending_energy",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 40
+      }
+    },
+    {
+      "name": "actual_input_cannot_move_turn_or_attack_after_ko",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 40,
+        "CurrentHealth": 60
+      }
+    },
+    {
+      "name": "owned_attacks_are_destroyed_and_cannot_damage_later",
+      "passed": true,
+      "evidence": "Deferred destruction completed."
+    },
+    {
+      "name": "defeat_keeps_health_collision_camera_and_presentation",
+      "passed": true,
+      "evidence": "The body and HUD remain available for the later match/result step."
+    },
+    {
+      "name": "ko_consumes_both_held_ingredients_immediately",
+      "passed": true,
+      "evidence": "Both paid ingredients retired without a final hit."
+    },
+    {
+      "name": "ko_consumes_held_murasaki_immediately",
+      "passed": true,
+      "evidence": "Fused result is also cancelled while still held."
+    },
+    {
+      "name": "held_results_are_destroyed_by_next_frame",
+      "passed": true,
+      "evidence": "No held object remains."
+    },
+    {
+      "name": "reenabling_ko_helper_does_not_revive_actor",
+      "passed": true,
+      "evidence": "Only a later explicit match restart will restore gameplay."
+    },
+    {
+      "name": "dummy_ko_stops_its_motion_and_owned_warning",
+      "passed": true,
+      "evidence": "Both saved actors use the same KO rule."
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 494
+      }
+    }
+  ]
+}

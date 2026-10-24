@@ -3,6 +3,11 @@ if (!Application.isPlaying)
 {
     throw new InvalidOperationException("Enter Play mode first.");
 }
+
+// This suite measures per-actor KO ownership; global match end has its own integration suite.
+var resultObserver = GameObject.Find("Prototype HUD").GetComponent<JujutsuDuel.Prototype.DuelResult>();
+bool originalResultObserverEnabled = resultObserver.enabled;
+resultObserver.enabled = false;
 var player = GameObject.Find("Player");
 var reader = player.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>();
 var motor = player.GetComponent<JujutsuDuel.Prototype.PlayerMotor>();
@@ -217,8 +222,10 @@ System.Collections.IEnumerator Verify()
                 UnityEngine.Object.Destroy(item);
             }
         }
+        resultObserver.enabled = originalResultObserverEnabled;
         System.IO.File.WriteAllText(reportPath, Newtonsoft.Json.JsonConvert.SerializeObject(new
-        { completed, method = "Same-frame lethal Health callback, real held/flying spells, windup/dash cancellation and synthetic input", checks },
+        { completed, method = "Same-frame lethal Health callback, real held/flying spells, windup/dash cancellation and synthetic input",
+            matchEndObserverEnabledDuringChecks = false, checks },
             Newtonsoft.Json.Formatting.Indented));
     }
 }

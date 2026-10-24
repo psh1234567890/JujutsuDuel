@@ -54,6 +54,11 @@ namespace JujutsuDuel.Prototype
             // Read both HP states after this frame's combat, before latching the first verdict.
             Outcome = playerDown && opponentDown ? DuelOutcome.Draw
                 : playerDown ? DuelOutcome.Defeat : DuelOutcome.Victory;
+            // Freeze HP before cancelling actions; the surviving actor keeps its remaining HP.
+            playerHealth.StopReceivingDamage();
+            opponentHealth.StopReceivingDamage();
+            playerHealth.GetComponent<CombatantDefeat>()?.StopCombat();
+            opponentHealth.GetComponent<CombatantDefeat>()?.StopCombat();
             RefreshPresentation();
         }
 

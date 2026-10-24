@@ -8,6 +8,7 @@ namespace JujutsuDuel.Prototype
     public sealed class CombatantDefeat : MonoBehaviour
     {
         private Health health;
+        public bool IsStopped { get; private set; }
 
         private void Awake()
         {
@@ -30,11 +31,17 @@ namespace JujutsuDuel.Prototype
 
         private void StopIfDefeated()
         {
-            if (!health.IsDefeated)
+            if (!IsStopped && !health.IsDefeated)
             {
                 return;
             }
 
+            StopCombat();
+        }
+
+        public void StopCombat()
+        {
+            IsStopped = true;
             // Deactivate before deferred destruction: no later Update can resolve an owned attack.
             foreach (var orb in FindObjectsByType<SpellOrb>(FindObjectsSortMode.None))
             {
