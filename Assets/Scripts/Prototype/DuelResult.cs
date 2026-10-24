@@ -19,8 +19,46 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private GameObject resultPanel;
         [SerializeField] private TMPro.TMP_Text outcomeLabel;
         [SerializeField] private TMPro.TMP_Text detailLabel;
+        [SerializeField] private TMPro.TMP_Text restartLabel;
 
         public DuelOutcome Outcome { get; private set; }
+        public bool IsRestarting { get; private set; }
+
+        private void Update()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
+            {
+                TryRestart();
+            }
+        }
+
+        public bool TryRestart()
+        {
+            if (!isActiveAndEnabled || Outcome == DuelOutcome.Fighting || IsRestarting)
+            {
+                return false;
+            }
+
+            var scene = gameObject.scene;
+            if (scene.buildIndex < 0 || !Application.CanStreamedLevelBeLoaded(scene.buildIndex))
+            {
+                if (restartLabel != null)
+                {
+                    restartLabel.text = "RESTART UNAVAILABLE";
+                }
+
+                return false;
+            }
+
+            // Recreate scene-owned state together; repeated presses cannot queue another load.
+            IsRestarting = true;
+            var operation = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.buildIndex,
+                UnityEngine.SceneManagement.LoadSceneMode.Single);
+            IsRestarting = operation != null;
+            RefreshPresentation();
+            return IsRestarting;
+        }
 
         private void OnEnable()
         {
@@ -83,6 +121,12 @@ namespace JujutsuDuel.Prototype
                 detailLabel.text = Outcome == DuelOutcome.Victory ? "PLAYER WINS"
                     : Outcome == DuelOutcome.Defeat ? "DUMMY WINS"
                     : Outcome == DuelOutcome.Draw ? "DOUBLE KO" : string.Empty;
+            }
+
+            if (restartLabel != null)
+            {
+                restartLabel.text = IsRestarting ? "RESTARTING..."
+                    : Outcome == DuelOutcome.Fighting ? string.Empty : "PRESS R TO PLAY AGAIN";
             }
         }
     }

@@ -1,0 +1,102 @@
+{
+  "completed": true,
+  "method": "Actual scene same-frame double KO plus real cloned banner and isolated Health pairs",
+  "checks": [
+    {
+      "name": "fresh_scene_has_no_verdict_or_banner",
+      "passed": true,
+      "evidence": "Fighting"
+    },
+    {
+      "name": "result_ui_has_size_and_cannot_capture_input",
+      "passed": true,
+      "evidence": "Existing Canvas/font reused; banner intentionally hidden during combat."
+    },
+    {
+      "name": "verdict_waits_until_late_update",
+      "passed": true,
+      "evidence": "Both real scene Health changes happen in the same frame."
+    },
+    {
+      "name": "actual_scene_double_ko_displays_draw",
+      "passed": true,
+      "evidence": {
+        "outcome": "Draw",
+        "title": "DRAW",
+        "detail": "DOUBLE KO"
+      }
+    },
+    {
+      "name": "both_actor_ko_rules_and_health_huds_still_work",
+      "passed": true,
+      "evidence": "Result presentation does not replace individual KO handling."
+    },
+    {
+      "name": "opponent_only_ko_is_victory",
+      "passed": true,
+      "evidence": "Victory"
+    },
+    {
+      "name": "latched_victory_freezes_remaining_hp_and_cannot_flip",
+      "passed": true,
+      "evidence": "Victory"
+    },
+    {
+      "name": "disabled_result_hides_its_banner",
+      "passed": true,
+      "evidence": "Observer disabled."
+    },
+    {
+      "name": "reenabling_result_preserves_latched_verdict",
+      "passed": true,
+      "evidence": "Enable/disable does not start a new duel."
+    },
+    {
+      "name": "player_only_ko_is_defeat",
+      "passed": true,
+      "evidence": "Defeat"
+    },
+    {
+      "name": "same_frame_ko_order_does_not_change_draw",
+      "passed": true,
+      "evidence": "Draw"
+    },
+    {
+      "name": "nonlethal_damage_does_not_finish_duel",
+      "passed": true,
+      "evidence": "Both targets retain 90 HP."
+    },
+    {
+      "name": "missing_actor_does_not_guess_a_verdict",
+      "passed": true,
+      "evidence": "Fighting"
+    },
+    {
+      "name": "same_health_on_both_sides_does_not_guess_draw",
+      "passed": true,
+      "evidence": "Fighting"
+    },
+    {
+      "name": "inactive_actor_defers_result_instead_of_disappearance_win",
+      "passed": true,
+      "evidence": "Fighting"
+    },
+    {
+      "name": "reactivated_valid_actor_can_resolve_result",
+      "passed": true,
+      "evidence": "Defeat"
+    },
+    {
+      "name": "scene_verdict_remains_draw_during_isolated_fixtures",
+      "passed": true,
+      "evidence": "Draw"
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 11
+      }
+    }
+  ]
+}

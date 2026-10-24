@@ -53,6 +53,15 @@ results.Add(new
 
 var trainingEnergy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
 var playerHealth = player.GetComponent<JujutsuDuel.Prototype.Health>();
+var sceneResult = GameObject.Find("Prototype HUD").GetComponent<JujutsuDuel.Prototype.DuelResult>();
+results.Add(new
+{
+    name = "play_restart_resets_restart_latch_and_keeps_hint_reference",
+    passed = !sceneResult.IsRestarting
+        && new SerializedObject(sceneResult).FindProperty("restartLabel").objectReferenceValue
+            == GameObject.Find("Prototype HUD").transform.Find("Duel Result/Restart Hint").GetComponent<TMPro.TMP_Text>()
+        && UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex >= 0
+});
 results.Add(new
 {
     name = "play_restart_clears_match_stop_and_damage_freeze",
