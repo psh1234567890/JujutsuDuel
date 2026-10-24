@@ -9,6 +9,7 @@ namespace JujutsuDuel.Prototype
     {
         [SerializeField] private CursedEnergy energy;
         [SerializeField] private PunchAttack punchAttack;
+        [SerializeField] private CleaveAttack cleaveAttack;
         [SerializeField] private Transform castOrigin;
         [SerializeField] private SpellOrb slashPrefab;
         [SerializeField, Min(1)] private int energyCost = 15;
@@ -29,7 +30,8 @@ namespace JujutsuDuel.Prototype
             if (!isActiveAndEnabled || health == null || !health.isActiveAndEnabled || health.IsDefeated
                 || health.IsDamageStopped || (life != null && life.IsStopped) || Time.time < nextFireAt
                 || energy == null || castOrigin == null || slashPrefab == null
-                || (punchAttack != null && punchAttack.IsAttacking))
+                || (punchAttack != null && punchAttack.IsAttacking)
+                || (cleaveAttack != null && cleaveAttack.IsAttacking))
             {
                 return false;
             }

@@ -1,0 +1,108 @@
+{
+  "completed": true,
+  "method": "Actual scene victory with pending actions, frozen Health API, real synthetic input and scoped surviving-holder fixtures",
+  "checks": [
+    {
+      "name": "fight_starts_with_damage_and_actions_enabled",
+      "passed": true,
+      "evidence": "Fighting"
+    },
+    {
+      "name": "winner_has_pending_actions_before_opponent_ko",
+      "passed": true,
+      "evidence": "Windup, dash, persistent Ao, flying Aka and remote warning are active."
+    },
+    {
+      "name": "winner_continues_only_until_verdict_pass",
+      "passed": true,
+      "evidence": "Result commits in LateUpdate."
+    },
+    {
+      "name": "victory_stops_both_actors_without_defeating_winner",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "opponentHealth": 0
+      }
+    },
+    {
+      "name": "winner_input_motor_attack_and_motion_are_disabled",
+      "passed": true,
+      "evidence": "The surviving actor is stopped as well as the KO actor."
+    },
+    {
+      "name": "both_health_receivers_are_frozen",
+      "passed": true,
+      "evidence": {
+        "player": true,
+        "opponent": true
+      }
+    },
+    {
+      "name": "winner_owned_attacks_are_retired_at_result",
+      "passed": true,
+      "evidence": "No surviving projectile, pull or pending blast."
+    },
+    {
+      "name": "unregistered_fixture_actors_are_untouched",
+      "passed": true,
+      "evidence": "End applies to the configured duel pair."
+    },
+    {
+      "name": "post_result_damage_cannot_change_hp_or_publish_events",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "damageEvents": 0,
+        "changeEvents": 0
+      }
+    },
+    {
+      "name": "direct_actions_after_result_reject_without_cost",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 40
+      }
+    },
+    {
+      "name": "real_input_after_result_cannot_move_turn_or_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 40,
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "end_keeps_frame_loop_camera_collision_and_hud",
+      "passed": true,
+      "evidence": "Result freeze does not pause the player loop or mark the winner as defeated."
+    },
+    {
+      "name": "repeated_stop_and_helper_reenable_cannot_resume_winner",
+      "passed": true,
+      "evidence": "Stop is retained until a new scene instance."
+    },
+    {
+      "name": "surviving_ingredient_holder_is_cleaned_on_own_result",
+      "passed": true,
+      "evidence": "A living winner also retires both held ingredients."
+    },
+    {
+      "name": "surviving_purple_holder_is_cleaned_on_own_result",
+      "passed": true,
+      "evidence": "Held Murasaki cannot survive its owner's match end."
+    },
+    {
+      "name": "scene_verdict_stays_latched_after_stop_checks",
+      "passed": true,
+      "evidence": "Victory"
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 435
+      }
+    }
+  ]
+}

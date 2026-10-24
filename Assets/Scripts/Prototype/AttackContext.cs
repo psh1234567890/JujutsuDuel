@@ -12,7 +12,8 @@ namespace JujutsuDuel.Prototype
         Aka = 4,
         Murasaki = 5,
         RemoteMurasaki = 6,
-        Dismantle = 7
+        Dismantle = 7,
+        Cleave = 8
     }
 
     public readonly struct AttackContext

@@ -18,6 +18,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private HeldSpell aoSpell;
         [SerializeField] private HeldSpell akaSpell;
         [SerializeField] private MurasakiSpell murasakiSpell;
+        [SerializeField] private CleaveAttack cleaveAttack;
 
         private readonly HashSet<Health> struckTargets = new HashSet<Health>();
         private Vector3 fistRestPosition;
@@ -52,7 +53,7 @@ namespace JujutsuDuel.Prototype
         // Input and future controllers request a punch; this component owns its timing.
         public bool TryPunch(bool empowered = false)
         {
-            if (!isActiveAndEnabled || IsAttacking
+            if (!isActiveAndEnabled || IsAttacking || (cleaveAttack != null && cleaveAttack.IsAttacking)
                 || (aoSpell != null && aoSpell.State == SpellState.Holding)
                 || (akaSpell != null && akaSpell.State == SpellState.Holding)
                 || (murasakiSpell != null && murasakiSpell.State == SpellState.Holding))

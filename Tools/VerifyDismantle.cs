@@ -206,9 +206,9 @@ System.Collections.IEnumerator Verify()
         Check("holding_q_does_not_repeat_after_cooldown", health.CurrentHealth == 70 && events.Count == 1 && energy.CurrentEnergy == 85,
             new { health.CurrentHealth, energy.CurrentEnergy, events = events.Count });
         Keys(); Mouse(false); yield return null;
-        Keys(UnityEngine.InputSystem.Key.E, UnityEngine.InputSystem.Key.F); yield return null;
+        Keys(UnityEngine.InputSystem.Key.F); yield return null;
         Check("sukuna_profile_does_not_create_gojo_ingredients", UnityEngine.Object.FindObjectsByType<JujutsuDuel.Prototype.SpellOrb>().Length == 0
-            && energy.CurrentEnergy == 85, "E/F do not use Gojo spells in the Sukuna loadout.");
+            && energy.CurrentEnergy == 85, "F does not use Gojo fusion; Sukuna E is verified by the Cleave suite.");
         Keys(); yield return null;
         Keys(UnityEngine.InputSystem.Key.Q); yield return new WaitForSeconds(0.7f);
         Check("new_q_after_cooldown_fires_again", health.CurrentHealth == 40 && energy.CurrentEnergy == 70 && events.Count == 2,

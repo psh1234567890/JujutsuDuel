@@ -55,6 +55,13 @@ var trainingEnergy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
 var playerHealth = player.GetComponent<JujutsuDuel.Prototype.Health>();
 results.Add(new
 {
+    name = "cleave_reference_is_ready_and_idle",
+    passed = readerSettings.FindProperty("cleaveAttack").objectReferenceValue == player.GetComponent<JujutsuDuel.Prototype.CleaveAttack>()
+        && !player.GetComponent<JujutsuDuel.Prototype.CleaveAttack>().IsAttacking
+        && player.GetComponent<JujutsuDuel.Prototype.CleaveAttack>().enabled
+});
+results.Add(new
+{
     name = "default_gojo_loadout_keeps_sukuna_reference_ready",
     passed = readerSettings.FindProperty("character").enumValueIndex == 0
         && readerSettings.FindProperty("dismantleAttack").objectReferenceValue

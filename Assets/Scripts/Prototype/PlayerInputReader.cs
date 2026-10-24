@@ -22,6 +22,7 @@ namespace JujutsuDuel.Prototype
         [Tooltip("Prototype loadout selected before Play. No in-game character-switch input yet.")]
         [SerializeField] private CombatCharacter character;
         [SerializeField] private DismantleAttack dismantleAttack;
+        [SerializeField] private CleaveAttack cleaveAttack;
 
         private PlayerMotor motor;
         private Vector3 aimPoint;
@@ -82,12 +83,20 @@ namespace JujutsuDuel.Prototype
             motor.Tick(movement, aimPoint, Time.deltaTime);
 
             bool sukunaTechniquePressed = character == CombatCharacter.Sukuna
-                && keyboard != null && keyboard.qKey.wasPressedThisFrame;
+                && keyboard != null && (keyboard.qKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame);
             if (character == CombatCharacter.Sukuna)
             {
-                if (sukunaTechniquePressed && dismantleAttack != null)
+                // Q wins a simultaneous Q/E press; neither request falls back to a punch.
+                if (keyboard != null && keyboard.qKey.wasPressedThisFrame)
                 {
-                    dismantleAttack.TryFire(aimPoint);
+                    if (dismantleAttack != null)
+                    {
+                        dismantleAttack.TryFire(aimPoint);
+                    }
+                }
+                else if (keyboard != null && keyboard.eKey.wasPressedThisFrame && cleaveAttack != null)
+                {
+                    cleaveAttack.TryCleave();
                 }
             }
             // A fusion press takes priority over ingredient inputs in the same frame.

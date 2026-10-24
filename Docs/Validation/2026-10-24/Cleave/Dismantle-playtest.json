@@ -1,0 +1,154 @@
+{
+  "completed": true,
+  "method": "Sukuna Q input with real invisible SpellOrb prefab, cost/cooldown and isolated geometry/configuration probes",
+  "checks": [
+    {
+      "name": "flight_asset_has_no_renderers_lights_audio_or_colliders",
+      "passed": true,
+      "evidence": "No mesh, line, trail, particles, light, travelling sound or physical projectile body."
+    },
+    {
+      "name": "launch_is_invisible_and_not_an_instant_hit",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "swept_slash_hits_once_with_common_damage_metadata",
+      "passed": true,
+      "evidence": {
+        "events": 1,
+        "CurrentHealth": 70
+      }
+    },
+    {
+      "name": "cooldown_rejects_duplicate_without_extra_cost",
+      "passed": true,
+      "evidence": "One paid shot despite duplicate request."
+    },
+    {
+      "name": "disable_enable_preserves_paid_cooldown",
+      "passed": true,
+      "evidence": "Cooldown deadline retained."
+    },
+    {
+      "name": "target_can_dodge_and_shot_does_not_home",
+      "passed": true,
+      "evidence": "Moving off the captured line avoids damage; range expiry removes the miss."
+    },
+    {
+      "name": "thin_wall_blocks_slash_without_defence_bypass",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "body_to_cast_origin_wall_blocks_launch",
+      "passed": true,
+      "evidence": "Blocked accepted cast spends once and cannot appear beyond the wall."
+    },
+    {
+      "name": "insufficient_energy_cannot_fire",
+      "passed": true,
+      "evidence": "No shot or fallback at zero energy."
+    },
+    {
+      "name": "path_revealing_renderer_configuration_is_rejected",
+      "passed": true,
+      "evidence": "No cost for invalid flight asset."
+    },
+    {
+      "name": "path_revealing_light_configuration_is_rejected",
+      "passed": true,
+      "evidence": "No cost for invalid flight asset."
+    },
+    {
+      "name": "path_revealing_audio_configuration_is_rejected",
+      "passed": true,
+      "evidence": "No cost for invalid flight asset."
+    },
+    {
+      "name": "ability_disable_cancels_flight_immediately",
+      "passed": true,
+      "evidence": "No deferred final hit after cancellation."
+    },
+    {
+      "name": "cancelled_slash_cannot_damage_later",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "ended_owner_rejects_cast",
+      "passed": true,
+      "evidence": "Frozen actor cannot create a fresh shot."
+    },
+    {
+      "name": "sukuna_q_spends_15_and_has_priority_over_punch",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 85
+      }
+    },
+    {
+      "name": "rejected_q_does_not_fall_back_to_punch",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 85
+      }
+    },
+    {
+      "name": "holding_q_does_not_repeat_after_cooldown",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 70,
+        "CurrentEnergy": 85,
+        "events": 1
+      }
+    },
+    {
+      "name": "sukuna_profile_does_not_create_gojo_ingredients",
+      "passed": true,
+      "evidence": "F does not use Gojo fusion; Sukuna E is verified by the Cleave suite."
+    },
+    {
+      "name": "new_q_after_cooldown_fires_again",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 40,
+        "CurrentEnergy": 70
+      }
+    },
+    {
+      "name": "punch_windup_blocks_dismantle_without_cost",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 70
+      }
+    },
+    {
+      "name": "real_q_sequence_finishes_duel_with_correct_actual_damage",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "CurrentEnergy": 40,
+        "events": 4
+      }
+    },
+    {
+      "name": "match_end_disables_ability_and_clears_flight",
+      "passed": true,
+      "evidence": "Sukuna attack obeys existing result/KO lifecycle."
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 2166
+      }
+    }
+  ]
+}

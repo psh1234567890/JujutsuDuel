@@ -67,6 +67,7 @@ namespace JujutsuDuel.Prototype
             Stop<HeldSpell>();
             Stop<MurasakiSpell>();
             Stop<DismantleAttack>();
+            Stop<CleaveAttack>();
             Stop<CombatMotion>();
             // Keep the actor, Health, collision, camera and defeat presentation available.
         }

@@ -1,0 +1,140 @@
+{
+  "completed": true,
+  "method": "Q/Q/E/E through real Input System and isolated contact/race geometry probes",
+  "checks": [
+    {
+      "name": "q_q_produces_persistent_ao",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "CurrentEnergy": 75
+      }
+    },
+    {
+      "name": "field_contact_zone_is_visible_and_colliderless",
+      "passed": true,
+      "evidence": "Blue ring shows the provisional 0.6m contact zone."
+    },
+    {
+      "name": "q_q_then_e_e_creates_one_remote_warning",
+      "passed": true,
+      "evidence": {
+        "blasts": 1,
+        "CurrentHealth": 60
+      }
+    },
+    {
+      "name": "fusion_consumes_both_hands_without_additional_cost",
+      "passed": true,
+      "evidence": {
+        "ao": "Empty",
+        "aka": "Empty",
+        "CurrentEnergy": 50
+      }
+    },
+    {
+      "name": "remote_attack_origin_is_ao_position",
+      "passed": true,
+      "evidence": "World position preserved."
+    },
+    {
+      "name": "fusion_applies_area_damage_without_separate_aka_hit",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "events": 2
+      }
+    },
+    {
+      "name": "result_expires_and_no_ingredients_remain",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "overlap_consumption_is_immediate",
+      "passed": true,
+      "evidence": {
+        "blasts": 1
+      }
+    },
+    {
+      "name": "same_frame_second_aka_cannot_reuse_consumed_ao",
+      "passed": true,
+      "evidence": {
+        "blasts": 1
+      }
+    },
+    {
+      "name": "swept_contact_catches_high_speed_aka",
+      "passed": true,
+      "evidence": {
+        "blasts": 1
+      }
+    },
+    {
+      "name": "other_owner_field_cannot_fuse",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "held_aka_touch_does_not_fuse",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "wall_blocks_even_if_contact_volume_extends_through_it",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "field_beyond_remaining_range_does_not_fuse",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "off_path_field_is_not_auto_targeted",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "expiry_wins_even_before_ao_update",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "disabled_field_cannot_fuse",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "missing_result_prefab_does_not_consume_field",
+      "passed": true,
+      "evidence": {
+        "blasts": 0
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 1648
+      }
+    }
+  ]
+}

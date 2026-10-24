@@ -1,0 +1,186 @@
+{
+  "method": "Native Pipeline scene/console/compile/editor checks after verification cleanup",
+  "sampledUtc": "2026-10-24T01:28:58.4465195Z",
+  "scene": {
+    "success": true,
+    "command": "command scene",
+    "data": {
+      "command": "scene",
+      "parameters": {},
+      "result": {
+        "count": 1,
+        "scenes": [
+          {
+            "name": "Prototype",
+            "path": "Assets/Scenes/Prototype.unity",
+            "isLoaded": true,
+            "isDirty": false,
+            "isActive": true,
+            "rootCount": 8
+          }
+        ]
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "console": {
+    "success": true,
+    "command": "command console",
+    "data": {
+      "command": "console",
+      "parameters": {},
+      "result": {
+        "entries": [],
+        "cursor": 187,
+        "session": "1f38543a65984fe7b2b9a561665df03e",
+        "returned": 0,
+        "dropped": false,
+        "reset": false,
+        "counts": {
+          "error": 5,
+          "warn": 82,
+          "log": 100
+        },
+        "groundTruth": {
+          "sampledUtc": "2026-10-24T01:28:59.1501448Z",
+          "ageMs": 90,
+          "compilationFailed": false,
+          "compiling": false,
+          "consoleErrors": 0,
+          "consoleWarnings": 1,
+          "consoleLogs": 1,
+          "seeded": true
+        }
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "compile": {
+    "success": true,
+    "command": "command script",
+    "data": {
+      "command": "script",
+      "parameters": {},
+      "result": {
+        "status": "completed",
+        "failed": false,
+        "errors": [],
+        "compilationFailed": false
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "editor": {
+    "success": true,
+    "command": "command editor",
+    "data": {
+      "command": "editor",
+      "parameters": {},
+      "result": {
+        "status": "ready",
+        "compiling": false,
+        "domainReloadInProgress": false,
+        "playMode": "stopped",
+        "runInBackground": false,
+        "lastHeartbeat": "2026-10-24T01:29:00.3607849Z",
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel",
+        "unityVersion": "6000.5.5f1",
+        "role": "main",
+        "instanceName": "Main Editor"
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "pipelineConfig": {
+    "m_Port": 0,
+    "m_AutoStart": true,
+    "m_WatchdogEnabled": true,
+    "m_WatchdogIntervalSeconds": 5,
+    "m_LogRequestsResponses": false,
+    "m_EvalTelemetryEnabled": true,
+    "m_StoreEvalSource": false,
+    "m_AllowBrowserClients": false,
+    "m_MethodReloadRepushOnConnect": true,
+    "m_RunInBackgroundInPlayMode": false,
+    "m_RunInBackgroundOverridden": false,
+    "m_RunInBackgroundOriginal": false,
+    "m_RunInBackgroundCommandOverride": false
+  },
+  "runInBackgroundSetting": "runInBackground: 0",
+  "historicalErrorCountBefore": 5,
+  "warnings": {
+    "success": true,
+    "command": "command console",
+    "data": {
+      "command": "console",
+      "parameters": {
+        "tail": "1",
+        "level": "warn"
+      },
+      "result": {
+        "entries": [
+          {
+            "seq": 187,
+            "timestampUtc": "2026-10-24T01:28:48.9552251Z",
+            "level": "warn",
+            "logType": "Warning",
+            "message": "Account API did not become accessible within 30 seconds. This may be due to network issues or editor focus.",
+            "stackTrace": "UnityEngine.Debug:LogWarning (object)\nUnity.AI.Toolkit.Accounts.Services.States.ApiAccessibleState/<WaitForCloudProjectSettings>d__4:MoveNext () (at ./Library/PackageCache/com.unity.ai.assistant@a0bce5f1cc56/Modules/Unity.AI.Toolkit.Accounts/Services/States/ApiAccessibleState.cs:46)\nSystem.Threading.Tasks.TaskCompletionSource`1<bool>:TrySetResult (bool)\nUnity.AI.Toolkit.EditorTask/<>c__DisplayClass22_0:<WaitForCondition>b__0 () (at ./Library/PackageCache/com.unity.ai.assistant@a0bce5f1cc56/Modules/Unity.AI.Toolkit.Async/EditorTask.cs:420)\nUnityEditor.EditorApplication:Internal_CallUpdateFunctions ()\n",
+            "seeded": false
+          }
+        ],
+        "cursor": 187,
+        "session": "1f38543a65984fe7b2b9a561665df03e",
+        "returned": 1,
+        "dropped": false,
+        "reset": false,
+        "counts": {
+          "error": 5,
+          "warn": 82,
+          "log": 100
+        },
+        "groundTruth": {
+          "sampledUtc": "2026-10-24T01:29:00.9097811Z",
+          "ageMs": 79,
+          "compilationFailed": false,
+          "compiling": false,
+          "consoleErrors": 0,
+          "consoleWarnings": 1,
+          "consoleLogs": 1,
+          "seeded": true
+        }
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  }
+}
