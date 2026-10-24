@@ -23,6 +23,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private CombatCharacter character;
         [SerializeField] private DismantleAttack dismantleAttack;
         [SerializeField] private CleaveAttack cleaveAttack;
+        [SerializeField] private InfinityDefense infinityDefense;
 
         private PlayerMotor motor;
         private Vector3 aimPoint;
@@ -81,6 +82,12 @@ namespace JujutsuDuel.Prototype
             }
 
             motor.Tick(movement, aimPoint, Time.deltaTime);
+
+            if (character == CombatCharacter.Gojo && keyboard != null && keyboard.cKey.wasPressedThisFrame
+                && infinityDefense != null)
+            {
+                infinityDefense.TryActivate();
+            }
 
             bool sukunaTechniquePressed = character == CombatCharacter.Sukuna
                 && keyboard != null && (keyboard.qKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame);

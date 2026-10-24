@@ -1,0 +1,200 @@
+{
+  "completed": true,
+  "method": "Real prefab attacks against the scene player's CharacterController, Health, motion, visual and uGUI",
+  "checks": [
+    {
+      "name": "fresh_player_health_and_hud",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "label": "100 / 100",
+        "status": "PLAYER"
+      }
+    },
+    {
+      "name": "player_binding_and_motion_use_scene_player",
+      "passed": true,
+      "evidence": "Existing generic Health, CombatMotion and reaction components reused."
+    },
+    {
+      "name": "new_hud_is_visible_and_does_not_capture_input",
+      "passed": true,
+      "evidence": "Bottom-left health panel; existing energy HUD retained."
+    },
+    {
+      "name": "dummy_hud_remains_independent",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "player_punch_does_not_damage_own_new_health",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "events": 0
+      }
+    },
+    {
+      "name": "AoOrb_ignores_owners_character_controller",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "AkaOrb_ignores_owners_character_controller",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "MurasakiOrb_ignores_owners_character_controller",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "own_remote_blast_excludes_scene_player",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "incoming_spell_still_stops_at_wall",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "enemy_ao_hits_actual_player_for_40",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "events": 1
+      }
+    },
+    {
+      "name": "player_damage_updates_hud_and_visual_reaction",
+      "passed": true,
+      "evidence": {
+        "label": "60 / 100",
+        "HitCount": 1,
+        "IsReacting": true
+      }
+    },
+    {
+      "name": "opponents_persistent_ao_pulls_player_controller",
+      "passed": true,
+      "evidence": {
+        "originalDistance": 0.5999999,
+        "pulledDistance": 1.1920929E-07,
+        "position": {
+          "x": -0.5999998,
+          "y": 0.03999996,
+          "z": -4.0
+        }
+      }
+    },
+    {
+      "name": "player_pull_expires_without_extra_damage_or_energy",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "CurrentEnergy": 100
+      }
+    },
+    {
+      "name": "enemy_aka_hits_actual_player_for_40",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20,
+        "events": 2
+      }
+    },
+    {
+      "name": "aka_pushes_player_controller_3m",
+      "passed": true,
+      "evidence": {
+        "x": -0.5999998,
+        "y": 0.03999996,
+        "z": -1.00000107
+      }
+    },
+    {
+      "name": "disabled_hud_does_not_disable_damage",
+      "passed": true,
+      "evidence": {
+        "label": "60 / 100",
+        "CurrentHealth": 20
+      }
+    },
+    {
+      "name": "reenabled_hud_refreshes_latest_hp",
+      "passed": true,
+      "evidence": "20 / 100"
+    },
+    {
+      "name": "real_player_attack_id_cannot_apply_twice",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20
+      }
+    },
+    {
+      "name": "murasaki_overkill_reports_only_remaining_player_hp",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "actualDamage": 20
+      }
+    },
+    {
+      "name": "real_incoming_spells_display_player_defeat",
+      "passed": true,
+      "evidence": "The stored scene result follows real projectile damage."
+    },
+    {
+      "name": "defeat_stops_surviving_opponent_without_removing_hp",
+      "passed": true,
+      "evidence": "The winning actor also stops after the result."
+    },
+    {
+      "name": "player_defeat_updates_only_its_hud_and_visual",
+      "passed": true,
+      "evidence": "DEFEATED"
+    },
+    {
+      "name": "defeated_player_rejects_later_damage_and_motion",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "events": 3
+      }
+    },
+    {
+      "name": "hud_reenable_preserves_defeated_state",
+      "passed": true,
+      "evidence": "DEFEATED"
+    },
+    {
+      "name": "player_damage_does_not_change_dummy_or_shared_material",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 3328
+      }
+    }
+  ]
+}

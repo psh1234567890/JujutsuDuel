@@ -45,6 +45,12 @@ namespace JujutsuDuel.Prototype
                 return new DamageResult(attack, this, before, before);
             }
 
+            var infinity = GetComponent<InfinityDefense>();
+            if (infinity != null && infinity.Blocks(attack))
+            {
+                return new DamageResult(attack, this, before, before);
+            }
+
             CurrentHealth -= Mathf.Min(before, attack.RequestedDamage);
             // Capture the actual HP change before any listener can cause another change.
             var result = new DamageResult(attack, this, before, CurrentHealth);

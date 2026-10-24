@@ -1,0 +1,145 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "08ce309ea437334a18e67965ad2065c5a6f30242",
+  "unity": "6000.5.5f1",
+  "stage": "Gojo C timed damage interception; Domain Amplification remains pending",
+  "totalChecks": 156,
+  "passed": 156,
+  "failed": 0,
+  "reports": [
+    {
+      "name": "Infinity",
+      "count": 39,
+      "passed": 39,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Damage",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false
+    },
+    {
+      "name": "PlayerHealth",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelStop",
+      "count": 17,
+      "passed": 17,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelResult",
+      "count": 18,
+      "passed": 18,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DefeatStop",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false
+    }
+  ],
+  "method": "Six relevant suites in fresh Play sessions, each as first eval_file; native compile/scene/console/cleanup checks",
+  "preservedUserChanges": {
+    "energySourceUnchangedSha256": "3cb1af800e3c57b35ca1fc8c30a853912ae98f73b1eed9079e8eafac30c2b0e6",
+    "testedSceneWorkingTreeSha256": "993502d6ca9684f68bcb034bd359112ce58ac1adf33076216a4b054d7d6f6ab3",
+    "sceneSerializedEnergy": 100,
+    "stagedSceneGitObjectId": "8f1383cbe74115f32109c9b8346f1e73a46eaff2",
+    "sceneCharacter": "Sukuna in working tree, retained unstaged; test selected Gojo only in Play",
+    "energyClassDefault": 1000
+  },
+  "notes": [
+    "Saved user character selection and CursedEnergy source default were backed up, preserved and excluded from this development commit.",
+    "The staged scene contains only native Infinity additions; its user selection remains the prior repository Gojo value. The tested runtime configuration is selected explicitly.",
+    "Blocked known attack IDs cannot be replayed after expiry. Unknown/legacy, missing-owner and self-source damage retain existing API semantics.",
+    "Current Console errors 0; historical error count stayed 0. Play stopped and background overrides restored. Existing obsolete-API warnings and Account API timeout were observed.",
+    "156 related checks passed; the previous complete 507-check run is historical and was not repeated."
+  ],
+  "limitations": [
+    "Defense only intercepts damage; does not block physical approach, actor collision or existing Ao field pull.",
+    "No Domain Amplification interaction, two-character local combat, manual feel evaluation, executable build or online verification.",
+    "C input/cost 10/duration 2 seconds/start cooldown 5 seconds are editable prototype choices.",
+    "Custom Play assertions, not Unity Test Runner results."
+  ],
+  "hashes": [
+    {
+      "path": "README.md",
+      "sha256": "00a445a3df3d205d7bf06b98ce39daa1894f1fce76659fb19b7ff8c49a3df345"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/Health.cs",
+      "sha256": "331c453a3b830c6a1620087e1d0d36e2b05b2b136132f44d561101a8bf05d381"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatantDefeat.cs",
+      "sha256": "84ecb16acf4f218890d9dc712c49a32278706bee918542d74168939548ca7430"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/PlayerInputReader.cs",
+      "sha256": "0d267baf416ba913cd423ae942b486d86ba14f34a9cfbf88771ac2ec14999782"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/InfinityDefense.cs",
+      "sha256": "5956b1927da4609df97b39f4e635de6137a0a2dbe0f5cd78eb167e9db3cb7530"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/InfinityDefense.cs.meta",
+      "sha256": "28e177ec3008e411c91ff740e0403af6bccf5c7ab06e75485df89b2902d1c7db"
+    },
+    {
+      "path": "Tools/AddInfinity.cs",
+      "sha256": "320d144e22ee5da4d74fc89a58dba5051ff6446d562d2f7c609a2accb39a5ae4"
+    },
+    {
+      "path": "Tools/VerifyInfinity.cs",
+      "sha256": "77bdf469a9d76720e7e0d58d2bfecb2e6510527386b45e5edef93842b43fce52"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/Damage-playtest.json",
+      "sha256": "da028b9ea0ad32a00bde3db74c6a628ce924ac3a69f2f9a8203424b09651718c"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/DefeatStop-playtest.json",
+      "sha256": "67a21b8aca6d2038c7f8311f4b15910e2b552c29b12d136ca44f28f618924172"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/DuelResult-playtest.json",
+      "sha256": "05d44c4b7036dfdf4d26568bc545b2445b250e78698b4ce54734de210a6d236e"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/DuelStop-playtest.json",
+      "sha256": "73d653aaf95e594bdae9d83f2673bcab9f1cce732720997020198cccc191aebf"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/Editor-checks.json",
+      "sha256": "372974d3f663c905c2a318d95c222d62ffeda8e9eae6d1bf4a932413e161ed2f"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/Infinity-active.png",
+      "sha256": "4cc81b7dda98ffe57aae03a195f5f21ebeaa03e39d48248b8d706cc1f9d351f3"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/Infinity-playtest.json",
+      "sha256": "b98a30052dddb11fedba9a2713296fd052dd52725a19f2f36110a35056598a8a"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/PlayerHealth-playtest.json",
+      "sha256": "80ea8d263f62c0c8e7862e8164b4faf516dc716f21a7e2615fdfb803275b6564"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Infinity/Suite-counts.json",
+      "sha256": "5c84dd74ccb4ce050c3c20a4a9a545e19d965eb38cab61dd721abbf0bdff6e76"
+    }
+  ]
+}
