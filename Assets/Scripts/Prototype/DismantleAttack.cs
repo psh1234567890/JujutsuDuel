@@ -19,6 +19,8 @@ namespace JujutsuDuel.Prototype
         private Health health;
         private float nextFireAt;
 
+        public bool HasActiveShots => shots.Exists(shot => shot != null && shot.gameObject.activeInHierarchy);
+
         private void Awake()
         {
             health = GetComponent<Health>();
@@ -27,11 +29,13 @@ namespace JujutsuDuel.Prototype
         public bool TryFire(Vector3 aimPoint)
         {
             var life = GetComponent<CombatantDefeat>();
+            var amplification = GetComponent<DomainAmplification>();
             if (!isActiveAndEnabled || health == null || !health.isActiveAndEnabled || health.IsDefeated
                 || health.IsDamageStopped || (life != null && life.IsStopped) || Time.time < nextFireAt
                 || energy == null || castOrigin == null || slashPrefab == null
                 || (punchAttack != null && punchAttack.IsAttacking)
-                || (cleaveAttack != null && cleaveAttack.IsAttacking))
+                || (cleaveAttack != null && cleaveAttack.IsAttacking)
+                || (amplification != null && amplification.RestrictsTechniques))
             {
                 return false;
             }

@@ -56,8 +56,22 @@ namespace JujutsuDuel.Prototype
         public bool Blocks(AttackContext attack)
         {
             // Unknown/legacy damage has no verified attack provenance and remains unchanged.
-            return IsActive && attack.Kind != AttackKind.Unknown && attack.Attacker != null
-                && attack.Attacker.root != transform.root;
+            if (!IsActive || attack.Kind == AttackKind.Unknown || attack.Attacker == null
+                || attack.Attacker.root == transform.root)
+            {
+                return false;
+            }
+
+            if (attack.Kind == AttackKind.BasicPunch || attack.Kind == AttackKind.EmpoweredPunch)
+            {
+                var amplification = attack.Attacker.GetComponent<DomainAmplification>();
+                if (amplification != null && amplification.CanBypassInfinity(transform))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private void Update()

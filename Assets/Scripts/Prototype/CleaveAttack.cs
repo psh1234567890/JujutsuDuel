@@ -39,8 +39,10 @@ namespace JujutsuDuel.Prototype
 
         public bool TryCleave()
         {
+            var amplification = GetComponent<DomainAmplification>();
             if (!CanAct() || IsAttacking || Time.time < nextAttackAt || energy == null
-                || (punchAttack != null && punchAttack.IsAttacking) || !energy.TrySpend(energyCost))
+                || (punchAttack != null && punchAttack.IsAttacking)
+                || (amplification != null && amplification.RestrictsTechniques) || !energy.TrySpend(energyCost))
             {
                 return false;
             }

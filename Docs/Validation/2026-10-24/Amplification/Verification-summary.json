@@ -1,0 +1,170 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "ecb02be3e141b5f0aee1f87e785f12e429ce8644",
+  "unity": "6000.5.5f1",
+  "stage": "Sukuna C Domain Amplification with upkeep, direct-technique restrictions and paid close-punch exception to Infinity",
+  "totalChecks": 206,
+  "passed": 206,
+  "failed": 0,
+  "reports": [
+    {
+      "name": "Amplification",
+      "count": 50,
+      "passed": 50,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Infinity",
+      "count": 39,
+      "passed": 39,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "Damage",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false
+    },
+    {
+      "name": "PlayerHealth",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelStop",
+      "count": 17,
+      "passed": 17,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DuelResult",
+      "count": 18,
+      "passed": 18,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true
+    },
+    {
+      "name": "DefeatStop",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false
+    }
+  ],
+  "method": "Seven relevant fresh-Play first eval_file suites; actual Sukuna input against a temporary Infinity-protected opponent and isolated maintenance/geometry/lifecycle probes",
+  "preservedUserChanges": {
+    "sceneCharacter": "Sukuna in working tree retained unstaged; no user source defaults reverted",
+    "testedSceneWorkingTreeSha256": "4db285799f83c3fcec5185b47a2abe7bcd3199f0120fb308c1913a72a0664dd4",
+    "stagedSceneGitObjectId": "a225aab6476e8ffa2460d6ccea8f1e5e5c858e2a",
+    "sceneSerializedEnergy": 100,
+    "energyClassDefault": 1000,
+    "energySourceUnchangedSha256": "3cb1af800e3c57b35ca1fc8c30a853912ae98f73b1eed9079e8eafac30c2b0e6"
+  },
+  "notes": [
+    "User scene selection and CursedEnergy default source change remain outside the feature commit; backups retain both.",
+    "Actual unamplified punch blocked; amplified basic/empowered punch dealt 20/35 while opponent Infinity stayed active. Wall still blocked the punch.",
+    "Other sources, distant attacks and all techniques receive no exception. Turning off removes the exception and permits original Q/E casts again.",
+    "Each activation prepays 2 CE per 0.2-second interval; overdue coverage does not grant bypass. Long-frame and insufficient-resource cases passed.",
+    "An initial synthetic input fixture queued an unintended extra C event during the movement test. Only the fixture was corrected, then all seven suites reran successfully; original failure report is retained in local backup.",
+    "Current Console errors 0; historical error count stayed 0. Play stopped, background overrides restored, scene saved with 8 roots.",
+    "206 related checks passed; prior full 507-check run is historical and was not repeated."
+  ],
+  "limitations": [
+    "General scene opponent remains a non-attacking training dummy. Temporary validation opponent is not a shipped bot or two-player mode.",
+    "Local basic combat integration still pending; no manual feel evaluation, build, online, physical Infinity approach barrier or Domain Expansion.",
+    "C key, 2 CE per 0.2 seconds and 1.8m melee range are provisional editable settings.",
+    "Custom Play assertions, not Unity Test Runner results."
+  ],
+  "hashes": [
+    {
+      "path": "README.md",
+      "sha256": "0ddc07e1c5741f78783ad63104961aa31c9493dc7be8e824e649acdbee4a430d"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatantDefeat.cs",
+      "sha256": "479af2f46aeede316edc584657995bfb19f61bd8bb2eef75039bf7010caee3b5"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/PlayerInputReader.cs",
+      "sha256": "200314502cc78e60ae7052e3eb07b850d6af67ec5f50f354c17b9b2a723e38d1"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/InfinityDefense.cs",
+      "sha256": "6caf4b2da71ae711b628b9050cc3fd85ff7410eea00a4d75287df080ccd2e2ae"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DomainAmplification.cs",
+      "sha256": "dbeec348d6fade878a3d57930a006a4df9acbb5e9c93103df9ddda1c9aad9faa"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DomainAmplification.cs.meta",
+      "sha256": "5c91997c4bbc058c9f8aacf5929939a992636815c0d46df5aee69a0f80d06f59"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DismantleAttack.cs",
+      "sha256": "80d2ecfce0af040f3bc8fc8c3ba99a7a1a3f50ba969da41c444779dcfc6bb76c"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CleaveAttack.cs",
+      "sha256": "ed74fbc64ed24eaa901fc588b7f30d7cb34c0f7f249fd7c29bf1087c2b77c44a"
+    },
+    {
+      "path": "Tools/AddAmplification.cs",
+      "sha256": "8f1b3cf6c77717ab0e03062997a1e4cb82e77d724c2339cf50a3b00575d3ad77"
+    },
+    {
+      "path": "Tools/VerifyAmplification.cs",
+      "sha256": "b93881d0bf871d938065253486e348609016bbab254d1de8cfe9d5925482e0c9"
+    },
+    {
+      "path": "Tools/VerifyInfinity.cs",
+      "sha256": "02c33934e2e75f350e641062981a7d9381d932e1d96c651c1eead511e9cb357c"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/Amplification-melee.png",
+      "sha256": "9d92cecd206de1c99a9961fb3bb20589b3d268ef72e8fe510ba4f3b9168d5583"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/Amplification-playtest.json",
+      "sha256": "39a862a30114bc5d3fd02162fe7f689fa32eb3932129116c1d62e487b497b6f3"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/Damage-playtest.json",
+      "sha256": "7791b96752b5167688b98719e89d60935542c239608fb8438c9cb322a7207354"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/DefeatStop-playtest.json",
+      "sha256": "1ccd476a81bbbd6198d4de4726d7e0653ab0d0c4e7a0b1e2741beeaa81167cf8"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/DuelResult-playtest.json",
+      "sha256": "05d44c4b7036dfdf4d26568bc545b2445b250e78698b4ce54734de210a6d236e"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/DuelStop-playtest.json",
+      "sha256": "beccb0c30406cb552075f69f5653320d246a263c680a6d4495dd01ac6e339839"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/Editor-checks.json",
+      "sha256": "1e3936b18dfe43632e270e6dc43f8ea10a0e54aec4f81e3c7b8c34346769febd"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/Infinity-playtest.json",
+      "sha256": "1c407f1a4d90960086c5463bcb2e211b59e78e214c61b0c7917096fb813512f9"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/PlayerHealth-playtest.json",
+      "sha256": "5c016c6798bb7a0a32418fee4e8a4368f24bc9b7bdd0a249fe45d69699324328"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Amplification/Suite-counts.json",
+      "sha256": "2084b91c4d3d8c2bacc3ea889f43c26ab7ea5dfb1cadaac31df9b3669abf52db"
+    }
+  ]
+}

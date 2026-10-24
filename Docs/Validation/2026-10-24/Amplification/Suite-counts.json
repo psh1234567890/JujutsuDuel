@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Amplification",
+    "count": 50,
+    "failed": 0
+  },
+  {
+    "name": "Infinity",
+    "count": 39,
+    "failed": 0
+  },
+  {
+    "name": "Damage",
+    "count": 35,
+    "failed": 0
+  },
+  {
+    "name": "PlayerHealth",
+    "count": 27,
+    "failed": 0
+  },
+  {
+    "name": "DuelStop",
+    "count": 17,
+    "failed": 0
+  },
+  {
+    "name": "DuelResult",
+    "count": 18,
+    "failed": 0
+  },
+  {
+    "name": "DefeatStop",
+    "count": 20,
+    "failed": 0
+  }
+]

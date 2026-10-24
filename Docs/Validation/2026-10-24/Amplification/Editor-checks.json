@@ -1,0 +1,238 @@
+{
+  "sampledUtc": "2026-10-24T04:32:30.3510531Z",
+  "scene": {
+    "success": true,
+    "command": "command scene",
+    "data": {
+      "command": "scene",
+      "parameters": {},
+      "result": {
+        "count": 1,
+        "scenes": [
+          {
+            "name": "Prototype",
+            "path": "Assets/Scenes/Prototype.unity",
+            "isLoaded": true,
+            "isDirty": false,
+            "isActive": true,
+            "rootCount": 8
+          }
+        ]
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "console": {
+    "success": true,
+    "command": "command console",
+    "data": {
+      "command": "console",
+      "parameters": {},
+      "result": {
+        "entries": [],
+        "cursor": 29,
+        "session": "9947f52f6d504707801700c5fd4ee53f",
+        "returned": 0,
+        "dropped": false,
+        "reset": false,
+        "counts": {
+          "error": 0,
+          "warn": 27,
+          "log": 2
+        },
+        "groundTruth": {
+          "sampledUtc": "2026-10-24T04:32:30.8423741Z",
+          "ageMs": 139,
+          "compilationFailed": false,
+          "compiling": false,
+          "consoleErrors": 0,
+          "consoleWarnings": 1,
+          "consoleLogs": 0,
+          "seeded": true
+        }
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "compile": {
+    "success": true,
+    "command": "command script",
+    "data": {
+      "command": "script",
+      "parameters": {},
+      "result": {
+        "status": "completed",
+        "failed": false,
+        "errors": [],
+        "compilationFailed": false
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "editor": {
+    "success": true,
+    "command": "command editor",
+    "data": {
+      "command": "editor",
+      "parameters": {},
+      "result": {
+        "status": "ready",
+        "compiling": false,
+        "domainReloadInProgress": false,
+        "playMode": "stopped",
+        "runInBackground": false,
+        "lastHeartbeat": "2026-10-24T04:32:32.1411182Z",
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel",
+        "unityVersion": "6000.5.5f1",
+        "role": "main",
+        "instanceName": "Main Editor"
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "pipelineConfig": {
+    "m_Port": 0,
+    "m_AutoStart": true,
+    "m_WatchdogEnabled": true,
+    "m_WatchdogIntervalSeconds": 5,
+    "m_LogRequestsResponses": false,
+    "m_EvalTelemetryEnabled": true,
+    "m_StoreEvalSource": false,
+    "m_AllowBrowserClients": false,
+    "m_MethodReloadRepushOnConnect": true,
+    "m_RunInBackgroundInPlayMode": false,
+    "m_RunInBackgroundOverridden": false,
+    "m_RunInBackgroundOriginal": false,
+    "m_RunInBackgroundCommandOverride": false
+  },
+  "warnings": {
+    "success": true,
+    "command": "command console",
+    "data": {
+      "command": "console",
+      "parameters": {
+        "tail": "7",
+        "level": "warn"
+      },
+      "result": {
+        "entries": [
+          {
+            "seq": 22,
+            "timestampUtc": "2026-10-24T04:25:30.7788498Z",
+            "level": "warn",
+            "logType": "Warning",
+            "message": "Assets\\Scripts\\Prototype\\SpellOrb.cs(242,67): warning CS0618: 'FindObjectsSortMode' is obsolete: 'FindObjectsSortMode has been deprecated. Use the FindObjectsByType overloads that do not take a FindObjectsSortMode parameter.'",
+            "stackTrace": "",
+            "seeded": false
+          },
+          {
+            "seq": 23,
+            "timestampUtc": "2026-10-24T04:25:30.7788498Z",
+            "level": "warn",
+            "logType": "Warning",
+            "message": "Assets\\Scripts\\Prototype\\SpellOrb.cs(242,39): warning CS0618: 'Object.FindObjectsByType<T>(FindObjectsSortMode)' is obsolete: 'FindObjectsByType with FindObjectsSortMode parameter has been deprecated. Use FindObjectsByType<T>() or FindObjectsByType<T>(FindObjectsInactive) instead. InstanceID will be replaced in the future with EntityId and previous sort order cannot be maintained.'",
+            "stackTrace": "",
+            "seeded": false
+          },
+          {
+            "seq": 24,
+            "timestampUtc": "2026-10-24T04:26:05.5728755Z",
+            "level": "warn",
+            "logType": "Warning",
+            "message": "Account API did not become accessible within 30 seconds. This may be due to network issues or editor focus.",
+            "stackTrace": "UnityEngine.Debug:LogWarning (object)\nUnity.AI.Toolkit.Accounts.Services.States.ApiAccessibleState/<WaitForCloudProjectSettings>d__4:MoveNext () (at ./Library/PackageCache/com.unity.ai.assistant@a0bce5f1cc56/Modules/Unity.AI.Toolkit.Accounts/Services/States/ApiAccessibleState.cs:46)\nSystem.Threading.Tasks.TaskCompletionSource`1<bool>:TrySetResult (bool)\nUnity.AI.Toolkit.EditorTask/<>c__DisplayClass22_0:<WaitForCondition>b__0 () (at ./Library/PackageCache/com.unity.ai.assistant@a0bce5f1cc56/Modules/Unity.AI.Toolkit.Async/EditorTask.cs:420)\nUnityEditor.EditorApplication:Internal_CallUpdateFunctions ()\n",
+            "seeded": false
+          },
+          {
+            "seq": 25,
+            "timestampUtc": "2026-10-24T04:28:27.5752098Z",
+            "level": "warn",
+            "logType": "Warning",
+            "message": "Editor is already in edit mode",
+            "stackTrace": "UnityEngine.Debug:LogWarning (object)\nUnity.Pipeline.Editor.Commands.PlayModeCommands:Stop () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Editor/Commands/PlayModeCommands.cs:73)\nSystem.Reflection.MethodBase:Invoke (object,object[])\nUnity.Pipeline.Commands.DefaultCommandQueue:InvokeDirect (Unity.Pipeline.Commands.CommandContext,Unity.Pipeline.Commands.CommandInfo,object[]) (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/CommandExecution/CommandQueue/DefaultCommandQueue.cs:487)\nUnity.Pipeline.Commands.DefaultCommandQueue/<>c__DisplayClass19_0:<Invoke>b__1 () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/CommandExecution/CommandQueue/DefaultCommandQueue.cs:409)\nUnity.Pipeline.Threading.Dispatcher/WorkItem`1<object>:ExecuteCore () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/Common/Dispatcher.cs:342)\nUnity.Pipeline.Threading.Dispatcher/WorkItem:Execute () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/Common/Dispatcher.cs:285)\nUnity.Pipeline.Threading.Dispatcher:ProcessWorkQueue (int) (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/Common/Dispatcher.cs:251)\nUnity.Pipeline.Threading.Dispatcher:ProcessWorkQueue () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/Common/Dispatcher.cs:266)\nUnityEditor.EditorApplication:Internal_CallUpdateFunctions ()\n",
+            "seeded": false
+          },
+          {
+            "seq": 26,
+            "timestampUtc": "2026-10-24T04:29:04.1791913Z",
+            "level": "warn",
+            "logType": "Warning",
+            "message": "Account API did not become accessible within 30 seconds. This may be due to network issues or editor focus.",
+            "stackTrace": "UnityEngine.Debug:LogWarning (object)\nUnity.AI.Toolkit.Accounts.Services.States.ApiAccessibleState/<WaitForCloudProjectSettings>d__4:MoveNext () (at ./Library/PackageCache/com.unity.ai.assistant@a0bce5f1cc56/Modules/Unity.AI.Toolkit.Accounts/Services/States/ApiAccessibleState.cs:46)\nSystem.Threading.Tasks.TaskCompletionSource`1<bool>:TrySetResult (bool)\nUnity.AI.Toolkit.EditorTask/<>c__DisplayClass22_0:<WaitForCondition>b__0 () (at ./Library/PackageCache/com.unity.ai.assistant@a0bce5f1cc56/Modules/Unity.AI.Toolkit.Async/EditorTask.cs:420)\nUnityEditor.EditorApplication:Internal_CallUpdateFunctions ()\n",
+            "seeded": false
+          },
+          {
+            "seq": 27,
+            "timestampUtc": "2026-10-24T04:29:47.5220871Z",
+            "level": "warn",
+            "logType": "Warning",
+            "message": "Editor is already in edit mode",
+            "stackTrace": "UnityEngine.Debug:LogWarning (object)\nUnity.Pipeline.Editor.Commands.PlayModeCommands:Stop () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Editor/Commands/PlayModeCommands.cs:73)\nSystem.Reflection.MethodBase:Invoke (object,object[])\nUnity.Pipeline.Commands.DefaultCommandQueue:InvokeDirect (Unity.Pipeline.Commands.CommandContext,Unity.Pipeline.Commands.CommandInfo,object[]) (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/CommandExecution/CommandQueue/DefaultCommandQueue.cs:487)\nUnity.Pipeline.Commands.DefaultCommandQueue/<>c__DisplayClass19_0:<Invoke>b__1 () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/CommandExecution/CommandQueue/DefaultCommandQueue.cs:409)\nUnity.Pipeline.Threading.Dispatcher/WorkItem`1<object>:ExecuteCore () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/Common/Dispatcher.cs:342)\nUnity.Pipeline.Threading.Dispatcher/WorkItem:Execute () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/Common/Dispatcher.cs:285)\nUnity.Pipeline.Threading.Dispatcher:ProcessWorkQueue (int) (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/Common/Dispatcher.cs:251)\nUnity.Pipeline.Threading.Dispatcher:ProcessWorkQueue () (at ./Library/PackageCache/com.unity.pipeline@f311b58065e4/Runtime/Common/Dispatcher.cs:266)\nUnityEditor.EditorApplication:Internal_CallUpdateFunctions ()\n",
+            "seeded": false
+          },
+          {
+            "seq": 29,
+            "timestampUtc": "2026-10-24T04:31:59.7350498Z",
+            "level": "warn",
+            "logType": "Warning",
+            "message": "Account API did not become accessible within 30 seconds. This may be due to network issues or editor focus.",
+            "stackTrace": "UnityEngine.Debug:LogWarning (object)\nUnity.AI.Toolkit.Accounts.Services.States.ApiAccessibleState/<WaitForCloudProjectSettings>d__4:MoveNext () (at ./Library/PackageCache/com.unity.ai.assistant@a0bce5f1cc56/Modules/Unity.AI.Toolkit.Accounts/Services/States/ApiAccessibleState.cs:46)\nSystem.Threading.Tasks.TaskCompletionSource`1<bool>:TrySetResult (bool)\nUnity.AI.Toolkit.EditorTask/<>c__DisplayClass22_0:<WaitForCondition>b__0 () (at ./Library/PackageCache/com.unity.ai.assistant@a0bce5f1cc56/Modules/Unity.AI.Toolkit.Async/EditorTask.cs:420)\nUnityEditor.EditorApplication:Internal_CallUpdateFunctions ()\n",
+            "seeded": false
+          }
+        ],
+        "cursor": 29,
+        "session": "9947f52f6d504707801700c5fd4ee53f",
+        "returned": 7,
+        "dropped": false,
+        "reset": false,
+        "counts": {
+          "error": 0,
+          "warn": 27,
+          "log": 2
+        },
+        "groundTruth": {
+          "sampledUtc": "2026-10-24T04:32:32.4622551Z",
+          "ageMs": 234,
+          "compilationFailed": false,
+          "compiling": false,
+          "consoleErrors": 0,
+          "consoleWarnings": 1,
+          "consoleLogs": 0,
+          "seeded": true
+        }
+      },
+      "target": {
+        "host": "127.0.0.1",
+        "port": 7801,
+        "projectPath": "C:\\Users\\ADMIN\\Desktop\\동아리 게임 개발\\JujutsuDuel"
+      }
+    },
+    "errors": [],
+    "warnings": []
+  },
+  "historicalErrorCountBefore": 0
+}

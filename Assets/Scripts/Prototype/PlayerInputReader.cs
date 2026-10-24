@@ -24,6 +24,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private DismantleAttack dismantleAttack;
         [SerializeField] private CleaveAttack cleaveAttack;
         [SerializeField] private InfinityDefense infinityDefense;
+        [SerializeField] private DomainAmplification domainAmplification;
 
         private PlayerMotor motor;
         private Vector3 aimPoint;
@@ -87,6 +88,11 @@ namespace JujutsuDuel.Prototype
                 && infinityDefense != null)
             {
                 infinityDefense.TryActivate();
+            }
+            else if (character == CombatCharacter.Sukuna && keyboard != null && keyboard.cKey.wasPressedThisFrame
+                && domainAmplification != null)
+            {
+                domainAmplification.TryToggle();
             }
 
             bool sukunaTechniquePressed = character == CombatCharacter.Sukuna

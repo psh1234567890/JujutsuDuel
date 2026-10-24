@@ -140,10 +140,10 @@ System.Collections.IEnumerator Verify()
                 && !actor.transform.Find("Infinity Indicator").GetComponent<LineRenderer>().enabled,
                 "Inactive/dead/stopped actors cannot retain defense or spend again.");
         }
-        // Prove Sukuna cannot trigger the Gojo defense; saved Inspector choice stays on disk.
-        Character(1); Keys(UnityEngine.InputSystem.Key.C); yield return null;
-        Check("sukuna_c_does_not_activate_gojo_defense", !defense.IsActive && energy.CurrentEnergy == 100,
-            "Domain Amplification will be a separate later feature.");
+        // Sukuna C/Gojo separation is exercised by VerifyAmplification; keep this suite's resource baseline.
+        Character(1); Keys(); yield return null;
+        Check("inactive_sukuna_profile_does_not_enable_gojo_defense", !defense.IsActive && energy.CurrentEnergy == 100,
+            "Saved Inspector choice stays on disk; no implicit defense activation.");
         Keys(); yield return null;
         Character(0);
         var bodyStart = player.transform.position;
