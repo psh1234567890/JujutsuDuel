@@ -186,6 +186,11 @@ System.Collections.IEnumerator Verify()
             && events[2].Attack.Kind == JujutsuDuel.Prototype.AttackKind.Murasaki
             && events[2].Attack.RequestedDamage == 80 && events[2].ActualDamage == 20,
             new { health.CurrentHealth, actualDamage = events[2].ActualDamage });
+        Check("real_incoming_spells_display_player_defeat",
+            GameObject.Find("Prototype HUD").GetComponent<JujutsuDuel.Prototype.DuelResult>().Outcome
+                == JujutsuDuel.Prototype.DuelOutcome.Defeat
+            && GameObject.Find("Prototype HUD/Duel Result/Outcome").GetComponent<TMPro.TMP_Text>().text == "DEFEAT",
+            "The stored scene result follows real projectile damage.");
         var properties = new MaterialPropertyBlock();
         body.GetPropertyBlock(properties);
         Check("player_defeat_updates_only_its_hud_and_visual", label.text == "0 / 100" && status.text == "DEFEATED"

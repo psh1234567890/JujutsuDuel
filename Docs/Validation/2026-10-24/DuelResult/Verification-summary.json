@@ -1,0 +1,250 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "056a25da430bd57238fb0e402e78b4724fe3e426",
+  "unity": "6000.5.5f1",
+  "stage": "Latched single-KO result and victory/defeat/draw banner; global end stop and in-game restart pending",
+  "totalChecks": 412.0,
+  "passed": 412.0,
+  "failed": 0,
+  "method": "Each suite was the first eval_file in a fresh Play session; actual scene punch victory, projectile defeat, same-frame Health double KO plus isolated cloned-banner ordering/configuration probes",
+  "reports": [
+    {
+      "report": "DuelResult-playtest.json",
+      "count": 18,
+      "passed": 18,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:12:56.6803002Z"
+    },
+    {
+      "report": "Combat-playtest.json",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:13:16.8419283Z"
+    },
+    {
+      "report": "PlayerHealth-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:13:36.2780920Z"
+    },
+    {
+      "report": "Prototype-playtest.json",
+      "count": 22,
+      "passed": 22,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:13:56.4044975Z"
+    },
+    {
+      "report": "DefeatStop-playtest.json",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:14:09.6144594Z"
+    },
+    {
+      "report": "Damage-playtest.json",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:14:29.9517249Z"
+    },
+    {
+      "report": "RemoteFusion-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:14:46.6094767Z"
+    },
+    {
+      "report": "RemoteMurasakiArea-playtest.json",
+      "count": 23,
+      "passed": 23,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:15:01.1404902Z"
+    },
+    {
+      "report": "AkaKnockback-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:15:18.3262352Z"
+    },
+    {
+      "report": "AoPull-playtest.json",
+      "count": 28,
+      "passed": 28,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:15:36.3470270Z"
+    },
+    {
+      "report": "Ao-playtest.json",
+      "count": 37,
+      "passed": 37,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:16:07.1054054Z"
+    },
+    {
+      "report": "Aka-playtest.json",
+      "count": 36,
+      "passed": 36,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:16:33.0037062Z"
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:16:53.9172928Z"
+    },
+    {
+      "report": "Dash-playtest.json",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:17:19.0777956Z"
+    },
+    {
+      "report": "Energy-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "updatedUtc": "2026-10-24T00:17:38.4614118Z"
+    }
+  ],
+  "notes": [
+    "18 new result checks and three integration/reentry checks; all prior 391 checks rerun.",
+    "Provisional first KO snapshot in LateUpdate; both zero means draw. Result stays latched through later changes and enable toggles.",
+    "The initial test sampled before the first verdict LateUpdate due to CLI callback timing; only verifier waiting was corrected, then all suites passed.",
+    "Real scene victory and defeat verified by existing combat/player damage suites; real scene double KO verified by the new suite.",
+    "Banner is non-interactive and uses existing Canvas/font. Previous scene objects, GUIDs, spell stats and build settings preserved.",
+    "No best-of-three, round timer or final attack-trade rule chosen."
+  ],
+  "limitations": [
+    "Result detection and display only; not the full match lifecycle",
+    "Surviving winner can still act; global post-result stop is pending",
+    "No in-game restart yet; only Play reentry reset tested",
+    "Not Unity Test Runner counts",
+    "No physical input feel assessment, standalone build, two-player local duel or online verification"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/DuelResult.cs",
+      "sha256": "03CB983937540D90A37A0C9E59090A98594BA0F60329408129707C5FED9EEBC4"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DuelResult.cs.meta",
+      "sha256": "82B4E56E29B5BA8BB21F472F9545C664E328B0C0E094BC43134C1F5C0C29D2C0"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "5164C1850A35C840CCFF90C3C067013C7DB46868D18BB4730C5473A780E9B445"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity.meta",
+      "sha256": "35FD782B5F31057103D135AD595BC277EB039D15F3442220064FFB33DE380D27"
+    },
+    {
+      "path": "Tools/AddDuelResult.cs",
+      "sha256": "6786C1E4160F7E8CA825F7695A0DC85491BC36340EA2B33B53BA4B7F91220104"
+    },
+    {
+      "path": "Tools/VerifyDuelResult.cs",
+      "sha256": "DCD222AA23CD29BA86EDD3C11540A83B3CA07442572FB50E0AEC86313632302F"
+    },
+    {
+      "path": "Tools/VerifyPrototype.cs",
+      "sha256": "D00CA3B92864F519862A71386CF9DF58D17CBA4BC316658FE37449EA76404604"
+    },
+    {
+      "path": "Tools/VerifyPunch.cs",
+      "sha256": "98F617440247E4677B36B439AB2C00F9A112AB135026A070826EA54E8E7B2561"
+    },
+    {
+      "path": "Tools/VerifyPlayerHealth.cs",
+      "sha256": "0FC9F00963E6530D00BF72E57E14C756C9A539F268E8AF651D8E988088EE6C4D"
+    },
+    {
+      "path": "README.md",
+      "sha256": "0F19E1541AE04D150015E640E2A11C8869A41D236F727B602D732A3B5C78721C"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Aka-playtest.json",
+      "sha256": "E96B2F7869B3847420B67C55ACF3E041B3B6D7867360D82B4BC45C160616609E"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/AkaKnockback-playtest.json",
+      "sha256": "0295B70DA1703B96E95E8283FF4F0F5F08A9F5A2B8F0A8DF69B551BB770A001E"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Ao-playtest.json",
+      "sha256": "C546A6A1B0FBA94386579A07CA44C555E39D2BB5CBBC05E355ADF31581DA3F09"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/AoPull-playtest.json",
+      "sha256": "00377B10C7CA12E4E5EB281070B1EBEAA5A84BFCFC432064D9581C45F9A92950"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Combat-defeated.png",
+      "sha256": "F4C97AA1D08A0D895A76B15C65BB6D885D1CB6D0E9A4462F754B141A97841D4D"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Combat-playtest.json",
+      "sha256": "C3E75E6AD55B16A3610F8A8E164E2914F60D280F95C96589909215B95DE72DCC"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Damage-playtest.json",
+      "sha256": "E115676FB55B1FEAD3B262357C3235D7D4EE20FA9340EDBB06AC0B5EC3245182"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Dash-playtest.json",
+      "sha256": "B7BFA24AF347639260E059C09AE6AA8B7620282182AF6E64E845007B40C06F79"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/DefeatStop-playtest.json",
+      "sha256": "C9E3066A11A577DC99310921EADB8E2510A57B7D92E774BA97C1F038DDF87661"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Duel-result-draw.png",
+      "sha256": "50CBBC570683205C85247CFFDE623A9BD4C214303026482F2F2C81FBBE7C2A8F"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/DuelResult-playtest.json",
+      "sha256": "BC7F86A4924C2E66213B207A4C26F1A20D274F1C6F1E3285F6571558B38CB13D"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Editor-checks.json",
+      "sha256": "38DF7DC74C204AAE7DE7114EDAC8C5DCA8811BD22B7103B8FF50223E2F15D3EA"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Energy-playtest.json",
+      "sha256": "1BD6A66D3A99C2D87E6F09A43977F677157BB436E132C25C424DB63F98F5AF40"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Murasaki-playtest.json",
+      "sha256": "2C0E1E6DA5560E7C9DCA2049427D1EF1ACCB3A0F080B91B06E7717C7F8298677"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Player-health-defeated.png",
+      "sha256": "8DB9BE7C4E51A4C52DAA249E0BD89E5EED0828D4F913F420EC89599963FD5338"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/PlayerHealth-playtest.json",
+      "sha256": "E68C135CA4404521E7EC390B648CE6A71D3157978C8D8F9FFD8546DD448E3CF3"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/Prototype-playtest.json",
+      "sha256": "F5A3891176DF23B18279530DD3E7450518FBABDE3656CB8EF36A2D2C228B0B0C"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/RemoteFusion-playtest.json",
+      "sha256": "8E609E82A09A1CF8CE916D92F3962917D251914B7FFD95B431BE98A8F1320490"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/DuelResult/RemoteMurasakiArea-playtest.json",
+      "sha256": "466C73DA544C7690EB9E2DB186F4C1EA46FBC76F93E07D027EE0F30D4E17A5DB"
+    }
+  ]
+}
