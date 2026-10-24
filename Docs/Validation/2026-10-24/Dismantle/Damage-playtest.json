@@ -1,0 +1,638 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Live combat requests and physics; isolated damage API, deduplication and event probes",
+  "completed": true,
+  "matchEndObserverEnabledDuringChecks": false,
+  "damageEvents": [
+    {
+      "Applied": true,
+      "ActualDamage": 20,
+      "BeforeHealth": 100,
+      "AfterHealth": 80,
+      "AttackId": 3,
+      "kind": "BasicPunch",
+      "RequestedDamage": 20,
+      "attacker": "Player",
+      "target": "TargetDummy",
+      "direction": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+      }
+    },
+    {
+      "Applied": true,
+      "ActualDamage": 35,
+      "BeforeHealth": 80,
+      "AfterHealth": 45,
+      "AttackId": 4,
+      "kind": "EmpoweredPunch",
+      "RequestedDamage": 35,
+      "attacker": "Player",
+      "target": "TargetDummy",
+      "direction": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+      }
+    },
+    {
+      "Applied": true,
+      "ActualDamage": 40,
+      "BeforeHealth": 45,
+      "AfterHealth": 5,
+      "AttackId": 5,
+      "kind": "Ao",
+      "RequestedDamage": 40,
+      "attacker": "Player",
+      "target": "TargetDummy",
+      "direction": {
+        "x": 0.08577542,
+        "y": 0.0,
+        "z": 0.9963145
+      }
+    },
+    {
+      "Applied": true,
+      "ActualDamage": 5,
+      "BeforeHealth": 5,
+      "AfterHealth": 0,
+      "AttackId": 6,
+      "kind": "Aka",
+      "RequestedDamage": 40,
+      "attacker": "Player",
+      "target": "TargetDummy",
+      "direction": {
+        "x": -0.105389245,
+        "y": 0.0,
+        "z": 0.9944311
+      }
+    },
+    {
+      "Applied": true,
+      "ActualDamage": 80,
+      "BeforeHealth": 100,
+      "AfterHealth": 20,
+      "AttackId": 8,
+      "kind": "Murasaki",
+      "RequestedDamage": 80,
+      "attacker": "Player",
+      "target": "Verification-only health without dummy reaction",
+      "direction": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+      }
+    },
+    {
+      "Applied": true,
+      "ActualDamage": 20,
+      "BeforeHealth": 20,
+      "AfterHealth": 0,
+      "AttackId": 9,
+      "kind": "BasicPunch",
+      "RequestedDamage": 20,
+      "attacker": "Player",
+      "target": "Verification-only health without dummy reaction",
+      "direction": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "fresh_state",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "CurrentEnergy": 100
+      }
+    },
+    {
+      "name": "miss_emits_no_damage_event",
+      "passed": true,
+      "evidence": {
+        "events": 0,
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "wall_block_emits_no_damage_event",
+      "passed": true,
+      "evidence": {
+        "events": 0,
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "basic_punch_reports_owner_kind_and_actual_loss",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 20,
+        "BeforeHealth": 100,
+        "AfterHealth": 80,
+        "AttackId": 3,
+        "kind": "BasicPunch",
+        "RequestedDamage": 20,
+        "attacker": "Player",
+        "target": "TargetDummy",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "multiple_hitboxes_emit_one_result_and_one_reaction",
+      "passed": true,
+      "evidence": {
+        "events": 1,
+        "HitCount": 1
+      }
+    },
+    {
+      "name": "replaying_real_punch_id_cannot_damage_or_emit_again",
+      "passed": true,
+      "evidence": {
+        "Applied": false,
+        "ActualDamage": 0,
+        "BeforeHealth": 80,
+        "AfterHealth": 80,
+        "AttackId": 3,
+        "kind": "BasicPunch",
+        "RequestedDamage": 20,
+        "attacker": "Player",
+        "target": "TargetDummy",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "empowered_punch_is_a_distinct_attack_with_same_cost",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 35,
+        "BeforeHealth": 80,
+        "AfterHealth": 45,
+        "AttackId": 4,
+        "kind": "EmpoweredPunch",
+        "RequestedDamage": 35,
+        "attacker": "Player",
+        "target": "TargetDummy",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "hud_and_reaction_receive_one_update_per_applied_hit",
+      "passed": true,
+      "evidence": {
+        "HitCount": 2,
+        "CurrentHealth": 45
+      }
+    },
+    {
+      "name": "held_spell_is_not_a_damage_event",
+      "passed": true,
+      "evidence": {
+        "events": 2,
+        "CurrentEnergy": 55
+      }
+    },
+    {
+      "name": "ao_reports_its_owner_kind_and_40_damage",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 40,
+        "BeforeHealth": 45,
+        "AfterHealth": 5,
+        "AttackId": 5,
+        "kind": "Ao",
+        "RequestedDamage": 40,
+        "attacker": "Player",
+        "target": "TargetDummy",
+        "direction": {
+          "x": 0.08577542,
+          "y": 0.0,
+          "z": 0.9963145
+        }
+      }
+    },
+    {
+      "name": "persistent_ao_does_not_repeat_damage_events",
+      "passed": true,
+      "evidence": {
+        "events": 3,
+        "CurrentHealth": 5,
+        "HitCount": 3
+      }
+    },
+    {
+      "name": "ao_expires_before_standalone_aka_overkill_case",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 5,
+        "events": 3
+      }
+    },
+    {
+      "name": "aka_reports_actual_remaining_hp_instead_of_overkill",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 5,
+        "BeforeHealth": 5,
+        "AfterHealth": 0,
+        "AttackId": 6,
+        "kind": "Aka",
+        "RequestedDamage": 40,
+        "attacker": "Player",
+        "target": "TargetDummy",
+        "direction": {
+          "x": -0.105389245,
+          "y": 0.0,
+          "z": 0.9944311
+        }
+      }
+    },
+    {
+      "name": "lethal_hit_updates_defeat_ui_and_reaction_once",
+      "passed": true,
+      "evidence": {
+        "HitCount": 4,
+        "IsReacting": false
+      }
+    },
+    {
+      "name": "defeated_target_emits_no_further_result",
+      "passed": true,
+      "evidence": {
+        "Applied": false,
+        "ActualDamage": 0,
+        "BeforeHealth": 0,
+        "AfterHealth": 0,
+        "AttackId": 7,
+        "kind": "BasicPunch",
+        "RequestedDamage": 20,
+        "attacker": "Player",
+        "target": "TargetDummy",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "murasaki_damages_health_without_dummy_component",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 80,
+        "BeforeHealth": 100,
+        "AfterHealth": 20,
+        "AttackId": 8,
+        "kind": "Murasaki",
+        "RequestedDamage": 80,
+        "attacker": "Player",
+        "target": "Verification-only health without dummy reaction",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "punch_damages_health_without_dummy_component",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 20,
+        "BeforeHealth": 20,
+        "AfterHealth": 0,
+        "AttackId": 9,
+        "kind": "BasicPunch",
+        "RequestedDamage": 20,
+        "attacker": "Player",
+        "target": "Verification-only health without dummy reaction",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "punch_direction_matches_hit_facing_after_windup_aim_change",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 20,
+        "BeforeHealth": 20,
+        "AfterHealth": 0,
+        "AttackId": 9,
+        "kind": "BasicPunch",
+        "RequestedDamage": 20,
+        "attacker": "Player",
+        "target": "Verification-only health without dummy reaction",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "punches_and_all_spell_kinds_use_distinct_local_attack_ids",
+      "passed": true,
+      "evidence": {
+        "distinctIds": 6,
+        "events": 6
+      }
+    },
+    {
+      "name": "legacy_health_api_keeps_bool_and_marks_unknown_origin",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 10,
+        "BeforeHealth": 100,
+        "AfterHealth": 90,
+        "AttackId": 10,
+        "kind": "Unknown",
+        "RequestedDamage": 10,
+        "attacker": null,
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      }
+    },
+    {
+      "name": "legacy_receive_hit_delegates_without_double_damage_or_reaction",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 10,
+        "BeforeHealth": 90,
+        "AfterHealth": 80,
+        "AttackId": 11,
+        "kind": "Unknown",
+        "RequestedDamage": 10,
+        "attacker": null,
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 1.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      }
+    },
+    {
+      "name": "same_context_can_reduce_one_target_hp_only_once",
+      "passed": true,
+      "evidence": {
+        "Applied": false,
+        "ActualDamage": 0,
+        "BeforeHealth": 50,
+        "AfterHealth": 50,
+        "AttackId": 12,
+        "kind": "BasicPunch",
+        "RequestedDamage": 30,
+        "attacker": "Player",
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "next_attack_from_same_owner_can_hit",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 5,
+        "BeforeHealth": 50,
+        "AfterHealth": 45,
+        "AttackId": 13,
+        "kind": "BasicPunch",
+        "RequestedDamage": 5,
+        "attacker": "Player",
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "deduplication_is_per_target_not_global",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 30,
+        "BeforeHealth": 100,
+        "AfterHealth": 70,
+        "AttackId": 12,
+        "kind": "BasicPunch",
+        "RequestedDamage": 30,
+        "attacker": "Player",
+        "target": "Verification-only second target",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "zero_negative_and_default_context_never_change_hp_or_publish",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 45,
+        "probeEvents": 4,
+        "probeChanges": 4
+      }
+    },
+    {
+      "name": "rejected_result_retains_target_and_zero_actual_loss",
+      "passed": true,
+      "evidence": {
+        "Applied": false,
+        "ActualDamage": 0,
+        "BeforeHealth": 45,
+        "AfterHealth": 45,
+        "AttackId": 14,
+        "kind": "Ao",
+        "RequestedDamage": 0,
+        "attacker": "Player",
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "disabled_health_rejects_damage_and_notifications",
+      "passed": true,
+      "evidence": {
+        "Applied": false,
+        "ActualDamage": 0,
+        "BeforeHealth": 45,
+        "AfterHealth": 45,
+        "AttackId": 16,
+        "kind": "Aka",
+        "RequestedDamage": 5,
+        "attacker": "Player",
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "enabled_health_accepts_a_new_attack",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 5,
+        "BeforeHealth": 45,
+        "AfterHealth": 40,
+        "AttackId": 17,
+        "kind": "Aka",
+        "RequestedDamage": 5,
+        "attacker": "Player",
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "disabled_presentation_does_not_disable_health_receiver",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 5,
+        "BeforeHealth": 40,
+        "AfterHealth": 35,
+        "AttackId": 18,
+        "kind": "Ao",
+        "RequestedDamage": 5,
+        "attacker": "Player",
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "disabled_legacy_receive_hit_keeps_its_rejection_contract",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 35
+      }
+    },
+    {
+      "name": "overkill_reports_only_remaining_hp_and_cannot_overflow",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 35,
+        "BeforeHealth": 35,
+        "AfterHealth": 0,
+        "AttackId": 19,
+        "kind": "Murasaki",
+        "RequestedDamage": 2147483647,
+        "attacker": "Player",
+        "target": "Verification-only damage API",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "legacy_damage_on_defeated_target_is_false_without_events",
+      "passed": true,
+      "evidence": {
+        "probeEvents": 7,
+        "probeChanges": 7
+      }
+    },
+    {
+      "name": "event_listener_cannot_reapply_same_attack_recursively",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 9,
+        "BeforeHealth": 100,
+        "AfterHealth": 91,
+        "AttackId": 21,
+        "kind": "BasicPunch",
+        "RequestedDamage": 9,
+        "attacker": "Player",
+        "target": "Verification-only same-attack reentrancy",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "result_captures_its_own_delta_before_listener_changes",
+      "passed": true,
+      "evidence": {
+        "Applied": true,
+        "ActualDamage": 9,
+        "BeforeHealth": 100,
+        "AfterHealth": 91,
+        "AttackId": 22,
+        "kind": "Ao",
+        "RequestedDamage": 9,
+        "attacker": "Player",
+        "target": "Verification-only nested health change",
+        "direction": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 3410
+      }
+    }
+  ]
+}

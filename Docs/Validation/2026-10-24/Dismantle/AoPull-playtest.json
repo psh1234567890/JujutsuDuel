@@ -1,0 +1,259 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Real spell requests and isolated Play-mode physics probes",
+  "completed": true,
+  "checks": [
+    {
+      "name": "ao_pull_settings",
+      "passed": true,
+      "evidence": "Ao radius=3m, speed=3m/s, duration=3s; provisional values."
+    },
+    {
+      "name": "dummy_keeps_capsule_and_gains_kinematic_body",
+      "passed": true,
+      "evidence": "No automatic movement or gravity."
+    },
+    {
+      "name": "AkaOrb_has_no_pull",
+      "passed": true,
+      "evidence": "Other spell prefabs retain disabled attraction."
+    },
+    {
+      "name": "MurasakiOrb_has_no_pull",
+      "passed": true,
+      "evidence": "Other spell prefabs retain disabled attraction."
+    },
+    {
+      "name": "held_ao_does_not_pull",
+      "passed": true,
+      "evidence": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 4.0
+      }
+    },
+    {
+      "name": "flying_ao_does_not_pull",
+      "passed": true,
+      "evidence": {
+        "state": "Flying",
+        "position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 4.0
+        }
+      }
+    },
+    {
+      "name": "persistent_ao_pulls_actual_dummy",
+      "passed": true,
+      "evidence": {
+        "before": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 4.0
+        },
+        "after": {
+          "x": -0.06760741,
+          "y": 0.0,
+          "z": 3.31332016
+        },
+        "field": {
+          "x": -0.06760741,
+          "y": 1.43999994,
+          "z": 3.31332016
+        }
+      }
+    },
+    {
+      "name": "pull_is_horizontal_and_field_stays_fixed",
+      "passed": true,
+      "evidence": {
+        "dummy": {
+          "x": -0.06760741,
+          "y": 0.0,
+          "z": 3.31332016
+        },
+        "field": {
+          "x": -0.06760741,
+          "y": 1.43999994,
+          "z": 3.31332016
+        }
+      }
+    },
+    {
+      "name": "pull_does_not_repeat_damage_or_energy_cost",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "HitCount": 1
+      }
+    },
+    {
+      "name": "owner_not_pulled",
+      "passed": true,
+      "evidence": {
+        "x": 0.0,
+        "y": 0.03999996,
+        "z": -4.0
+      }
+    },
+    {
+      "name": "target_does_not_overshoot_center",
+      "passed": true,
+      "evidence": {
+        "distance": 0.0
+      }
+    },
+    {
+      "name": "expiry_stops_pull_and_keeps_single_hit",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 60,
+        "HitCount": 1,
+        "position": {
+          "x": -0.06760741,
+          "y": 0.0,
+          "z": 3.31332016
+        }
+      }
+    },
+    {
+      "name": "fixture_uses_real_impact_persistence",
+      "passed": true,
+      "evidence": {
+        "persistent": true
+      }
+    },
+    {
+      "name": "multiple_colliders_pull_once_per_target",
+      "passed": true,
+      "evidence": {
+        "nearTravel": 0.600013733,
+        "multipleTravel": 0.600013733
+      }
+    },
+    {
+      "name": "pull_speed_uses_physics_time",
+      "passed": true,
+      "evidence": {
+        "nearTravel": 0.600013733,
+        "expectedTravel": 0.600000858
+      }
+    },
+    {
+      "name": "movable_healthy_owner_inside_range_is_excluded",
+      "passed": true,
+      "evidence": {
+        "x": 41.7,
+        "y": 0.0,
+        "z": 37.91
+      }
+    },
+    {
+      "name": "out_of_range_target_not_pulled",
+      "passed": true,
+      "evidence": {
+        "x": 40.0,
+        "y": 0.0,
+        "z": 43.21
+      }
+    },
+    {
+      "name": "defeated_target_not_pulled",
+      "passed": true,
+      "evidence": {
+        "x": 40.0,
+        "y": 0.0,
+        "z": 37.11
+      }
+    },
+    {
+      "name": "disabled_health_not_pulled",
+      "passed": true,
+      "evidence": {
+        "x": 42.0,
+        "y": 0.0,
+        "z": 41.71
+      }
+    },
+    {
+      "name": "immovable_target_not_teleported",
+      "passed": true,
+      "evidence": {
+        "x": 38.0,
+        "y": 0.0,
+        "z": 41.71
+      }
+    },
+    {
+      "name": "unhit_targets_take_no_damage",
+      "passed": true,
+      "evidence": "Attraction never calls ApplyDamage."
+    },
+    {
+      "name": "thin_wall_blocks_attraction",
+      "passed": true,
+      "evidence": {
+        "x": 40.0,
+        "y": 0.0,
+        "z": 42.21
+      }
+    },
+    {
+      "name": "clearing_wall_allows_pull",
+      "passed": true,
+      "evidence": {
+        "x": 40.0,
+        "y": 0.0,
+        "z": 41.6099854
+      }
+    },
+    {
+      "name": "kinematic_sweep_does_not_cross_low_thin_wall",
+      "passed": true,
+      "evidence": {
+        "target": {
+          "x": 40.0,
+          "y": 0.0,
+          "z": 38.1158333
+        },
+        "wallZ": 38.51
+      }
+    },
+    {
+      "name": "character_controller_can_be_pulled_horizontally",
+      "passed": true,
+      "evidence": {
+        "x": 40.6707039,
+        "y": 0.0,
+        "z": 39.55522
+      }
+    },
+    {
+      "name": "disabled_controller_not_teleported",
+      "passed": true,
+      "evidence": {
+        "x": 40.6707039,
+        "y": 0.0,
+        "z": 39.55522
+      }
+    },
+    {
+      "name": "inactive_owner_stops_attraction",
+      "passed": true,
+      "evidence": {
+        "x": 40.0,
+        "y": 0.0,
+        "z": 42.21
+      }
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 2335
+      }
+    }
+  ]
+}

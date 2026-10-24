@@ -3,6 +3,12 @@ using UnityEngine.InputSystem;
 
 namespace JujutsuDuel.Prototype
 {
+    public enum CombatCharacter
+    {
+        Gojo,
+        Sukuna
+    }
+
     [DisallowMultipleComponent]
     [RequireComponent(typeof(PlayerMotor))]
     public sealed class PlayerInputReader : MonoBehaviour
@@ -13,6 +19,9 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private HeldSpell aoSpell;
         [SerializeField] private HeldSpell akaSpell;
         [SerializeField] private MurasakiSpell murasakiSpell;
+        [Tooltip("Prototype loadout selected before Play. No in-game character-switch input yet.")]
+        [SerializeField] private CombatCharacter character;
+        [SerializeField] private DismantleAttack dismantleAttack;
 
         private PlayerMotor motor;
         private Vector3 aimPoint;
@@ -72,8 +81,17 @@ namespace JujutsuDuel.Prototype
 
             motor.Tick(movement, aimPoint, Time.deltaTime);
 
+            bool sukunaTechniquePressed = character == CombatCharacter.Sukuna
+                && keyboard != null && keyboard.qKey.wasPressedThisFrame;
+            if (character == CombatCharacter.Sukuna)
+            {
+                if (sukunaTechniquePressed && dismantleAttack != null)
+                {
+                    dismantleAttack.TryFire(aimPoint);
+                }
+            }
             // A fusion press takes priority over ingredient inputs in the same frame.
-            if (keyboard != null && keyboard.fKey.wasPressedThisFrame && murasakiSpell != null)
+            else if (keyboard != null && keyboard.fKey.wasPressedThisFrame && murasakiSpell != null)
             {
                 murasakiSpell.TryToggle(aimPoint);
             }
@@ -91,7 +109,7 @@ namespace JujutsuDuel.Prototype
             }
 
             if (mouse != null && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
-                && mouse.leftButton.wasPressedThisFrame && punchAttack != null)
+                && mouse.leftButton.wasPressedThisFrame && punchAttack != null && !sukunaTechniquePressed)
             {
                 bool empowered = keyboard != null
                     && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);

@@ -1,0 +1,161 @@
+{
+  "completed": true,
+  "method": "Independent area attack in fresh Play mode; fusion input not connected",
+  "checks": [
+    {
+      "name": "prefab_has_no_physical_colliders",
+      "passed": true,
+      "evidence": "Core and warning ring do not block actors or projectiles."
+    },
+    {
+      "name": "cannot_initialize_twice",
+      "passed": true,
+      "evidence": "No attack reset or new ID."
+    },
+    {
+      "name": "warning_has_no_early_damage",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100,
+        "Count": 0
+      }
+    },
+    {
+      "name": "warning_ring_matches_radius",
+      "passed": true,
+      "evidence": "Visible 3m ground-plane ring."
+    },
+    {
+      "name": "single_pulse_hits_multiple_targets",
+      "passed": true,
+      "evidence": {
+        "near": 20,
+        "multiple": 20,
+        "Count": 2
+      }
+    },
+    {
+      "name": "multiple_colliders_deduplicated",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20
+      }
+    },
+    {
+      "name": "owner_excluded_inside_radius",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "target_center_outside_radius_excluded",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "thin_wall_blocks_blast",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "trigger_only_target_excluded",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "disabled_and_defeated_excluded",
+      "passed": true,
+      "evidence": {
+        "disabled": 100,
+        "defeated": 0
+      }
+    },
+    {
+      "name": "shared_attack_id_and_remote_kind",
+      "passed": true,
+      "evidence": {
+        "id": 2,
+        "kind": "RemoteMurasaki"
+      }
+    },
+    {
+      "name": "blast_stays_at_world_position",
+      "passed": true,
+      "evidence": "Moving caster does not move the attack."
+    },
+    {
+      "name": "lingering_visual_does_not_repeat_damage",
+      "passed": true,
+      "evidence": {
+        "Count": 2,
+        "CurrentHealth": 20
+      }
+    },
+    {
+      "name": "effect_expires",
+      "passed": true,
+      "evidence": {
+        "expired": true
+      }
+    },
+    {
+      "name": "uninitialized_prefab_cannot_attack",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "disabled_effect_cannot_attack_later",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "disabled_owner_cancels_warning",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "warning_allows_exit_before_detonation",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 100
+      }
+    },
+    {
+      "name": "targets_are_sampled_at_detonation",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20
+      }
+    },
+    {
+      "name": "area_attack_uses_scene_health_and_hud",
+      "passed": true,
+      "evidence": "80 damage via common Health and HUD events; no fusion input yet."
+    },
+    {
+      "name": "shared_material_not_modified",
+      "passed": true,
+      "evidence": "Core flashes use MaterialPropertyBlock."
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 1052
+      }
+    }
+  ]
+}

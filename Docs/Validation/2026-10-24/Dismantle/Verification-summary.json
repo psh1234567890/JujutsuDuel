@@ -1,0 +1,308 @@
+{
+  "date": "2026-10-24",
+  "sourceBaseCommit": "07e41ccb43ba965db1457ecc9feb702cbcf891fa",
+  "unity": "6000.5.5f1",
+  "stage": "Single invisible Dismantle plus optional Inspector-selected Sukuna Q loadout; Cleave pending",
+  "totalChecks": 477.0,
+  "passed": 477.0,
+  "failed": 0,
+  "method": "Fresh Play first eval_file per suite; synthetic Q/punch input, real invisible SpellOrb asset and isolated geometry/configuration/lifecycle probes",
+  "reports": [
+    {
+      "report": "Dismantle-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:01:01.1803259Z"
+    },
+    {
+      "report": "DuelRestart-playtest.json",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:01:17.0915861Z"
+    },
+    {
+      "report": "DuelStop-playtest.json",
+      "count": 17,
+      "passed": 17,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:01:31.1740339Z"
+    },
+    {
+      "report": "Combat-playtest.json",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:01:53.3998439Z"
+    },
+    {
+      "report": "PlayerHealth-playtest.json",
+      "count": 27,
+      "passed": 27,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:02:14.8532160Z"
+    },
+    {
+      "report": "DuelResult-playtest.json",
+      "count": 18,
+      "passed": 18,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:02:28.8540625Z"
+    },
+    {
+      "report": "Prototype-playtest.json",
+      "count": 25,
+      "passed": 25,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:02:50.4104783Z"
+    },
+    {
+      "report": "DefeatStop-playtest.json",
+      "count": 20,
+      "passed": 20,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false,
+      "updatedUtc": "2026-10-24T01:03:05.8310355Z"
+    },
+    {
+      "report": "Damage-playtest.json",
+      "count": 35,
+      "passed": 35,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": false,
+      "updatedUtc": "2026-10-24T01:03:28.0605162Z"
+    },
+    {
+      "report": "RemoteFusion-playtest.json",
+      "count": 19,
+      "passed": 19,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:03:46.4655254Z"
+    },
+    {
+      "report": "RemoteMurasakiArea-playtest.json",
+      "count": 23,
+      "passed": 23,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:04:03.4722069Z"
+    },
+    {
+      "report": "AkaKnockback-playtest.json",
+      "count": 26,
+      "passed": 26,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:04:22.3139385Z"
+    },
+    {
+      "report": "AoPull-playtest.json",
+      "count": 28,
+      "passed": 28,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:04:42.5304647Z"
+    },
+    {
+      "report": "Ao-playtest.json",
+      "count": 37,
+      "passed": 37,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:05:15.7234380Z"
+    },
+    {
+      "report": "Aka-playtest.json",
+      "count": 36,
+      "passed": 36,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:05:44.1701239Z"
+    },
+    {
+      "report": "Murasaki-playtest.json",
+      "count": 40,
+      "passed": 40,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:06:07.2729947Z"
+    },
+    {
+      "report": "Dash-playtest.json",
+      "count": 31,
+      "passed": 31,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:06:34.8876331Z"
+    },
+    {
+      "report": "Energy-playtest.json",
+      "count": 24,
+      "passed": 24,
+      "failed": 0,
+      "matchEndObserverEnabledDuringChecks": true,
+      "updatedUtc": "2026-10-24T01:06:56.2892621Z"
+    }
+  ],
+  "notes": [
+    "24 new Dismantle checks plus one default-Gojo/reference check; prior 452 checks rerun.",
+    "Default saved loadout remains Gojo. New Sukuna input branch tested by setting profile before any Play combat action.",
+    "Flight prefab/runtime have zero renderers, lights, audio sources and colliders; physics uses existing swept queries.",
+    "Target can dodge, direction does not home and thin walls/body-to-origin obstruction block the attack.",
+    "Q four times reduces dummy HP 100/70/40/10/0 and energy 100/85/70/55/40; last actual loss 10.",
+    "Cost 15, cooldown 0.6s, damage 30, speed 30m/s, range 20m and radius 0.2m are provisional.",
+    "Same-frame Q has priority over punch even on rejection; holding Q does not auto-fire.",
+    "Actor end/KO disables the ability and removes owned flight. Existing Gojo and restart behavior retained.",
+    "AttackKind.Dismantle appended as 7 without renumbering prior values. No package/build/camera/resource changes.",
+    "Current Console errors zero and historical error count unchanged; recurring Unity AI Account API warning only."
+  ],
+  "limitations": [
+    "Only single Dismantle connected; Cleave and amplification pending",
+    "No character selection UI or defined in-game switching; Inspector selection before Play only",
+    "No cast animation/audio telegraph added yet",
+    "No physical input feel, standalone build, two-character local duel or two-client opponent-view/online verification"
+  ],
+  "hashes": [
+    {
+      "path": "Assets/Scripts/Prototype/AttackContext.cs",
+      "sha256": "F3476DE29041472138C171D674726A6C90AE967501C40A020DB70AA6AE88B8F7"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DismantleAttack.cs",
+      "sha256": "7787AB45BBD1670FBBBB6A38AAC58CDCCAF27597515021C9D868366047F14817"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/DismantleAttack.cs.meta",
+      "sha256": "EE98EB78B963AA15FADC1F0660EE95E98F74DF37FB29D3CBD40EEDC1D47D1408"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/PlayerInputReader.cs",
+      "sha256": "20B0C41CE91D3C2ACBAA8D97251396ED575CFCF044DEC71F1D5E27CC693BE3CC"
+    },
+    {
+      "path": "Assets/Scripts/Prototype/CombatantDefeat.cs",
+      "sha256": "48C9AFF23E6183CF1239F02257DD4A96153FBF7C73315ACBBEEA606F94A74726"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/DismantleSlash.prefab",
+      "sha256": "5C1291BD05D012A505DB104DD741A0E211937A297747A5828E4611654BD8D177"
+    },
+    {
+      "path": "Assets/Prefabs/Prototype/DismantleSlash.prefab.meta",
+      "sha256": "34FB9886C2E61E3E0EE6A447F75025C5FC6528DCFA1E03DE8C0BBE4E673C5264"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity",
+      "sha256": "BFF1608EBC871FE43551A37831695DF6C97A0CF6E9168986D520FF5A7EF2D9DB"
+    },
+    {
+      "path": "Assets/Scenes/Prototype.unity.meta",
+      "sha256": "35FD782B5F31057103D135AD595BC277EB039D15F3442220064FFB33DE380D27"
+    },
+    {
+      "path": "Tools/AddDismantle.cs",
+      "sha256": "328D4DDD588F7593E2E43711E3AC069B37A532767251C8649B1EB576AA924040"
+    },
+    {
+      "path": "Tools/VerifyDismantle.cs",
+      "sha256": "384A3F96016AA4885803D7AF7CB1F0D75A781509958431EDB5229927B3FBA843"
+    },
+    {
+      "path": "Tools/VerifyPrototype.cs",
+      "sha256": "FC422942B159C8A3CA35F907546A59CBEB015C18AB07E79167EF0C2D18B1C29A"
+    },
+    {
+      "path": "README.md",
+      "sha256": "D9C6B6162EC227CDE3908933C3020AEC347F4C0748454797F70F2B591F6989B5"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Aka-playtest.json",
+      "sha256": "6464DFA3EDE20644EE8DC1AEED93AAAECD94187361E3B326B5DFA58022E3D681"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/AkaKnockback-playtest.json",
+      "sha256": "28EDD274DF920D5ADF1FA8B54FFFF13B09DF2E19F36589B5DC8DDCBA0DD6EF57"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Ao-playtest.json",
+      "sha256": "6B61AF68056CD25F75A19CAF3FDBA8BB8EAC25742B24D64C44D33F90CA03D364"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/AoPull-playtest.json",
+      "sha256": "9AF56F4D4AF559E718C947E9D8DFF4A3C2DC8BB52A72C548F41C6C4F1C4DF8A0"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Combat-playtest.json",
+      "sha256": "60CD9F7454331CFC157E9CACA46B3B1302235E46F3EAD8DA7EB8DAD82F7476C2"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Damage-playtest.json",
+      "sha256": "A7E710B6A1BF565C69973EA44687DA048D0867AC56AAD9274276494309458F9B"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Dash-playtest.json",
+      "sha256": "A11710B18A24D06888083B8075434D8876ECAD1DF9062F78B2523171D58D9AC2"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/DefeatStop-playtest.json",
+      "sha256": "4371D712CA672525A0B2F069F8E95AD4148D7D08E50DA715460C75884FDB83E7"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Dismantle-flight.png",
+      "sha256": "C1EB84227CD9055FFD1EB2220298A4022AD9C4F27D528F253D7AFF9B9A89E6D1"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Dismantle-playtest.json",
+      "sha256": "9234B6E8D26D4A865C83FC882AB316DAF8E7D75DA6A8C38ACEE1BF6F43CA29C1"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/DuelRestart-playtest.json",
+      "sha256": "229F03E8E5E577198EC9FB9EBD412E1936BD3C1FEEF6DB4A9D48CDF9D1694DAB"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/DuelResult-playtest.json",
+      "sha256": "05D44C4B7036DFDF4D26568BC545B2445B250E78698B4CE54734DE210A6D236E"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/DuelStop-playtest.json",
+      "sha256": "175519794AEDCDBB26D9351F03590626A99E19635A7DC83F7EED90B077638B58"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Editor-checks.json",
+      "sha256": "BF2D8C85754A5C1B66F5039857D71960EDB2EA46D131E1A7598B723A0598866E"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Energy-playtest.json",
+      "sha256": "0F278BB41870B29D08AA0FD3012283BEF07CE6E1D8A9F3C7E2EC59F0DA904944"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Murasaki-playtest.json",
+      "sha256": "B12592665445D619F74C7E8F59A72EC89AD1E1CC62F9D22F6CA81E4751023139"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/PlayerHealth-playtest.json",
+      "sha256": "C045C82EC29FCD4479133F7BF3EEAA20FBF4F72C7DF582E493450DBFEBCDD15F"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/Prototype-playtest.json",
+      "sha256": "8518E7B3B26A8DF3613AA53037355768338DAF9849B01E4BD116822F91068DAB"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/RemoteFusion-playtest.json",
+      "sha256": "269A8BE529B729DE29A6AE5529DF16F9B62E2B1E45C8EA2B71014BB5CB8EAFD1"
+    },
+    {
+      "path": "Docs/Validation/2026-10-24/Dismantle/RemoteMurasakiArea-playtest.json",
+      "sha256": "5926384571CCEBBDC2C97D9FDC8DCB207CA7890F35F9064DEEB7DDB08CE8C613"
+    }
+  ]
+}

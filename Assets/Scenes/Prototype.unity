@@ -673,6 +673,7 @@ GameObject:
   - component: {fileID: 255463441}
   - component: {fileID: 255463440}
   - component: {fileID: 255463442}
+  - component: {fileID: 255463443}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -698,6 +699,8 @@ MonoBehaviour:
   aoSpell: {fileID: 255463436}
   akaSpell: {fileID: 255463437}
   murasakiSpell: {fileID: 255463438}
+  character: 0
+  dismantleAttack: {fileID: 255463443}
 --- !u!114 &255463431
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -763,6 +766,7 @@ Transform:
   - {fileID: 2963411}
   - {fileID: 1342188778}
   - {fileID: 1198164773}
+  - {fileID: 795393737}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &255463434
@@ -908,6 +912,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: abadfeea4748ebc4aaab6eb9bde2839e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CombatantDefeat
+--- !u!114 &255463443
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 255463429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 063552215b68a86478fab18ff293ac28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.DismantleAttack
+  energy: {fileID: 255463435}
+  punchAttack: {fileID: 255463434}
+  castOrigin: {fileID: 795393737}
+  slashPrefab: {fileID: 7183554928920217097, guid: 23b5a4dcbf71a684b936795f933efd96, type: 3}
+  energyCost: 15
+  cooldown: 0.6
 --- !u!1 &298363445
 GameObject:
   m_ObjectHideFlags: 0
@@ -2887,6 +2909,37 @@ Transform:
   - {fileID: 1457890962}
   - {fileID: 858401289}
   m_Father: {fileID: 1825551789}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &795393736
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 795393737}
+  m_Layer: 0
+  m_Name: Technique Cast Origin
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &795393737
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 795393736}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.4, z: 0.65}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 255463433}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &832575517
 GameObject:

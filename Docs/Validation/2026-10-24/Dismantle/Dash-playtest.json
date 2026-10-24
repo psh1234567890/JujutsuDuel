@@ -1,0 +1,244 @@
+{
+  "scene": "Assets/Scenes/Prototype.unity",
+  "method": "Synthetic Space/WASD, held spells and shared energy; isolated CharacterController boundaries",
+  "completed": true,
+  "checks": [
+    {
+      "name": "starts_idle_with_shared_resource",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 100
+      }
+    },
+    {
+      "name": "space_starts_dash_and_spends_ten_once",
+      "passed": true,
+      "evidence": {
+        "IsDashing": true,
+        "CurrentEnergy": 90
+      }
+    },
+    {
+      "name": "idle_input_dashes_three_metres_in_facing_direction",
+      "passed": true,
+      "evidence": {
+        "firstDistance": 3.0,
+        "deltaZ": 3.0
+      }
+    },
+    {
+      "name": "cooldown_rejection_does_not_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 90
+      }
+    },
+    {
+      "name": "held_space_never_auto_repeats_after_cooldown",
+      "passed": true,
+      "evidence": {
+        "distance": 3.0,
+        "CurrentEnergy": 90
+      }
+    },
+    {
+      "name": "new_space_press_works_after_cooldown",
+      "passed": true,
+      "evidence": {
+        "IsDashing": true,
+        "CurrentEnergy": 80
+      }
+    },
+    {
+      "name": "diagonal_dash_has_normalized_range_and_fixed_direction",
+      "passed": true,
+      "evidence": {
+        "distance": 2.99542522,
+        "directionDot": 0.9999984
+      }
+    },
+    {
+      "name": "aim_can_change_during_dash_without_steering_it",
+      "passed": true,
+      "evidence": {
+        "facingDot": 1.0,
+        "originalFacingDot": 0.06725083,
+        "directionDot": 0.9999984,
+        "actualAim": {
+          "x": -5.86355925,
+          "y": 0.024999762,
+          "z": 4.20323229
+        }
+      }
+    },
+    {
+      "name": "boundary_wall_stops_dash_and_keeps_start_cost",
+      "passed": true,
+      "evidence": {
+        "x": 12.21,
+        "CurrentEnergy": 70
+      }
+    },
+    {
+      "name": "ingredients_share_energy_with_dash",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 20
+      }
+    },
+    {
+      "name": "can_dash_while_both_ingredients_are_held",
+      "passed": true,
+      "evidence": {
+        "IsDashing": true,
+        "CurrentEnergy": 10
+      }
+    },
+    {
+      "name": "dash_preserves_both_instances_and_hand_attachment",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 10
+      }
+    },
+    {
+      "name": "last_ten_can_dash_while_holding_murasaki",
+      "passed": true,
+      "evidence": {
+        "IsDashing": true,
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "murasaki_is_still_held_after_dash",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "held_spell_still_launches_and_hits_after_dash_at_zero",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 20,
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "zero_energy_rejects_dash_and_reports_need_energy",
+      "passed": true,
+      "evidence": {
+        "distance": 0.0,
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "basic_punch_remains_free_after_dash_exhausts_energy",
+      "passed": true,
+      "evidence": {
+        "CurrentHealth": 0,
+        "CurrentEnergy": 0
+      }
+    },
+    {
+      "name": "long_frame_clamps_dash_to_three_metres",
+      "passed": true,
+      "evidence": {
+        "distance": 3.0,
+        "CurrentEnergy": 90
+      }
+    },
+    {
+      "name": "direct_cooldown_rejection_has_no_cost",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 90
+      }
+    },
+    {
+      "name": "nonpositive_tick_does_not_move_or_consume_burst",
+      "passed": true,
+      "evidence": {
+        "IsDashing": true,
+        "CurrentEnergy": 80
+      }
+    },
+    {
+      "name": "disabled_motor_cancels_burst_and_cannot_move_or_start",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 80
+      }
+    },
+    {
+      "name": "component_toggle_does_not_reset_cooldown",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 80
+      }
+    },
+    {
+      "name": "disabled_controller_rejects_start_without_cost",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 80
+      }
+    },
+    {
+      "name": "controller_disable_does_not_queue_a_later_burst",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 70
+      }
+    },
+    {
+      "name": "long_frame_cannot_tunnel_through_thin_wall",
+      "passed": true,
+      "evidence": {
+        "z": -7.0,
+        "CurrentEnergy": 60
+      }
+    },
+    {
+      "name": "dash_keeps_dummy_solid_including_after_defeat",
+      "passed": true,
+      "evidence": {
+        "z": 3.06000042,
+        "CurrentEnergy": 50
+      }
+    },
+    {
+      "name": "owner_disable_cancels_dash",
+      "passed": true,
+      "evidence": {
+        "IsDashing": false
+      }
+    },
+    {
+      "name": "owner_reenable_does_not_resume_dash_or_refund",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 40
+      }
+    },
+    {
+      "name": "positive_but_insufficient_energy_rejects_without_partial_spend",
+      "passed": true,
+      "evidence": {
+        "CurrentEnergy": 5
+      }
+    },
+    {
+      "name": "missing_energy_reference_rejects_without_movement",
+      "passed": true,
+      "evidence": "Incomplete configuration cannot dash."
+    },
+    {
+      "name": "frames_advance",
+      "passed": true,
+      "evidence": {
+        "frames": 4718
+      }
+    }
+  ]
+}

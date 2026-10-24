@@ -53,6 +53,14 @@ results.Add(new
 
 var trainingEnergy = player.GetComponent<JujutsuDuel.Prototype.CursedEnergy>();
 var playerHealth = player.GetComponent<JujutsuDuel.Prototype.Health>();
+results.Add(new
+{
+    name = "default_gojo_loadout_keeps_sukuna_reference_ready",
+    passed = readerSettings.FindProperty("character").enumValueIndex == 0
+        && readerSettings.FindProperty("dismantleAttack").objectReferenceValue
+            == player.GetComponent<JujutsuDuel.Prototype.DismantleAttack>()
+        && player.GetComponent<JujutsuDuel.Prototype.DismantleAttack>().enabled
+});
 var sceneResult = GameObject.Find("Prototype HUD").GetComponent<JujutsuDuel.Prototype.DuelResult>();
 results.Add(new
 {
