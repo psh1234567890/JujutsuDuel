@@ -59,7 +59,7 @@ namespace JujutsuDuel.Prototype
         public bool Blocks(AttackContext attack)
         {
             // Unknown/legacy damage has no verified attack provenance and remains unchanged.
-            if (!IsActive || attack.Kind == AttackKind.Unknown || attack.Attacker == null
+            if (!IsActive || attack.IsDomainSureHit || attack.Kind == AttackKind.Unknown || attack.Attacker == null
                 || attack.Attacker.root == transform.root)
             {
                 return false;

@@ -59,7 +59,8 @@ namespace JujutsuDuel.Prototype
         }
         public AnimationClip CurrentClip => Stage >= 0 && activeClip != null ? activeClip : Stage == 1 ? straight : jab;
         private bool CanAct => isActiveAndEnabled && punch != null && punch.isActiveAndEnabled
-            && health != null && !health.IsDefeated && !health.IsDamageStopped && (life == null || !life.IsStopped);
+            && health != null && !health.IsDefeated && !health.IsDamageStopped && !health.ActionsLocked
+            && (life == null || !life.IsStopped);
 
         private void Awake()
         {

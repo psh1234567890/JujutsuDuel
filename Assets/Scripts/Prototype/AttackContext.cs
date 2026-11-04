@@ -27,15 +27,17 @@ namespace JujutsuDuel.Prototype
         public AttackKind Kind { get; }
         public int RequestedDamage { get; }
         public Vector3 Direction { get; }
+        internal bool IsDomainSureHit { get; }
 
         private AttackContext(long attackId, Transform attacker, AttackKind kind,
-            int requestedDamage, Vector3 direction)
+            int requestedDamage, Vector3 direction, bool isDomainSureHit = false)
         {
             AttackId = attackId;
             Attacker = attacker;
             Kind = kind;
             RequestedDamage = requestedDamage;
             Direction = direction;
+            IsDomainSureHit = isDomainSureHit;
         }
 
         // Local runtime identity only; this is not a network/server attack ID.
@@ -46,15 +48,21 @@ namespace JujutsuDuel.Prototype
                 kind, requestedDamage, direction);
         }
 
+        internal static AttackContext CreateDomainSlash(Transform caster, bool targetHasCursedEnergy, int damage, Vector3 direction)
+        {
+            return new AttackContext(Interlocked.Increment(ref nextAttackId), caster,
+                targetHasCursedEnergy ? AttackKind.Cleave : AttackKind.Dismantle, damage, direction, isDomainSureHit: true);
+        }
+
         internal AttackContext WithDirection(Vector3 direction)
         {
-            return new AttackContext(AttackId, Attacker, Kind, RequestedDamage, direction);
+            return new AttackContext(AttackId, Attacker, Kind, RequestedDamage, direction, IsDomainSureHit);
         }
 
         internal AttackContext WithImpact(AttackKind kind, int requestedDamage)
         {
             // A timed enhancement is the same hit, never a second damage event.
-            return new AttackContext(AttackId, Attacker, kind, requestedDamage, Direction);
+            return new AttackContext(AttackId, Attacker, kind, requestedDamage, Direction, IsDomainSureHit);
         }
     }
 }

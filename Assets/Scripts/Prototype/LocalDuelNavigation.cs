@@ -39,6 +39,13 @@ namespace JujutsuDuel.Prototype
             if (rematchButton != null) rematchButton.onClick.AddListener(Rematch);
         }
 
+        internal static bool TryExpandDomain(PlayerInputReader source)
+        {
+            return current != null && current.isActiveAndEnabled && current.player != null
+                && current.player.gameObject == source.gameObject
+                && current.TryGetComponent(out DuelDomain domain) && domain.TryExpand();
+        }
+
         private void Update()
         {
             // Require release of the selection click and combat keys after every
@@ -48,7 +55,7 @@ namespace JujutsuDuel.Prototype
             bool held = mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed);
             if (keyboard != null)
                 held |= keyboard.qKey.isPressed || keyboard.eKey.isPressed || keyboard.fKey.isPressed
-                    || keyboard.cKey.isPressed || keyboard.spaceKey.isPressed || keyboard.rKey.isPressed
+                    || keyboard.cKey.isPressed || keyboard.gKey.isPressed || keyboard.spaceKey.isPressed || keyboard.rKey.isPressed
                     || keyboard.escapeKey.isPressed || keyboard.f1Key.isPressed;
             if (!armed && !held && Time.frameCount > enteredFrame)
             {

@@ -34,7 +34,7 @@ namespace JujutsuDuel.Prototype
         {
             var life = GetComponent<CombatantDefeat>();
             return isActiveAndEnabled && health != null && health.isActiveAndEnabled
-                && !health.IsDefeated && !health.IsDamageStopped && (life == null || !life.IsStopped);
+                && !health.IsDefeated && !health.IsDamageStopped && !health.ActionsLocked && (life == null || !life.IsStopped);
         }
 
         public bool TryCleave()

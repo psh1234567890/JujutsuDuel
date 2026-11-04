@@ -58,6 +58,9 @@ namespace JujutsuDuel.EditorTools
         [MenuItem("Tools/JujutsuDuel/Mahoraga/Build Windows game")]
         public static void BuildMahoraga() { BuildPlayer("MahoragaCombat", MahoragaCombatSetup.Evidence); }
 
+        [MenuItem("Tools/JujutsuDuel/Domain Expansion/Build Windows game")]
+        public static void BuildDomains() { BuildPlayer("DuelDomain", DuelDomainSetup.Evidence); }
+
         private static void BuildPlayer(string label, string evidence)
         {
             Guard();

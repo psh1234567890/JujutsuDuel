@@ -73,6 +73,7 @@ namespace JujutsuDuel.Prototype
             if (float.IsNaN(preparation) || float.IsInfinity(preparation) || preparation < 0.01f
                 || float.IsNaN(returnTime) || float.IsInfinity(returnTime) || returnTime < 0.01f) return false;
             if (!isActiveAndEnabled || IsAttacking || (cleaveAttack != null && cleaveAttack.IsAttacking)
+                || (TryGetComponent(out Health actor) && actor.ActionsLocked)
                 || (aoSpell != null && aoSpell.State == SpellState.Holding)
                 || (akaSpell != null && akaSpell.State == SpellState.Holding)
                 || (murasakiSpell != null && murasakiSpell.State == SpellState.Holding))

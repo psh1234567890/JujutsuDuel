@@ -59,7 +59,7 @@ namespace JujutsuDuel.EditorTools
 
         public static bool HasEnglishWords(string text)
         {
-            string withoutKeys = Regex.Replace(text ?? "", @"\b(?:WASD|W|A|S|D|Q|E|F|C|R|Shift|Space|Esc|F1)\b", "");
+            string withoutKeys = Regex.Replace(text ?? "", @"\b(?:WASD|W|A|S|D|Q|E|F|C|G|R|Shift|Space|Esc|F1)\b", "");
             return Regex.IsMatch(withoutKeys, "[A-Za-z]");
         }
 

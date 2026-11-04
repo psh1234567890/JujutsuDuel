@@ -15,6 +15,7 @@ namespace JujutsuDuel.Prototype
         public int CurrentHealth { get; private set; }
         public bool IsDefeated => CurrentHealth <= 0;
         public bool IsDamageStopped { get; private set; }
+        public bool ActionsLocked { get; internal set; }
         public event Action Changed;
         public event Action<DamageResult> Damaged;
 

@@ -408,6 +408,90 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Summon remains active past its old lifetime", summon.Active == next
                 && nav.duel.Outcome == DuelOutcome.Fighting);
         }
+        private IEnumerator VerifyDomains()
+        {
+            FindAnyObjectByType<LocalDuelMenu>().gojoButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.GojoScene);
+            QuietOpponent(); Input(); yield return null; yield return null;
+            var nav = Nav();
+            StageAim(1.4f);
+            var domain = nav.GetComponent<DuelDomain>();
+            var energy = nav.player.GetComponent<CursedEnergy>();
+            var enemyPunch = nav.opponent.GetComponent<PunchAttack>();
+            CheckThat("Gojo domain is wired to the local duel", domain != null && domain.HasClosedBarrier);
+            if (domain == null) yield break;
+            CheckThat("Opponent can wind up before Unlimited Void", enemyPunch.TryPunchTimed(false, 0.6f, 0.2f));
+            yield return KeyPress(Key.G);
+            CheckThat("G expands Unlimited Void, interrupts melee and locks actions without HP damage",
+                domain.IsActive && energy.CurrentEnergy == 700 && nav.opponent.ActionsLocked
+                && !enemyPunch.IsAttacking && !enemyPunch.TryPunch() && nav.opponent.CurrentHealth == 100);
+            var field = FindAnyObjectByType<DomainField>();
+            CheckThat("Unlimited Void creates a physical closed shell", field != null
+                && field.GetComponentsInChildren<BoxCollider>().Length > 0);
+            if (field == null) yield break;
+            Vector3 center = field.transform.position;
+            Physics.SyncTransforms();
+            nav.player.GetComponent<CharacterController>().Move(Vector3.right * 8f);
+            CheckThat("Closed shell prevents movement outside its edge",
+                Vector3.ProjectOnPlane(nav.player.transform.position - center, Vector3.up).magnitude < domain.Radius);
+            nav.controls.TrySetPaused(true);
+            yield return new WaitForSecondsRealtime(0.25f);
+            CheckThat("Pause preserves domain and lock", domain.IsActive && nav.opponent.ActionsLocked);
+            nav.controls.TrySetPaused(false);
+            float expires = Time.time + 5.2f;
+            yield return new WaitUntil(() => !domain.IsActive || Time.time >= expires);
+            CheckThat("Unlimited Void expiry restores actions and removes its shell",
+                !domain.IsActive && !nav.opponent.ActionsLocked && FindAnyObjectByType<DomainField>() == null);
+            yield return KeyPress(Key.G);
+            CheckThat("A domain can be cast only once in the round", !domain.IsActive && energy.CurrentEnergy == 700);
+            nav.controls.TrySetPaused(true);
+            nav.pauseReturnButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.SelectionScene);
+
+            FindAnyObjectByType<LocalDuelMenu>().sukunaButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.SukunaScene);
+            QuietOpponent(); Input(); yield return null; yield return null;
+            nav = Nav();
+            StageAim(4f);
+            domain = nav.GetComponent<DuelDomain>();
+            energy = nav.player.GetComponent<CursedEnergy>();
+            var infinity = nav.opponent.GetComponent<InfinityDefense>();
+            infinity.enabled = true;
+            var prop = GameObject.Find("Shrine Target A")?.GetComponent<Health>();
+            AttackKind propSlash = AttackKind.Unknown;
+            if (prop != null) prop.Damaged += result => propSlash = result.Attack.Kind;
+            AttackKind lastSlash = AttackKind.Unknown;
+            nav.opponent.Damaged += result => lastSlash = result.Attack.Kind;
+            CheckThat("Opponent Infinity is active before Malevolent Shrine", infinity.TryActivate());
+            CheckThat("Sukuna domain is wired to the local duel", domain != null && !domain.HasClosedBarrier);
+            if (domain == null) yield break;
+            yield return KeyPress(Key.G);
+            CheckThat("G expands Malevolent Shrine and its sure-hit Cleave bypasses Infinity",
+                domain.IsActive && energy.CurrentEnergy == 700 && infinity.IsActive
+                && lastSlash == AttackKind.Cleave && nav.opponent.CurrentHealth == 94 && !nav.opponent.ActionsLocked);
+            CheckThat("Shrine uses Dismantle on scenery without cursed energy",
+                prop != null && propSlash == AttackKind.Dismantle && prop.CurrentHealth == 6);
+            field = FindAnyObjectByType<DomainField>();
+            CheckThat("Malevolent Shrine creates no wall collider", field != null
+                && field.GetComponentsInChildren<BoxCollider>().Length == 0);
+            if (field == null) yield break;
+            Physics.SyncTransforms();
+            nav.opponent.GetComponent<CharacterController>().Move(Vector3.right * 9f);
+            int outsideHealth = nav.opponent.CurrentHealth;
+            yield return new WaitForSeconds(0.65f);
+            CheckThat("Leaving the open range stops its periodic slashes",
+                nav.opponent.transform.position.x > 8f && nav.opponent.CurrentHealth == outsideHealth);
+            CheckThat("Repeated Dismantle breaks the scenery target", prop != null && !prop.gameObject.activeSelf);
+            StageAim(4f);
+            yield return new WaitForSeconds(0.65f);
+            CheckThat("Reentering the range resumes the slashes", domain.IsActive
+                && nav.opponent.CurrentHealth < outsideHealth);
+            nav.player.ApplyDamage(100);
+            yield return null; yield return null;
+            CheckThat("Caster defeat clears domain without another slash", !domain.IsActive
+                && FindAnyObjectByType<DomainField>() == null && nav.duel.Outcome == DuelOutcome.Defeat);
+        }
+
         private IEnumerator Run()
         {
             Input(); yield return null; yield return null;
@@ -416,14 +500,15 @@ namespace JujutsuDuel.Diagnostics
             var menu = FindAnyObjectByType<LocalDuelMenu>();
             CheckThat("Both selection buttons wired", menu != null && menu.gojoButton != null && menu.sukunaButton != null);
             // Hold the click and Q across the scene transition.
-            Input(new[] { Key.Q }, true); yield return null;
+            Input(new[] { Key.Q, Key.G }, true); yield return null;
             menu.gojoButton.onClick.Invoke();
             CheckThat("Duplicate start rejected", menu.IsLoading && !menu.TryStart(CombatCharacter.Sukuna));
             yield return WaitScene(LocalDuelMenu.GojoScene);
             var nav = Nav(); QuietOpponent();
             CheckThat("Selection click and Q do not leak", nav.player.GetComponent<GojoTwoHitCombo>().StartedAttacks == 0
                 && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 1000 && Hands().ao.State == SpellState.Empty
-                && PracticeSessionControls.BlocksInput(nav.player));
+                && PracticeSessionControls.BlocksInput(nav.player)
+                && (!nav.TryGetComponent(out DuelDomain domain) || !domain.IsActive));
             Input(); yield return null; yield return null; yield return null;
             Fresh(CombatCharacter.Gojo);
             var ai = nav.opponent.GetComponent<PracticeOpponent>();
@@ -565,6 +650,10 @@ namespace JujutsuDuel.Diagnostics
                 yield return WaitScene(LocalDuelMenu.SukunaScene);
                 QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Sukuna);
                 yield return VerifyMahoraga();
+                Nav().controls.TrySetPaused(true);
+                Nav().pauseReturnButton.onClick.Invoke();
+                yield return WaitScene(LocalDuelMenu.SelectionScene);
+                yield return VerifyDomains();
             }
             CheckThat("Frame loop advanced throughout", Time.frameCount - firstFrame > 100, Time.frameCount - firstFrame);
             Finish(true, null);

@@ -40,6 +40,7 @@ namespace JujutsuDuel.Prototype
         public static bool BlocksInput(Component source)
         {
             if (LocalDuelNavigation.BlocksInput(source)) return true;
+            if (source != null && source.TryGetComponent(out Health actor) && actor.ActionsLocked) return true;
             return current != null && current.isActiveAndEnabled && source != null
                 && current.gameObject.scene == source.gameObject.scene
                 && (current.ownsPause || current.resumeFrame == Time.frameCount);

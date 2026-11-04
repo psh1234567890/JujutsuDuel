@@ -168,6 +168,14 @@ namespace JujutsuDuel.Prototype
                 nextRegenAt = now + RegenInterval;
             }
 
+            if (Health.ActionsLocked)
+            {
+                pendingDamage = 0;
+                actionEndsAt = now;
+                slamWarning.enabled = false;
+                SetPose(Idle);
+                return;
+            }
             TickCombat(now);
         }
 

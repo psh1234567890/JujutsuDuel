@@ -163,7 +163,7 @@ namespace JujutsuDuel.Diagnostics
             var english = new List<string>(); var missing = new List<string>(); var overflow = new List<string>();
             foreach (var text in texts)
             {
-                string words = Regex.Replace(text.text ?? "", @"\b(?:WASD|W|A|S|D|Q|E|F|C|R|Shift|Ctrl|Space|Esc|F1)\b", "");
+                string words = Regex.Replace(text.text ?? "", @"\b(?:WASD|W|A|S|D|Q|E|F|C|G|R|Shift|Ctrl|Space|Esc|F1)\b", "");
                 if (Regex.IsMatch(words, "[A-Za-z]")) english.Add(text.name + ": " + text.text);
                 if (text.font == null || !text.font.HasCharacters(text.text ?? "", out uint[] _, true, false)) missing.Add(text.name);
                 if (text.isActiveAndEnabled && !string.IsNullOrEmpty(text.text))

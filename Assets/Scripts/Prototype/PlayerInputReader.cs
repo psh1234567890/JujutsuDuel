@@ -92,6 +92,9 @@ namespace JujutsuDuel.Prototype
 
             motor.Tick(movement, aimPoint, Time.deltaTime);
 
+            if (keyboard != null && keyboard.gKey.wasPressedThisFrame && LocalDuelNavigation.TryExpandDomain(this))
+                return;
+
             if (character == CombatCharacter.Gojo && keyboard != null && keyboard.cKey.wasPressedThisFrame
                 && infinityDefense != null)
             {
