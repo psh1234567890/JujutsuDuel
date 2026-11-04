@@ -59,7 +59,7 @@ namespace JujutsuDuel.EditorTools
 
         public static bool HasEnglishWords(string text)
         {
-            string withoutKeys = Regex.Replace(text ?? "", @"\b(?:WASD|W|A|S|D|Q|E|F|C|G|R|Shift|Space|Esc|F1)\b", "");
+            string withoutKeys = Regex.Replace(text ?? "", @"\b(?:WASD|W|A|S|D|Q|E|F|C|G|R|X|Shift|Ctrl|Space|Alt|Esc|F1)\b", "");
             return Regex.IsMatch(withoutKeys, "[A-Za-z]");
         }
 
@@ -164,7 +164,7 @@ namespace JujutsuDuel.EditorTools
             menu.sukunaButton.GetComponentInChildren<TMP_Text>().text = "스쿠나로 대전";
             Text(root, "Gojo Kit", "Q / E  아오·아카 생성 / 다시 눌러 발사\nF  무라사키 합성     C  무하한");
             Text(root, "Sukuna Kit", "Q  해     E  팔\nC  영역전연     F  미지정");
-            var controls = Text(root, "Controls", "WASD  이동     마우스  조준     왼쪽 클릭  펀치     Shift + 클릭  강화     Space  대시\n흑섬: 펀치가 닿기 직전 오른쪽 클릭으로 주력 집중\nEsc / F1  일시정지·조작 안내     R  결과 후 재대전");
+            var controls = Text(root, "Controls", DuelAirSetup.SelectionControls);
             controls.rectTransform.sizeDelta = new Vector2(1120f, 88f);
             controls.fontSize = 16f;
             menu.status.text = "시험 설정: 체력 100 / 주력 1000 · 상대는 접근과 기본 펀치를 사용합니다";
@@ -191,9 +191,9 @@ namespace JujutsuDuel.EditorTools
             var pause = controls.PausePanel.transform;
             Text(pause, "Title", "일시정지");
             Text(pause, "Subtitle", mine + " 대 " + other + " / 상대는 접근·기본 펀치를 사용합니다");
-            string[] keys = { "W A S D", "마우스 / 휠", "Space", "왼쪽 클릭", "Shift + 클릭", "Q / E", "F", "C" };
+            string[] keys = { "W A S D", "마우스 / 휠", gojo ? "Space / Alt / X" : "Space / Alt", "왼쪽 클릭", "Shift + 클릭", "Q / E", "F", "C" };
             string[] actions = {
-                "이동", "조준 / 화면 확대·축소", "대시 (주력 10)", "잽 → 스트레이트 (공격 중 추가 클릭)",
+                "이동", "조준 / 화면 확대·축소", gojo ? DuelAirSetup.GojoAirControls : DuelAirSetup.SukunaAirControls, "잽 → 스트레이트 (공격 중 추가 클릭)",
                 "강화 오른손 펀치 (주력 20)",
                 gojo ? "아오·아카 생성 (각 25) / 다시 눌러 발사" : "해 (주력 15) / 팔 (주력 25, 근거리)",
                 gojo ? "양손 술식 합성 → 무라사키 / 다시 눌러 발사" : "이 시제품에서는 미지정",

@@ -26,7 +26,7 @@ namespace JujutsuDuel.Prototype
             health = GetComponent<Health>();
         }
 
-        public bool TryFire(Vector3 aimPoint)
+        public bool TryFire(Vector3 aimPoint, bool spatialAim = false)
         {
             var life = GetComponent<CombatantDefeat>();
             var amplification = GetComponent<DomainAmplification>();
@@ -48,7 +48,8 @@ namespace JujutsuDuel.Prototype
                 return false;
             }
 
-            Vector3 direction = Vector3.ProjectOnPlane(aimPoint - castOrigin.position, Vector3.up);
+            Vector3 direction = aimPoint - castOrigin.position;
+            if (!spatialAim) direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f)
             {
                 direction = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
@@ -64,7 +65,7 @@ namespace JujutsuDuel.Prototype
             var slash = Instantiate(slashPrefab, castOrigin.position, Quaternion.identity);
             shots.Add(slash);
             slash.Initialize(transform);
-            slash.Launch(direction);
+            slash.Launch(direction, spatialAim);
             return true;
         }
 

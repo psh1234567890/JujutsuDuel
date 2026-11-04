@@ -21,7 +21,7 @@ namespace JujutsuDuel.Prototype
         public SpellState State => orb == null ? SpellState.Empty
             : orb.IsLaunched ? SpellState.Flying : SpellState.Holding;
 
-        public bool TryToggle(Vector3 aimPoint)
+        public bool TryToggle(Vector3 aimPoint, bool spatialAim = false)
         {
             if (!isActiveAndEnabled || (punchAttack != null && punchAttack.IsAttacking))
             {
@@ -31,14 +31,14 @@ namespace JujutsuDuel.Prototype
             if (State == SpellState.Holding)
             {
                 Vector3 direction = aimPoint - orb.transform.position;
-                direction.y = 0f;
+                if (!spatialAim) direction.y = 0f;
 
                 if (direction.sqrMagnitude < 0.01f)
                 {
                     direction = transform.forward;
                 }
 
-                orb.Launch(direction);
+                orb.Launch(direction, spatialAim);
                 Launched?.Invoke(orb);
                 return true;
             }

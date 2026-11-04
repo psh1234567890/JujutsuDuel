@@ -163,7 +163,7 @@ namespace JujutsuDuel.Prototype
             float speed = delta.magnitude / dt;
             bool attacking = combo.Punch.IsAttacking && combo.Stage >= 0;
             DashPoseFrame = motor != null && (motor.IsDashing || (keepMovingLegs && motor.DashedThisTick));
-            bool moving = speed > 0.05f;
+            bool moving = speed > 0.05f && (motor == null || !motor.IsAirborne);
             bool walking = moving && !DashPoseFrame;
             float blend = dt / Mathf.Max(0.01f, blendSeconds);
             // Ease from idle into the original heavy guard pose without changing

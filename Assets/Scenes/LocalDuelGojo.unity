@@ -1547,6 +1547,7 @@ MonoBehaviour:
   cleaveAttack: {fileID: 147017421}
   infinityDefense: {fileID: 147017420}
   domainAmplification: {fileID: 147017419}
+  aerialCombat: 0
 --- !u!114 &147017433
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1829,7 +1830,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Space
+  m_text: Space / Alt / X
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 282a75a32889d0b43a55736e77c26a96, type: 2}
   m_sharedMaterial: {fileID: 680618278696599413, guid: 282a75a32889d0b43a55736e77c26a96, type: 2}
@@ -2744,7 +2745,6 @@ GameObject:
   - component: {fileID: 255463449}
   - component: {fileID: 255463450}
   - component: {fileID: 255463451}
-  - component: {fileID: 255463452}
   - component: {fileID: 255463453}
   m_Layer: 0
   m_Name: Player
@@ -2776,6 +2776,7 @@ MonoBehaviour:
   cleaveAttack: {fileID: 255463444}
   infinityDefense: {fileID: 255463445}
   domainAmplification: {fileID: 255463446}
+  aerialCombat: 1
 --- !u!114 &255463431
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3160,23 +3161,6 @@ MonoBehaviour:
   murasaki: {fileID: 255463438}
   soundEnabled: 1
   volume: 0.18
---- !u!114 &255463452
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 255463429}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 98c9f90adf1b19344b7f9459fea16bd9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.DashAudioPresentation
-  motor: {fileID: 255463431}
-  life: {fileID: 255463442}
-  source: {fileID: 887804214}
-  clip: {fileID: 8300000, guid: 8fb81ba1251933247a4808973b7b6104, type: 3}
-  soundEnabled: 1
 --- !u!114 &255463453
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3963,16 +3947,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.PrototypeCamera
   target: {fileID: 255463433}
-  offset: {x: 0, y: 4.2, z: -6.2}
+  offset: {x: 0, y: 7, z: -10}
   followSharpness: 12
   lookHeight: 0.95
   duelFraming: 1
   secondaryTarget: {fileID: 147017435}
   secondaryWeight: 0.3
-  maximumFramingOffset: 2.2
+  maximumFramingOffset: 5
   allowZoom: 1
   minimumDistance: 6
-  maximumDistance: 12
+  maximumDistance: 26
   zoomStep: 0.8
   teleportSnapDistance: 8
 --- !u!82 &330585549
@@ -8120,7 +8104,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.6923077, y: 1, z: 1.6923077}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 723515390}
@@ -9873,8 +9857,8 @@ Transform:
   m_GameObject: {fileID: 998229252}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 13, y: 0.6, z: 0}
-  m_LocalScale: {x: 0.6, y: 1.2, z: 26.6}
+  m_LocalPosition: {x: 22, y: 0.6, z: 0}
+  m_LocalScale: {x: 0.6, y: 1.2, z: 44}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1825551789}
@@ -9947,8 +9931,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 6.6666665, z: 1}
+  m_Center: {x: 0, y: 2.8333333, z: 0}
 --- !u!33 &998229256
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -10635,7 +10619,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB300\uC2DC (\uC8FC\uB825 10)"
+  m_text: "\uB204\uB974\uACE0 \uC0C1\uC2B9\xB7\uD558\uAC15 / \uC544\uC624\uB85C \uB04C\uB824\uAC00\uAE30"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 282a75a32889d0b43a55736e77c26a96, type: 2}
   m_sharedMaterial: {fileID: 680618278696599413, guid: 282a75a32889d0b43a55736e77c26a96, type: 2}
@@ -13762,8 +13746,8 @@ Transform:
   m_GameObject: {fileID: 1418286596}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -13, y: 0.6, z: 0}
-  m_LocalScale: {x: 0.6, y: 1.2, z: 26.6}
+  m_LocalPosition: {x: -22, y: 0.6, z: 0}
+  m_LocalScale: {x: 0.6, y: 1.2, z: 44}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1825551789}
@@ -13836,8 +13820,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 6.6666665, z: 1}
+  m_Center: {x: 0, y: 2.8333333, z: 0}
 --- !u!33 &1418286600
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -15406,7 +15390,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: -0.2, z: 0}
-  m_LocalScale: {x: 26, y: 0.4, z: 26}
+  m_LocalScale: {x: 44, y: 0.4, z: 44}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1825551789}
@@ -15923,8 +15907,8 @@ Transform:
   m_GameObject: {fileID: 1863024009}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.6, z: -13}
-  m_LocalScale: {x: 26.6, y: 1.2, z: 0.6}
+  m_LocalPosition: {x: 0, y: 0.6, z: -22}
+  m_LocalScale: {x: 44, y: 1.2, z: 0.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1825551789}
@@ -15997,8 +15981,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 6.6666665, z: 1}
+  m_Center: {x: 0, y: 2.8333333, z: 0}
 --- !u!33 &1863024013
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -17238,8 +17222,8 @@ Transform:
   m_GameObject: {fileID: 2045456491}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.6, z: 13}
-  m_LocalScale: {x: 26.6, y: 1.2, z: 0.6}
+  m_LocalPosition: {x: 0, y: 0.6, z: 22}
+  m_LocalScale: {x: 44, y: 1.2, z: 0.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1825551789}
@@ -17312,8 +17296,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 6.6666665, z: 1}
+  m_Center: {x: 0, y: 2.8333333, z: 0}
 --- !u!33 &2045456495
 MeshFilter:
   m_ObjectHideFlags: 0

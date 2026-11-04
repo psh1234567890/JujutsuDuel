@@ -51,7 +51,7 @@ namespace JujutsuDuel.Prototype
             {
                 Vector3 side = Quaternion.AngleAxis(90f * i, Vector3.up) * transform.right;
                 point = transform.position + side * clearance;
-                if (Physics.Raycast(point + Vector3.up, Vector3.down, out var floor, 2f, Physics.DefaultRaycastLayers,
+                if (Physics.Raycast(point + Vector3.up, Vector3.down, out var floor, 2f + Mathf.Max(0f, point.y), Physics.DefaultRaycastLayers,
                         QueryTriggerInteraction.Ignore) && Vector3.Dot(floor.normal, Vector3.up) > 0.7f
                     && !Physics.CheckCapsule(floor.point + lower, floor.point + upper, radius,
                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))

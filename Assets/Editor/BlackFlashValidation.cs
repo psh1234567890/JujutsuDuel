@@ -61,6 +61,9 @@ namespace JujutsuDuel.EditorTools
         [MenuItem("Tools/JujutsuDuel/Domain Expansion/Build Windows game")]
         public static void BuildDomains() { BuildPlayer("DuelDomain", DuelDomainSetup.Evidence); }
 
+        [MenuItem("Tools/JujutsuDuel/Air Combat/Build Windows game")]
+        public static void BuildAirCombat() { BuildPlayer("DuelAir", DuelAirSetup.Evidence); }
+
         private static void BuildPlayer(string label, string evidence)
         {
             Guard();

@@ -25,12 +25,15 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private CleaveAttack cleaveAttack;
         [SerializeField] private InfinityDefense infinityDefense;
         [SerializeField] private DomainAmplification domainAmplification;
+        [SerializeField] private bool aerialCombat;
 
         private PlayerMotor motor;
         private GojoTwoHitCombo twoHitCombo;
         private BlackFlashPunch blackFlash;
         private MahoragaSummon mahoraga;
         private Vector3 aimPoint;
+        private bool spatialAim;
+        private readonly RaycastHit[] aimHits = new RaycastHit[16];
         private readonly Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
 
         public CombatCharacter Character => character;
@@ -38,6 +41,7 @@ namespace JujutsuDuel.Prototype
         private void Awake()
         {
             motor = GetComponent<PlayerMotor>();
+            if (aerialCombat) motor.EnableAerialCombat(character);
             twoHitCombo = GetComponent<GojoTwoHitCombo>();
             blackFlash = GetComponent<BlackFlashPunch>();
             mahoraga = GetComponent<MahoragaSummon>();
@@ -76,21 +80,25 @@ namespace JujutsuDuel.Prototype
 
                 if (viewCamera.pixelRect.Contains(position))
                 {
-                    Ray ray = viewCamera.ScreenPointToRay(position);
-
-                    if (groundPlane.Raycast(ray, out float distance))
-                    {
-                        aimPoint = ray.GetPoint(distance);
-                    }
+                    ReadAim(viewCamera.ScreenPointToRay(position));
                 }
             }
 
-            if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+            if (aerialCombat)
             {
-                motor.TryDash(movement);
+                bool descend = keyboard != null && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
+                var blue = aoSpell != null ? aoSpell.ActiveOrb : null;
+                Vector3? blueTarget = !descend && character == CombatCharacter.Gojo && keyboard != null && keyboard.xKey.isPressed
+                    && blue != null && blue.Owner == transform && blue.PersistentSecondsRemaining > 0f
+                    ? blue.transform.position : null;
+                motor.TickAerial(movement, aimPoint, Time.deltaTime, keyboard != null && keyboard.spaceKey.isPressed,
+                    keyboard != null && keyboard.spaceKey.wasPressedThisFrame, descend, blueTarget);
             }
-
-            motor.Tick(movement, aimPoint, Time.deltaTime);
+            else
+            {
+                if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) motor.TryDash(movement);
+                motor.Tick(movement, aimPoint, Time.deltaTime);
+            }
 
             if (keyboard != null && keyboard.gKey.wasPressedThisFrame && LocalDuelNavigation.TryExpandDomain(this))
                 return;
@@ -116,7 +124,7 @@ namespace JujutsuDuel.Prototype
                 {
                     if (dismantleAttack != null)
                     {
-                        dismantleAttack.TryFire(aimPoint);
+                        dismantleAttack.TryFire(aimPoint, spatialAim);
                     }
                 }
                 else if (keyboard != null && keyboard.eKey.wasPressedThisFrame && cleaveAttack != null)
@@ -131,18 +139,18 @@ namespace JujutsuDuel.Prototype
             // A fusion press takes priority over ingredient inputs in the same frame.
             else if (keyboard != null && keyboard.fKey.wasPressedThisFrame && murasakiSpell != null)
             {
-                murasakiSpell.TryToggle(aimPoint);
+                murasakiSpell.TryToggle(aimPoint, spatialAim);
             }
             else if (keyboard != null)
             {
                 if (keyboard.qKey.wasPressedThisFrame && aoSpell != null)
                 {
-                    aoSpell.TryToggle(aimPoint);
+                    aoSpell.TryToggle(aimPoint, spatialAim);
                 }
 
                 if (keyboard.eKey.wasPressedThisFrame && akaSpell != null)
                 {
-                    akaSpell.TryToggle(aimPoint);
+                    akaSpell.TryToggle(aimPoint, spatialAim);
                 }
             }
 
@@ -172,6 +180,35 @@ namespace JujutsuDuel.Prototype
             {
                 aimMarker.position = aimPoint + Vector3.up * 0.025f;
             }
+        }
+
+        private void ReadAim(Ray ray)
+        {
+            spatialAim = aerialCombat && motor.IsAirborne;
+            if (aerialCombat && TryAimAtCombatant(ray, out Vector3 targetPoint))
+            {
+                spatialAim = true;
+                aimPoint = targetPoint;
+            }
+            else if (groundPlane.Raycast(ray, out float distance)) aimPoint = ray.GetPoint(distance);
+        }
+
+        private bool TryAimAtCombatant(Ray ray, out Vector3 point)
+        {
+            point = default;
+            float closest = float.PositiveInfinity;
+            int count = Physics.RaycastNonAlloc(ray, aimHits, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = aimHits[i];
+                var target = hit.collider.GetComponentInParent<Health>();
+                if (hit.distance >= closest || target == null || target.gameObject == gameObject
+                    || target.IsDefeated || (!spatialAim && target.transform.position.y <= 0.12f))
+                    continue;
+                closest = hit.distance;
+                point = hit.point;
+            }
+            return closest < float.PositiveInfinity;
         }
     }
 }

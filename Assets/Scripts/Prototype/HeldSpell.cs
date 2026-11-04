@@ -32,7 +32,7 @@ namespace JujutsuDuel.Prototype
             : orb.IsPersistent ? SpellState.Persistent
             : orb.IsLaunched ? SpellState.Flying : SpellState.Holding;
 
-        public bool TryToggle(Vector3 aimPoint)
+        public bool TryToggle(Vector3 aimPoint, bool spatialAim = false)
         {
             if (!isActiveAndEnabled || (punchAttack != null && punchAttack.IsAttacking)
                 || (fusionSpell != null && fusionSpell.State != SpellState.Empty))
@@ -43,7 +43,7 @@ namespace JujutsuDuel.Prototype
             if (State == SpellState.Holding)
             {
                 Vector3 direction = aimPoint - orb.transform.position;
-                direction.y = 0f;
+                if (!spatialAim) direction.y = 0f;
 
                 if (direction.sqrMagnitude < 0.01f)
                 {
@@ -51,7 +51,7 @@ namespace JujutsuDuel.Prototype
                 }
 
                 // Launch the held instance, without creating another orb or charging again.
-                orb.Launch(direction);
+                orb.Launch(direction, spatialAim);
                 Launched?.Invoke(orb);
                 return true;
             }

@@ -26,7 +26,7 @@ namespace JujutsuDuel.EditorTools
                 if (path == LocalDuelMenu.SelectionScene)
                 {
                     var menu = UnityEngine.Object.FindAnyObjectByType<LocalDuelMenu>();
-                    Text(menu.transform, "Controls", "WASD  이동     마우스  조준     왼쪽 클릭  펀치     Shift + 클릭  강화     Space  대시\n흑섬: 펀치가 닿기 직전 오른쪽 클릭으로 주력 집중\nEsc / F1  일시정지·조작 안내     R  결과 후 재대전");
+                    Text(menu.transform, "Controls", DuelAirSetup.SelectionControls);
                 }
                 else
                 {

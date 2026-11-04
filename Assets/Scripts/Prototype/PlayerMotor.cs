@@ -20,6 +20,17 @@ namespace JujutsuDuel.Prototype
         private Vector3 dashDirection;
         private float dashTimeRemaining;
         private float nextDashAllowed;
+        private bool aerialCombat;
+        private CombatCharacter aerialCharacter;
+        private float stepHeight, stepUntil;
+
+        internal const float AirCeiling = 5f;
+        private const float VerticalSpeed = 5f;
+        private const float AirStepHeight = 1.6f;
+        private const float AirStepSeconds = 1.2f;
+        private const float BlueTravelSpeed = 17f;
+
+        public bool IsAirborne => aerialCombat && transform.position.y > 0.12f;
 
         public bool IsDashing => dashTimeRemaining > 0f;
         // Presentation must recognize the final clamped dash step even though
@@ -33,9 +44,15 @@ namespace JujutsuDuel.Prototype
             characterController = GetComponent<CharacterController>();
         }
 
+        internal void EnableAerialCombat(CombatCharacter character)
+        {
+            aerialCombat = true;
+            aerialCharacter = character;
+        }
+
         public bool TryDash(Vector3 movement)
         {
-            if (!isActiveAndEnabled || characterController == null || !characterController.enabled
+            if (aerialCombat || !isActiveAndEnabled || characterController == null || !characterController.enabled
                 || IsDashing || Time.time < nextDashAllowed || energy == null)
             {
                 return false;
@@ -78,12 +95,7 @@ namespace JujutsuDuel.Prototype
             movement.y = 0f;
             movement = Vector3.ClampMagnitude(movement, 1f);
 
-            if (characterController.isGrounded && verticalSpeed < 0f)
-            {
-                verticalSpeed = -2f;
-            }
-
-            verticalSpeed += gravity * deltaTime;
+            ApplyGravity(deltaTime);
             Vector3 displacement;
 
             if (IsDashing)
@@ -101,13 +113,74 @@ namespace JujutsuDuel.Prototype
             }
 
             displacement += Vector3.up * verticalSpeed * deltaTime;
-            CollisionFlags collisions = characterController.Move(displacement);
+            CollisionFlags collisions = MoveAndFace(displacement, aimPoint, deltaTime);
 
             if ((collisions & CollisionFlags.Sides) != 0)
             {
                 dashTimeRemaining = 0f;
             }
+        }
 
+        internal void TickAerial(Vector3 movement, Vector3 aimPoint, float deltaTime,
+            bool ascend, bool step, bool descend, Vector3? blueTarget)
+        {
+            if (!isActiveAndEnabled || !characterController.enabled || deltaTime <= 0f) return;
+
+            movement.y = 0f;
+            float height = transform.position.y;
+            float vertical = AerialVerticalDelta(height, ascend, step, descend, deltaTime);
+            Vector3 displacement = Vector3.ClampMagnitude(movement, 1f) * (moveSpeed * deltaTime);
+            displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
+
+            if (aerialCharacter == CombatCharacter.Gojo && blueTarget is Vector3 target)
+            {
+                target.y = Mathf.Clamp(target.y - 1f, 0f, AirCeiling);
+                Vector3 pull = target - transform.position;
+                float distance = pull.magnitude;
+                if (distance > 0.5f)
+                    displacement = pull / distance * Mathf.Min(BlueTravelSpeed * deltaTime, distance - 0.5f);
+            }
+
+            if ((MoveAndFace(displacement, aimPoint, deltaTime) & CollisionFlags.Above) != 0)
+            {
+                stepHeight = transform.position.y;
+                verticalSpeed = 0f;
+            }
+        }
+
+        private float AerialVerticalDelta(float height, bool ascend, bool step, bool descend, float dt)
+        {
+            if (descend)
+            {
+                stepUntil = 0f;
+                verticalSpeed = -VerticalSpeed;
+                return verticalSpeed * dt;
+            }
+
+            if (aerialCharacter == CombatCharacter.Gojo)
+                return (ascend ? VerticalSpeed : IsAirborne ? 0f : -2f) * dt;
+
+            if (step)
+            {
+                stepHeight = Mathf.Min(height + AirStepHeight, AirCeiling);
+                stepUntil = Time.time + AirStepSeconds;
+                verticalSpeed = 0f;
+            }
+            if (Time.time < stepUntil) return Mathf.Clamp(stepHeight - height, 0f, VerticalSpeed * dt);
+
+            ApplyGravity(dt);
+            return verticalSpeed * dt;
+        }
+
+        private void ApplyGravity(float dt)
+        {
+            if (characterController.isGrounded && verticalSpeed < 0f) verticalSpeed = -2f;
+            verticalSpeed += gravity * dt;
+        }
+
+        private CollisionFlags MoveAndFace(Vector3 displacement, Vector3 aimPoint, float deltaTime)
+        {
+            CollisionFlags collisions = characterController.Move(displacement);
             Vector3 facing = aimPoint - transform.position;
             facing.y = 0f;
 
@@ -117,12 +190,14 @@ namespace JujutsuDuel.Prototype
                 transform.rotation = Quaternion.RotateTowards(
                     transform.rotation, targetRotation, turnSpeed * deltaTime);
             }
+            return collisions;
         }
 
         private void OnDisable()
         {
             dashTimeRemaining = 0f;
             verticalSpeed = 0f;
+            stepUntil = 0f;
             DashedThisTick = false;
         }
     }

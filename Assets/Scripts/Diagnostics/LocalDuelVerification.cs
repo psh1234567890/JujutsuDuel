@@ -505,6 +505,104 @@ namespace JujutsuDuel.Diagnostics
                 && shrine == null && FindAnyObjectByType<DomainField>() == null && nav.duel.Outcome == DuelOutcome.Defeat);
         }
 
+        private IEnumerator VerifyAirCombat()
+        {
+            FindAnyObjectByType<LocalDuelMenu>().gojoButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.GojoScene);
+            QuietOpponent(); Input(); yield return null; yield return null;
+            var nav = Nav();
+            var motor = nav.player.GetComponent<PlayerMotor>();
+            var energy = nav.player.GetComponent<CursedEnergy>();
+            CheckThat("The local arena floor is 44 metres wide and common dash is disabled",
+                Mathf.Abs(GameObject.Find("Floor").transform.localScale.x - 44f) < 0.01f
+                && !motor.TryDash(Vector3.forward) && energy.CurrentEnergy == 1000);
+            StageAim(5f);
+            Input(new[] { Key.Space });
+            yield return new WaitForSeconds(0.52f);
+            Input(); yield return null; yield return null;
+            float hover = nav.player.transform.position.y;
+            yield return new WaitForSeconds(0.32f);
+            CheckThat("Gojo rises and maintains altitude without an input",
+                motor.IsAirborne && hover > 2f && Mathf.Abs(nav.player.transform.position.y - hover) < 0.05f);
+            Place(nav.player.transform, new Vector3(20f, hover, 0f), Vector3.forward);
+            Physics.SyncTransforms();
+            nav.player.GetComponent<CharacterController>().Move(Vector3.right * 6f);
+            CheckThat("The enlarged wall contains airborne movement", nav.player.transform.position.x > 20f
+                && nav.player.transform.position.x < 22f);
+            Input(new[] { Key.LeftAlt });
+            yield return new WaitForSeconds(0.65f);
+            Input(); yield return null;
+            CheckThat("Gojo can descend and land", !motor.IsAirborne);
+            Vector2 aim = StageAim(5f);
+            yield return null; yield return null;
+            aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position + Vector3.up);
+            Vector3 start = nav.player.transform.position;
+            Input(new[] { Key.X }, position: aim);
+            yield return new WaitForSeconds(0.15f);
+            Input(position: aim); yield return null; yield return null;
+            CheckThat("Gojo cannot move with X without an Ao field", Vector3.Distance(start, nav.player.transform.position) < 0.06f);
+            yield return PressAt(Key.Q, aim);
+            yield return PressAt(Key.Q, aim);
+            var blue = Hands().ao.ActiveOrb;
+            float fieldDeadline = Time.time + 1.5f;
+            yield return new WaitUntil(() => blue == null || blue.IsPersistent || Time.time >= fieldDeadline);
+            CheckThat("Real Ao impact leaves a field for movement", blue != null && blue.IsPersistent);
+            if (blue != null && blue.IsPersistent)
+            {
+                Vector3 fieldPosition = blue.transform.position;
+                float distance = Vector3.Distance(nav.player.transform.position, fieldPosition);
+                Input(new[] { Key.X }, position: aim);
+                yield return new WaitForSeconds(0.15f);
+                Input(position: aim); yield return null;
+                CheckThat("X pulls Gojo rapidly toward his own active Ao",
+                    Vector3.Distance(nav.player.transform.position, fieldPosition) < distance - 1.2f
+                    && energy.CurrentEnergy == 975);
+            }
+            nav.controls.TrySetPaused(true);
+            nav.pauseReturnButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.SelectionScene);
+
+            FindAnyObjectByType<LocalDuelMenu>().sukunaButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.SukunaScene);
+            QuietOpponent(); Input(); yield return null; yield return null;
+            nav = Nav();
+            motor = nav.player.GetComponent<PlayerMotor>();
+            energy = nav.player.GetComponent<CursedEnergy>();
+            StageAim(4f);
+            CheckThat("Sukuna has no common dash", !motor.TryDash(Vector3.forward) && energy.CurrentEnergy == 1000);
+            Input(new[] { Key.Space });
+            yield return new WaitForSeconds(0.43f);
+            float firstStep = nav.player.transform.position.y;
+            yield return new WaitForSeconds(0.22f);
+            CheckThat("Holding Space produces a single step and brief suspension",
+                firstStep > 1.3f && firstStep < 1.85f && Mathf.Abs(nav.player.transform.position.y - firstStep) < 0.06f);
+            Input(); yield return null; yield return null;
+            Input(new[] { Key.Space });
+            yield return new WaitForSeconds(0.37f);
+            Input(); yield return null; yield return null;
+            CheckThat("A second air step gains height without a horizontal burst", motor.IsAirborne
+                && nav.player.transform.position.y > firstStep + 1.2f
+                && Mathf.Abs(nav.player.transform.position.z + 2f) < 0.06f);
+            float slashY = 0f;
+            nav.opponent.Damaged += result =>
+            {
+                if (result.Attack.Kind == AttackKind.Dismantle) slashY = result.Attack.Direction.y;
+            };
+            aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position + Vector3.up);
+            yield return PressAt(Key.Q, aim);
+            yield return new WaitForSeconds(0.35f);
+            CheckThat("Airborne Dismantle aims downward and hits a ground opponent",
+                slashY < -0.1f && nav.opponent.CurrentHealth == 70, $"Y {slashY}, HP {nav.opponent.CurrentHealth}");
+            yield return new WaitForSeconds(1.5f);
+            CheckThat("Sukuna falls and lands after the last air step expires", !motor.IsAirborne);
+        }
+
+        private IEnumerator PressAt(Key key, Vector2 point)
+        {
+            Input(new[] { key }, position: point); yield return null; yield return null;
+            Input(position: point); yield return null; yield return null;
+        }
+
         private IEnumerator Run()
         {
             Input(); yield return null; yield return null;
@@ -667,6 +765,9 @@ namespace JujutsuDuel.Diagnostics
                 Nav().pauseReturnButton.onClick.Invoke();
                 yield return WaitScene(LocalDuelMenu.SelectionScene);
                 yield return VerifyDomains();
+                Nav().resultReturnButton.onClick.Invoke();
+                yield return WaitScene(LocalDuelMenu.SelectionScene);
+                yield return VerifyAirCombat();
             }
             CheckThat("Frame loop advanced throughout", Time.frameCount - firstFrame > 100, Time.frameCount - firstFrame);
             Finish(true, null);

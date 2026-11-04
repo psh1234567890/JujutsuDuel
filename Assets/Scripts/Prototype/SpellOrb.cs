@@ -52,14 +52,14 @@ namespace JujutsuDuel.Prototype
             owner = ownerTransform;
         }
 
-        public void Launch(Vector3 launchDirection)
+        public void Launch(Vector3 launchDirection, bool spatialAim = false)
         {
             if (IsLaunched || finished || owner == null)
             {
                 return;
             }
 
-            launchDirection.y = 0f;
+            if (!spatialAim) launchDirection.y = 0f;
 
             if (launchDirection.sqrMagnitude < 0.001f)
             {
