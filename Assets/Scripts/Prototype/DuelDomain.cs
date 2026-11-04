@@ -10,6 +10,7 @@ namespace JujutsuDuel.Prototype
     {
         [SerializeField] private TMP_Text status;
         [SerializeField] private Material lineMaterial;
+        [SerializeField] private GameObject shrinePrefab;
         [SerializeField] private Health[] scenery = System.Array.Empty<Health>();
         [SerializeField, Min(1)] private int energyCost = 300;
         [SerializeField, Min(2f)] private float voidRadius = 5f;
@@ -45,13 +46,14 @@ namespace JujutsuDuel.Prototype
         internal bool TryExpand()
         {
             if (used || !isActiveAndEnabled || !RoundIsLive() || energy == null
+                || (!HasClosedBarrier && shrinePrefab == null)
                 || PracticeSessionControls.BlocksInput(navigation.player) || !energy.TrySpend(energyCost))
                 return false;
 
             used = true;
             Vector3 center = navigation.player.transform.position;
             center.y = 0f;
-            field = DomainField.Create(gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial);
+            field = DomainField.Create(gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, shrinePrefab);
             endsAt = Time.time + (HasClosedBarrier ? voidDuration : shrineDuration);
             nextSlashAt = Time.time;
             TickEffect(Time.time);

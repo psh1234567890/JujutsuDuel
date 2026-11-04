@@ -472,10 +472,23 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Shrine uses Dismantle on scenery without cursed energy",
                 prop != null && propSlash == AttackKind.Dismantle && prop.CurrentHealth == 6);
             field = FindAnyObjectByType<DomainField>();
-            CheckThat("Malevolent Shrine creates no wall collider", field != null
-                && field.GetComponentsInChildren<BoxCollider>().Length == 0);
+            CheckThat("Malevolent Shrine creates no wall or model collider", field != null
+                && field.GetComponentsInChildren<Collider>().Length == 0);
             if (field == null) yield break;
+            var shrine = field.GetComponentInChildren<MeshRenderer>();
+            CheckThat("The shrine mesh stands at the open domain center with its source textures", shrine != null
+                && shrine.GetComponent<MeshFilter>().sharedMesh != null
+                && shrine.sharedMaterial.GetTexture("_BaseMap") != null
+                && shrine.sharedMaterial.GetTexture("_BumpMap") != null
+                && shrine.sharedMaterial.GetTexture("_EmissionMap") != null
+                && Vector3.ProjectOnPlane(shrine.bounds.center - field.transform.position, Vector3.up).magnitude < 0.04f
+                && Mathf.Abs(shrine.bounds.min.y - field.transform.position.y) < 0.04f);
+            if (shrine == null) yield break;
+            Vector3 shrineCenter = shrine.bounds.center;
             Physics.SyncTransforms();
+            nav.player.GetComponent<CharacterController>().Move(Vector3.right);
+            CheckThat("The shrine stays at the cast location as Sukuna moves",
+                nav.player.transform.position.x > 0.5f && Vector3.Distance(shrineCenter, shrine.bounds.center) < 0.01f);
             nav.opponent.GetComponent<CharacterController>().Move(Vector3.right * 9f);
             int outsideHealth = nav.opponent.CurrentHealth;
             yield return new WaitForSeconds(0.65f);
@@ -488,8 +501,8 @@ namespace JujutsuDuel.Diagnostics
                 && nav.opponent.CurrentHealth < outsideHealth);
             nav.player.ApplyDamage(100);
             yield return null; yield return null;
-            CheckThat("Caster defeat clears domain without another slash", !domain.IsActive
-                && FindAnyObjectByType<DomainField>() == null && nav.duel.Outcome == DuelOutcome.Defeat);
+            CheckThat("Caster defeat clears domain and its shrine without another slash", !domain.IsActive
+                && shrine == null && FindAnyObjectByType<DomainField>() == null && nav.duel.Outcome == DuelOutcome.Defeat);
         }
 
         private IEnumerator Run()

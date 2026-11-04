@@ -6483,6 +6483,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.DuelDomain
   status: {fileID: 323241482}
   lineMaterial: {fileID: 2100000, guid: 8dec4e2628611774fa0878a4f14b2173, type: 2}
+  shrinePrefab: {fileID: 0}
   scenery: []
   energyCost: 300
   voidRadius: 5

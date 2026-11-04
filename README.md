@@ -12,7 +12,7 @@ Unity **6000.5.5f1**, **3D URP** 프로젝트.
 
 대전에서 마허라 몸 높이는 약 3.2m다. 신주쿠 결전의 상대 체격을 참고한 게임 내 비율이다. 공격 클립은 오른손 베기 1.20초, 양손 내려찍기 1.70초, 왼손 휘두르기 2.10초에 끝난다. 복귀 동작이 끝나면 이동이나 다음 공격으로 이어진다.
 
-현재 실행 파일은 `Build/DuelDomain-20261104-163816/JujutsuDuel.exe`다. [플레이 안내](Docs/LocalPlayQuickstart.md)
+현재 실행 파일은 `Build/DuelDomain-20261104-170026/JujutsuDuel.exe`다. [플레이 안내](Docs/LocalPlayQuickstart.md)
 
 ## 스쿠나 대전 모션 — 2026-11-04
 

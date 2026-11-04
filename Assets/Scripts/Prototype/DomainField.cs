@@ -12,7 +12,7 @@ namespace JujutsuDuel.Prototype
         private LineRenderer slash;
         private float slashUntil;
 
-        internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed, Material material)
+        internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed, Material material, GameObject shrinePrefab)
         {
             var root = new GameObject(closed ? "Unlimited Void barrier" : "Malevolent Shrine");
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -22,7 +22,7 @@ namespace JujutsuDuel.Prototype
             field.color = closed ? new Color(0.48f, 0.68f, 1f) : new Color(1f, 0.18f, 0.24f);
             field.AddRing(radius, 0.045f, 0.09f);
             if (closed) field.AddShell(radius);
-            else field.AddShrine();
+            else field.AddShrine(shrinePrefab);
             return field;
         }
 
@@ -54,20 +54,9 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        private void AddShrine()
+        private void AddShrine(GameObject shrinePrefab)
         {
-            var roof = AddLine("Shrine roof", 5, 0.12f);
-            roof.SetPositions(new[]
-            {
-                new Vector3(-1.8f, 2.2f, 0f), new Vector3(-1.1f, 2.45f, 0f),
-                new Vector3(0f, 3.05f, 0f), new Vector3(1.1f, 2.45f, 0f), new Vector3(1.8f, 2.2f, 0f)
-            });
-            var entrance = AddLine("Shrine gate", 4, 0.10f);
-            entrance.SetPositions(new[]
-            {
-                new Vector3(-1.0f, 0.03f, 0f), new Vector3(-1.0f, 2.28f, 0f),
-                new Vector3(1.0f, 2.28f, 0f), new Vector3(1.0f, 0.03f, 0f)
-            });
+            Instantiate(shrinePrefab, transform, false);
             slash = AddLine("Sure-hit slash", 2, 0.075f);
             slash.enabled = false;
         }

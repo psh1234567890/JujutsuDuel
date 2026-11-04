@@ -14,6 +14,7 @@ namespace JujutsuDuel.EditorTools
     public static class DuelDomainSetup
     {
         public const string Evidence = "Logs/DuelDomain";
+        private const string ShrineFolder = "Assets/Art/Environment/MalevolentShrine/";
 
         [MenuItem("Tools/JujutsuDuel/Domain Expansion/Connect local duel scenes")]
         public static void Connect()
@@ -39,8 +40,9 @@ namespace JujutsuDuel.EditorTools
             var previous = EditorSceneManager.GetSceneManagerSetup();
             try
             {
-                ConnectScene(LocalDuelMenu.GojoScene, "무량공처", material, new Color(0.72f, 0.85f, 1f), open: false);
-                ConnectScene(LocalDuelMenu.SukunaScene, "복마어주자", material, new Color(1f, 0.70f, 0.71f), open: true);
+                var shrine = PrepareShrine();
+                ConnectScene(LocalDuelMenu.GojoScene, "무량공처", material, new Color(0.72f, 0.85f, 1f), null);
+                ConnectScene(LocalDuelMenu.SukunaScene, "복마어주자", material, new Color(1f, 0.70f, 0.71f), shrine);
             }
             finally
             {
@@ -48,7 +50,7 @@ namespace JujutsuDuel.EditorTools
             }
         }
 
-        private static void ConnectScene(string path, string title, Material material, Color color, bool open)
+        private static void ConnectScene(string path, string title, Material material, Color color, GameObject shrine)
         {
             var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
             var navigation = Object.FindAnyObjectByType<LocalDuelNavigation>();
@@ -68,7 +70,8 @@ namespace JujutsuDuel.EditorTools
             var config = new SerializedObject(domain);
             config.FindProperty("status").objectReferenceValue = status;
             config.FindProperty("lineMaterial").objectReferenceValue = material;
-            if (open)
+            config.FindProperty("shrinePrefab").objectReferenceValue = shrine;
+            if (shrine != null)
             {
                 var environment = scene.GetRootGameObjects().Single(root => root.name == "Environment").transform;
                 var targets = config.FindProperty("scenery");
@@ -81,6 +84,78 @@ namespace JujutsuDuel.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene))
                 throw new InvalidOperationException("Could not save domain connections: " + path);
+        }
+
+        private static GameObject PrepareShrine()
+        {
+            const string prefabPath = ShrineFolder + "MalevolentShrine.prefab";
+            const string modelPath = ShrineFolder + "MalevolentShrine.fbx";
+            const string normalPath = ShrineFolder + "Shrine_Normal.png";
+            var importer = (ModelImporter)AssetImporter.GetAtPath(modelPath);
+            var normalImporter = (TextureImporter)AssetImporter.GetAtPath(normalPath);
+            if (importer == null || normalImporter == null)
+                throw new InvalidOperationException("Shrine source model or normal map is missing.");
+            if (importer.materialImportMode != ModelImporterMaterialImportMode.None || importer.importAnimation || importer.addCollider)
+            {
+                importer.materialImportMode = ModelImporterMaterialImportMode.None;
+                importer.importAnimation = false;
+                importer.addCollider = false;
+                importer.SaveAndReimport();
+            }
+            if (normalImporter.textureType != TextureImporterType.NormalMap)
+            {
+                normalImporter.textureType = TextureImporterType.NormalMap;
+                normalImporter.SaveAndReimport();
+            }
+
+            const string materialPath = ShrineFolder + "Shrine_Lit.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            if (material == null)
+            {
+                var albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(ShrineFolder + "Shrine_Albedo.png");
+                var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+                var emission = AssetDatabase.LoadAssetAtPath<Texture2D>(ShrineFolder + "Shrine_Emission.png");
+                if (albedo == null || normal == null || emission == null)
+                    throw new InvalidOperationException("Shrine material textures are missing.");
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Shrine Lit" };
+                material.SetTexture("_BaseMap", albedo);
+                material.SetTexture("_BumpMap", normal);
+                material.SetTexture("_EmissionMap", emission);
+                material.SetColor("_EmissionColor", Color.white);
+                material.SetFloat("_Smoothness", 0.3f);
+                material.EnableKeyword("_NORMALMAP");
+                material.EnableKeyword("_EMISSION");
+                AssetDatabase.CreateAsset(material, materialPath);
+            }
+
+            var root = new GameObject("Malevolent Shrine Model");
+            try
+            {
+                var source = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+                if (source == null) throw new InvalidOperationException("Shrine model could not be imported.");
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform);
+                // The arena camera looks from negative Z; the source entrance faces positive Z.
+                model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.transform.localRotation;
+                var renderers = model.GetComponentsInChildren<MeshRenderer>();
+                if (renderers.Length == 0) throw new InvalidOperationException("Shrine has no mesh renderer.");
+                Bounds bounds = renderers[0].bounds;
+                foreach (var renderer in renderers)
+                {
+                    renderer.sharedMaterial = material;
+                    bounds.Encapsulate(renderer.bounds);
+                }
+                if (bounds.size.y <= 0.001f) throw new InvalidOperationException("Shrine mesh has no measurable height.");
+                float scale = 3.1f / bounds.size.y;
+                var footing = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                model.transform.localPosition = (model.transform.localPosition - footing) * scale;
+                model.transform.localScale *= scale;
+                return PrefabUtility.SaveAsPrefabAsset(root, prefabPath)
+                    ?? throw new InvalidOperationException("Shrine prefab could not be saved.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
         }
 
         private static Health ConnectProp(Transform environment, string name, Vector3 position)
