@@ -560,6 +560,16 @@ namespace JujutsuDuel.Diagnostics
                     Vector3.Distance(nav.player.transform.position, fieldPosition) < distance - 1.2f
                     && energy.CurrentEnergy == 975);
             }
+            StageAim(6f);
+            Input(new[] { Key.Space });
+            yield return new WaitForSeconds(0.52f);
+            Input(); yield return null; yield return null;
+            aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position + Vector3.up);
+            yield return PressAt(Key.E, aim);
+            var akaGuide = Hands().akaAim;
+            CheckThat("Gojo's held Aka guide points downward from the airborne cast origin",
+                akaGuide.enabled && akaGuide.GetPosition(1).y < akaGuide.GetPosition(0).y - 0.5f);
+            yield return Snapshot("gojo-air-aim");
             nav.controls.TrySetPaused(true);
             nav.pauseReturnButton.onClick.Invoke();
             yield return WaitScene(LocalDuelMenu.SelectionScene);
@@ -570,7 +580,7 @@ namespace JujutsuDuel.Diagnostics
             nav = Nav();
             motor = nav.player.GetComponent<PlayerMotor>();
             energy = nav.player.GetComponent<CursedEnergy>();
-            StageAim(4f);
+            StageAim(8f);
             CheckThat("Sukuna has no common dash", !motor.TryDash(Vector3.forward) && energy.CurrentEnergy == 1000);
             Input(new[] { Key.Space });
             yield return new WaitForSeconds(0.43f);
@@ -590,8 +600,19 @@ namespace JujutsuDuel.Diagnostics
             {
                 if (result.Attack.Kind == AttackKind.Dismantle) slashY = result.Attack.Direction.y;
             };
-            aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position + Vector3.up);
-            yield return PressAt(Key.Q, aim);
+            var opponentBounds = nav.opponent.GetComponent<CharacterController>().bounds;
+            var nearTarget = opponentBounds.center + Camera.main.transform.right * (opponentBounds.extents.x + 0.12f);
+            aim = Camera.main.WorldToScreenPoint(nearTarget);
+            Input(position: aim); yield return null; yield return null;
+            var guide = nav.player.transform.Find("Dismantle aim")?.GetComponent<LineRenderer>();
+            var reticle = nav.player.transform.Find("Aim reticle")?.GetComponent<LineRenderer>();
+            CheckThat("Air aim assists a near miss and the Dismantle guide angles down to the target",
+                reticle != null && reticle.enabled && reticle.sharedMaterial.color.g > 0.98f
+                && guide != null && guide.enabled && guide.GetPosition(1).y < guide.GetPosition(0).y - 0.5f);
+            yield return Snapshot("sukuna-air-aim");
+            Input(new[] { Key.Q }, position: aim); yield return null; yield return null;
+            yield return Snapshot("sukuna-visible-dismantle");
+            Input(position: aim);
             yield return new WaitForSeconds(0.35f);
             CheckThat("Airborne Dismantle aims downward and hits a ground opponent",
                 slashY < -0.1f && nav.opponent.CurrentHealth == 70, $"Y {slashY}, HP {nav.opponent.CurrentHealth}");
@@ -706,7 +727,8 @@ namespace JujutsuDuel.Diagnostics
             Input(new[] { Key.Q }, position: aim); yield return null; yield return null;
             CheckThat("Sukuna Q spends 15 CE", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 985);
             var shots = FindObjectsByType<SpellOrb>();
-            CheckThat("Dismantle flight remains invisible", shots.All(s => s.GetComponentsInChildren<Renderer>(true).Length == 0
+            CheckThat("Dismantle has no globally visible or audible flight components", shots.Length > 0
+                && shots.All(s => s.GetComponentsInChildren<Renderer>(true).Length == 0
                 && s.GetComponentsInChildren<Light>(true).Length == 0 && s.GetComponentsInChildren<AudioSource>(true).Length == 0));
             Input(position: aim); yield return new WaitForSecondsRealtime(0.35f);
             CheckThat("Dismantle deals existing 30 damage", nav.opponent.CurrentHealth == 70, nav.opponent.CurrentHealth);

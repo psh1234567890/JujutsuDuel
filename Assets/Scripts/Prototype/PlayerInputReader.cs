@@ -31,12 +31,16 @@ namespace JujutsuDuel.Prototype
         private GojoTwoHitCombo twoHitCombo;
         private BlackFlashPunch blackFlash;
         private MahoragaSummon mahoraga;
+        private DuelAimVisuals aimVisuals;
         private Vector3 aimPoint;
-        private bool spatialAim;
+        private bool spatialAim, aimOnTarget, pointerOnPlayfield;
         private readonly RaycastHit[] aimHits = new RaycastHit[16];
         private readonly Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
 
         public CombatCharacter Character => character;
+        internal Camera SpatialAimView => aerialCombat ? viewCamera : null;
+        internal bool ShowsAim => pointerOnPlayfield && !PracticeSessionControls.BlocksInput(this);
+        internal Vector3 AimDirectionFrom(Vector3 origin) => SpellOrb.DirectionTo(origin, aimPoint, spatialAim, transform.forward);
 
         private void Awake()
         {
@@ -46,10 +50,17 @@ namespace JujutsuDuel.Prototype
             blackFlash = GetComponent<BlackFlashPunch>();
             mahoraga = GetComponent<MahoragaSummon>();
             aimPoint = transform.position + transform.forward * 4f;
+            if (aerialCombat && viewCamera != null && aimMarker != null && aimMarker.TryGetComponent(out Renderer marker)
+                && marker.sharedMaterial != null)
+            {
+                aimVisuals = new DuelAimVisuals(transform, marker.sharedMaterial, character == CombatCharacter.Sukuna);
+                marker.enabled = false;
+            }
         }
 
         private void Update()
         {
+            pointerOnPlayfield = false;
             if (viewCamera == null || PracticeSessionControls.BlocksInput(this))
             {
                 return;
@@ -80,6 +91,7 @@ namespace JujutsuDuel.Prototype
 
                 if (viewCamera.pixelRect.Contains(position))
                 {
+                    pointerOnPlayfield = !PracticeSessionControls.BlocksPointer(this, position);
                     ReadAim(viewCamera.ScreenPointToRay(position));
                 }
             }
@@ -185,8 +197,10 @@ namespace JujutsuDuel.Prototype
         private void ReadAim(Ray ray)
         {
             spatialAim = aerialCombat && motor.IsAirborne;
+            aimOnTarget = false;
             if (aerialCombat && TryAimAtCombatant(ray, out Vector3 targetPoint))
             {
+                aimOnTarget = true;
                 spatialAim = true;
                 aimPoint = targetPoint;
             }
@@ -195,20 +209,41 @@ namespace JujutsuDuel.Prototype
 
         private bool TryAimAtCombatant(Ray ray, out Vector3 point)
         {
+            int count = Physics.RaycastNonAlloc(ray, aimHits, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (FindAimHit(count, false, out point)) return true;
+            if (!spatialAim) return false;
+
+            // A small margin around the projected body helps while the camera follows vertical movement.
+            count = Physics.SphereCastNonAlloc(ray, 0.30f, aimHits, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            return FindAimHit(count, true, out point);
+        }
+
+        private bool FindAimHit(int count, bool assist, out Vector3 point)
+        {
             point = default;
             float closest = float.PositiveInfinity;
-            int count = Physics.RaycastNonAlloc(ray, aimHits, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            bool found = false;
             for (int i = 0; i < count; i++)
             {
                 var hit = aimHits[i];
+                if (hit.distance >= closest || hit.transform.IsChildOf(transform)) continue;
                 var target = hit.collider.GetComponentInParent<Health>();
-                if (hit.distance >= closest || target == null || target.gameObject == gameObject
-                    || target.IsDefeated || (!spatialAim && target.transform.position.y <= 0.12f))
-                    continue;
+                if (target != null && target.IsFriendlySummonOf(transform)) continue;
                 closest = hit.distance;
-                point = hit.point;
+                found = target != null && target.isActiveAndEnabled && !target.IsDefeated && !target.IsDamageStopped
+                    && (spatialAim || target.transform.position.y > 0.12f);
+                if (found) point = assist ? hit.collider.bounds.center : hit.point;
             }
-            return closest < float.PositiveInfinity;
+            return found;
         }
+
+        private void LateUpdate()
+        {
+            if (aimVisuals != null && viewCamera != null)
+                aimVisuals.Draw(viewCamera, ShowsAim, aimPoint, spatialAim, aimOnTarget, dismantleAttack);
+        }
+
+        private void OnDisable() => aimVisuals?.Hide();
+        private void OnDestroy() => aimVisuals?.Dispose();
     }
 }

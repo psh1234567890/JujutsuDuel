@@ -20,27 +20,36 @@ namespace JujutsuDuel.Prototype
         private float nextFireAt;
 
         public bool HasActiveShots => shots.Exists(shot => shot != null && shot.gameObject.activeInHierarchy);
+        internal IReadOnlyList<SpellOrb> Shots => shots;
+        internal Vector3 AimOrigin => castOrigin.position;
+        internal float AimRange => slashPrefab.MaximumDistance;
+        internal bool CanPreview => CanFire() && energy.CurrentEnergy >= energyCost;
 
         private void Awake()
         {
             health = GetComponent<Health>();
         }
 
-        public bool TryFire(Vector3 aimPoint, bool spatialAim = false)
+        private bool CanFire()
         {
             var life = GetComponent<CombatantDefeat>();
             var amplification = GetComponent<DomainAmplification>();
-            if (!isActiveAndEnabled || health == null || !health.isActiveAndEnabled || health.IsDefeated
-                || health.IsDamageStopped || (life != null && life.IsStopped) || Time.time < nextFireAt
-                || energy == null || castOrigin == null || slashPrefab == null
-                || (punchAttack != null && punchAttack.IsAttacking)
-                || (cleaveAttack != null && cleaveAttack.IsAttacking)
-                || (amplification != null && amplification.RestrictsTechniques))
-            {
-                return false;
-            }
+            return isActiveAndEnabled && health != null && health.isActiveAndEnabled && !health.IsDefeated
+                && !health.IsDamageStopped && (life == null || !life.IsStopped) && Time.time >= nextFireAt
+                && energy != null && castOrigin != null && slashPrefab != null
+                && (punchAttack == null || !punchAttack.IsAttacking)
+                && (cleaveAttack == null || !cleaveAttack.IsAttacking)
+                && (amplification == null || !amplification.RestrictsTechniques);
+        }
 
-            // A flight asset cannot reveal its path through renderers, lights or travelling audio.
+        internal Vector3 AimDirection(Vector3 aimPoint, bool spatialAim) => SpellOrb.DirectionTo(
+            AimOrigin, aimPoint, spatialAim, Vector3.ProjectOnPlane(transform.forward, Vector3.up));
+
+        public bool TryFire(Vector3 aimPoint, bool spatialAim = false)
+        {
+            if (!CanFire()) return false;
+
+            // Keep the simulation asset hidden; only the owner's view draws the slash.
             if (slashPrefab.GetComponentsInChildren<Renderer>(true).Length > 0
                 || slashPrefab.GetComponentsInChildren<Light>(true).Length > 0
                 || slashPrefab.GetComponentsInChildren<AudioSource>(true).Length > 0)
@@ -48,12 +57,7 @@ namespace JujutsuDuel.Prototype
                 return false;
             }
 
-            Vector3 direction = aimPoint - castOrigin.position;
-            if (!spatialAim) direction.y = 0f;
-            if (direction.sqrMagnitude < 0.01f)
-            {
-                direction = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
-            }
+            Vector3 direction = AimDirection(aimPoint, spatialAim);
 
             if (direction.sqrMagnitude < 0.001f || !energy.TrySpend(energyCost))
             {

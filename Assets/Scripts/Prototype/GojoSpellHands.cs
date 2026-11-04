@@ -64,6 +64,7 @@ namespace JujutsuDuel.Prototype
         private Health health;
         private CombatantDefeat life;
         private PunchAttack punch;
+        private PlayerInputReader aimInput;
         private float leftWeight, rightWeight;
         private Vector3 leftOffset = new Vector3(-0.28f, -0.04f, 0.30f);
         private Vector3 rightOffset = new Vector3(0.28f, -0.04f, 0.30f);
@@ -125,6 +126,7 @@ namespace JujutsuDuel.Prototype
             health = actor.GetComponent<Health>();
             life = actor.GetComponent<CombatantDefeat>();
             punch = actor.GetComponent<PunchAttack>();
+            aimInput = actor.GetComponent<PlayerInputReader>();
             if (chest == null || leftUpper == null || leftLower == null || leftHand == null
                 || rightUpper == null || rightLower == null || rightHand == null)
             {
@@ -500,7 +502,11 @@ namespace JujutsuDuel.Prototype
 
         private void LateUpdate()
         {
-            if (PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (PracticeSessionControls.IsSimulationPaused(this))
+            {
+                if (aimInput != null && aimInput.SpatialAimView != null) HideAim();
+                return;
+            }
             if (leftHand == null || rightHand == null) return;
             bool stopped = (life != null && life.IsStopped) || (health != null && (health.IsDefeated || health.IsDamageStopped));
             if (stopped)
@@ -671,11 +677,19 @@ namespace JujutsuDuel.Prototype
             if (line == null) return;
             line.enabled = holding && orb != null && orb.IsAvailable && !orb.IsLaunched;
             if (!line.enabled) return;
+            float radius = orb == murasaki.ActiveOrb ? 0.40f * heldFusionScale : 0.26f * heldIngredientScale;
+            Camera view = aimInput != null ? aimInput.SpatialAimView : null;
+            if (view != null)
+            {
+                line.enabled = aimInput.isActiveAndEnabled && aimInput.ShowsAim;
+                if (line.enabled)
+                    DuelAimVisuals.DrawGuide(line, view, orb.transform.position, aimInput.AimDirectionFrom(orb.transform.position), radius, orb.MaximumDistance);
+                return;
+            }
             Vector3 direction = aimMarker != null ? Vector3.ProjectOnPlane(aimMarker.position - orb.transform.position, Vector3.up) : actor.forward;
             // Match HeldSpell/MurasakiSpell's near-origin launch fallback exactly.
             if (direction.sqrMagnitude < 0.01f) direction = actor.forward;
             direction.Normalize();
-            float radius = orb == murasaki.ActiveOrb ? 0.40f * heldFusionScale : 0.26f * heldIngredientScale;
             Vector3 start = orb.transform.position + direction * radius;
             Vector3 end = start + direction * aimLength;
             Vector3 wing = Vector3.Cross(Vector3.up, direction) * 0.09f;

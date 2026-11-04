@@ -42,13 +42,7 @@ namespace JujutsuDuel.Prototype
 
             if (State == SpellState.Holding)
             {
-                Vector3 direction = aimPoint - orb.transform.position;
-                if (!spatialAim) direction.y = 0f;
-
-                if (direction.sqrMagnitude < 0.01f)
-                {
-                    direction = transform.forward;
-                }
+                Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, aimPoint, spatialAim, transform.forward);
 
                 // Launch the held instance, without creating another orb or charging again.
                 orb.Launch(direction, spatialAim);

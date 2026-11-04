@@ -40,6 +40,7 @@ namespace JujutsuDuel.Prototype
         public bool IsPersistent { get; private set; }
         public bool IsAvailable => !consumed && isActiveAndEnabled && gameObject.activeInHierarchy;
         public Transform Owner => owner;
+        internal float MaximumDistance => maximumDistance;
         // Read-only presentation data. Existing pull/lifetime logic remains below.
         public float ConfiguredPullRadius => Mathf.Max(0f, pullRadius);
         public float ConfiguredPullSpeed => Mathf.Max(0f, pullSpeed);
@@ -50,6 +51,13 @@ namespace JujutsuDuel.Prototype
         public void Initialize(Transform ownerTransform)
         {
             owner = ownerTransform;
+        }
+
+        internal static Vector3 DirectionTo(Vector3 origin, Vector3 target, bool spatialAim, Vector3 fallback)
+        {
+            Vector3 direction = target - origin;
+            if (!spatialAim) direction.y = 0f;
+            return direction.sqrMagnitude < 0.01f ? fallback : direction;
         }
 
         public void Launch(Vector3 launchDirection, bool spatialAim = false)
