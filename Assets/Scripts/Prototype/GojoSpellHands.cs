@@ -681,7 +681,7 @@ namespace JujutsuDuel.Prototype
             Camera view = aimInput != null ? aimInput.SpatialAimView : null;
             if (view != null)
             {
-                line.enabled = aimInput.isActiveAndEnabled && aimInput.ShowsAim;
+                line.enabled = aimInput.isActiveAndEnabled && aimInput.ShowsAim && !aimInput.IsFirstPerson;
                 if (line.enabled)
                     DuelAimVisuals.DrawGuide(line, view, orb.transform.position, aimInput.AimDirectionFrom(orb.transform.position), radius, orb.MaximumDistance);
                 return;

@@ -29,9 +29,10 @@ namespace JujutsuDuel.Prototype
             slashMesh = CreateSlashMesh();
         }
 
-        internal void Draw(Camera view, bool showAim, Vector3 aimPoint, bool spatialAim, bool hasTarget, DismantleAttack dismantle)
+        internal void Draw(Camera view, bool showAim, bool firstPerson, Vector3 aimPoint, bool spatialAim, bool hasTarget, DismantleAttack dismantle)
         {
-            Vector3 screen = view.WorldToScreenPoint(aimPoint);
+            Vector3 screen = firstPerson
+                ? view.ViewportToScreenPoint(new Vector3(0.5f, 0.5f, 1f)) : view.WorldToScreenPoint(aimPoint);
             reticle.enabled = showAim && screen.z > 0f && view.pixelRect.Contains(screen);
             if (reticle.enabled)
             {
@@ -50,7 +51,7 @@ namespace JujutsuDuel.Prototype
             }
 
             if (slashGuide == null || dismantle == null) return;
-            slashGuide.enabled = showAim && dismantle.CanPreview;
+            slashGuide.enabled = showAim && !firstPerson && dismantle.CanPreview;
             if (slashGuide.enabled)
                 DrawGuide(slashGuide, view, dismantle.AimOrigin, dismantle.AimDirection(aimPoint, spatialAim), 0.22f, dismantle.AimRange);
 

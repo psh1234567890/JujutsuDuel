@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 namespace JujutsuDuel.Prototype
 {
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-10)]
     public sealed class PrototypeCamera : MonoBehaviour
     {
         [SerializeField] private Transform target;
@@ -22,17 +23,34 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.1f)] private float teleportSnapDistance = 8f;
 
         private Camera viewCamera;
+        private PlayerInputReader playerInput;
+        private SkinnedMeshRenderer[] bodyRenderers;
+        private bool[] previousBodyVisibility;
         private Vector3 currentFocus;
         private float currentDistance, requestedDistance;
+        private float eyeHeight, thirdPersonNearClip, yaw, pitch;
+        private bool ownsCursor, previousCursorVisible;
+        private CursorLockMode previousCursorLock;
+        private int capturedFrame;
 
         public Vector3 CurrentFocus => currentFocus;
         public float CurrentDistance => currentDistance;
+        public bool IsFirstPerson { get; private set; }
 
         private void Start()
         {
             if (target != null)
             {
                 viewCamera = GetComponent<Camera>();
+                playerInput = target.GetComponent<PlayerInputReader>();
+                if (playerInput != null && playerInput.SpatialAimView == viewCamera && viewCamera != null)
+                {
+                    var capsule = target.GetComponent<CharacterController>();
+                    eyeHeight = capsule.center.y + capsule.height * 0.5f - 0.14f;
+                    thirdPersonNearClip = viewCamera.nearClipPlane;
+                    bodyRenderers = target.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    previousBodyVisibility = new bool[bodyRenderers.Length];
+                }
                 currentFocus = DesiredFocus();
                 currentDistance = requestedDistance = Mathf.Max(0.1f, offset.magnitude);
                 if (allowZoom) currentDistance = requestedDistance = ClampDistance(requestedDistance);
@@ -43,6 +61,8 @@ namespace JujutsuDuel.Prototype
 
         private void LateUpdate()
         {
+            if (IsFirstPerson && (playerInput == null || !playerInput.isActiveAndEnabled)) SetFirstPerson(false);
+            UpdateCursor();
             if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (target == null)
             {
@@ -53,6 +73,11 @@ namespace JujutsuDuel.Prototype
             if (duelFraming || allowZoom)
             {
                 ReadZoom();
+                if (IsFirstPerson)
+                {
+                    ApplyFirstPersonPose();
+                    return;
+                }
                 Vector3 desired = DesiredFocus();
                 if ((desired - currentFocus).sqrMagnitude > teleportSnapDistance * teleportSnapDistance)
                     currentFocus = desired;
@@ -92,12 +117,105 @@ namespace JujutsuDuel.Prototype
         {
             if (PracticeSessionControls.BlocksInput(this)) return;
             Mouse mouse = Mouse.current;
-            if (!allowZoom || mouse == null || viewCamera == null || !viewCamera.pixelRect.Contains(mouse.position.ReadValue())) return;
+            if (!allowZoom || mouse == null || viewCamera == null
+                || (!IsFirstPerson && !viewCamera.pixelRect.Contains(mouse.position.ReadValue()))) return;
             // Support normalized notches and legacy Windows +/-120 wheel values.
             float scroll = mouse.scroll.ReadValue().y;
             if (Mathf.Abs(scroll) > 10f) scroll /= 120f;
-            requestedDistance = ClampDistance(requestedDistance - Mathf.Clamp(scroll, -3f, 3f) * zoomStep);
+            scroll = Mathf.Clamp(scroll, -3f, 3f);
+            if (IsFirstPerson)
+            {
+                if (scroll >= 0f) return;
+                requestedDistance = ClampDistance(minimumDistance + Mathf.Max(0f, -scroll - 1f) * zoomStep);
+                SetFirstPerson(false);
+                return;
+            }
+
+            requestedDistance = ClampDistance(requestedDistance - scroll * zoomStep);
+            if (scroll > 0f && requestedDistance <= minimumDistance && bodyRenderers != null
+                && playerInput.isActiveAndEnabled && Application.isFocused)
+                SetFirstPerson(true);
         }
+
+        private void SetFirstPerson(bool active)
+        {
+            if (IsFirstPerson == active) return;
+            IsFirstPerson = active;
+            if (viewCamera != null) viewCamera.nearClipPlane = active ? 0.05f : thirdPersonNearClip;
+            for (int i = 0; i < bodyRenderers.Length; i++)
+            {
+                var body = bodyRenderers[i];
+                if (body == null) continue;
+                if (active) previousBodyVisibility[i] = body.forceRenderingOff;
+                body.forceRenderingOff = active || previousBodyVisibility[i];
+            }
+            if (active)
+            {
+                yaw = target.eulerAngles.y;
+                pitch = 0f;
+            }
+            else if (target != null)
+            {
+                currentDistance = requestedDistance;
+                currentFocus = DesiredFocus();
+                transform.position = currentFocus + OffsetAtDistance(currentDistance);
+                LookAt(currentFocus);
+            }
+            UpdateCursor();
+        }
+
+        internal void ReadFirstPersonLook(Mouse mouse)
+        {
+            if (!IsFirstPerson) return;
+            if (mouse != null && ownsCursor && Application.isFocused && Time.frameCount != capturedFrame)
+            {
+                Vector2 delta = mouse.delta.ReadValue() * 0.12f;
+                yaw = Mathf.Repeat(yaw + delta.x, 360f);
+                pitch = Mathf.Clamp(pitch - delta.y, -82f, 82f);
+            }
+            ApplyFirstPersonPose();
+        }
+
+        private void ApplyFirstPersonPose()
+        {
+            currentFocus = target.position;
+            currentDistance = 0f;
+            transform.SetPositionAndRotation(target.position + Vector3.up * eyeHeight, Quaternion.Euler(pitch, yaw, 0f));
+        }
+
+        private void UpdateCursor()
+        {
+            if (!IsFirstPerson || !Application.isFocused || PracticeSessionControls.BlocksInput(this))
+            {
+                ReleaseCursor();
+                return;
+            }
+            if (ownsCursor && Cursor.lockState == CursorLockMode.Locked) return;
+            if (!ownsCursor)
+            {
+                previousCursorLock = Cursor.lockState;
+                previousCursorVisible = Cursor.visible;
+                ownsCursor = true;
+            }
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            capturedFrame = Time.frameCount;
+        }
+
+        private void ReleaseCursor()
+        {
+            if (!ownsCursor) return;
+            Cursor.lockState = previousCursorLock;
+            Cursor.visible = previousCursorVisible;
+            ownsCursor = false;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) ReleaseCursor();
+        }
+
+        private void OnDisable() => SetFirstPerson(false);
 
         private void LookAt(Vector3 focus)
         {

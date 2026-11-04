@@ -89,7 +89,8 @@ namespace JujutsuDuel.Prototype
             surfaceMaterial.SetTexture("_BaseMap", Texture2D.whiteTexture);
             surfaceMaterial.SetColor("_BaseColor", closed ? new Color(0.012f, 0.014f, 0.021f) : new Color(0.92f, 0.04f, 0.08f, 0.23f));
             // Cut away the camera-facing half of the black shell so the fighters stay visible.
-            surfaceMaterial.SetInt("_Cull", (int)(closed ? CullMode.Front : CullMode.Back));
+            // The open membrane remains visible from inside in first person.
+            surfaceMaterial.SetInt("_Cull", (int)(closed ? CullMode.Front : CullMode.Off));
             var renderer = dome.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = surfaceMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;

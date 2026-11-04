@@ -31,6 +31,7 @@ namespace JujutsuDuel.Prototype
         private GojoTwoHitCombo twoHitCombo;
         private BlackFlashPunch blackFlash;
         private MahoragaSummon mahoraga;
+        private PrototypeCamera cameraRig;
         private DuelAimVisuals aimVisuals;
         private Vector3 aimPoint;
         private bool spatialAim, aimOnTarget, pointerOnPlayfield;
@@ -39,6 +40,7 @@ namespace JujutsuDuel.Prototype
 
         public CombatCharacter Character => character;
         internal Camera SpatialAimView => aerialCombat ? viewCamera : null;
+        internal bool IsFirstPerson => cameraRig != null && cameraRig.IsFirstPerson;
         internal bool ShowsAim => pointerOnPlayfield && !PracticeSessionControls.BlocksInput(this);
         internal Vector3 AimDirectionFrom(Vector3 origin) => SpellOrb.DirectionTo(origin, aimPoint, spatialAim, transform.forward);
 
@@ -49,6 +51,7 @@ namespace JujutsuDuel.Prototype
             twoHitCombo = GetComponent<GojoTwoHitCombo>();
             blackFlash = GetComponent<BlackFlashPunch>();
             mahoraga = GetComponent<MahoragaSummon>();
+            if (aerialCombat && viewCamera != null) cameraRig = viewCamera.GetComponent<PrototypeCamera>();
             aimPoint = transform.position + transform.forward * 4f;
             if (aerialCombat && viewCamera != null && aimMarker != null && aimMarker.TryGetComponent(out Renderer marker)
                 && marker.sharedMaterial != null)
@@ -78,21 +81,22 @@ namespace JujutsuDuel.Prototype
                 input = Vector2.ClampMagnitude(input, 1f);
             }
 
+            Mouse mouse = Mouse.current;
+            bool firstPerson = IsFirstPerson;
+            if (firstPerson) cameraRig.ReadFirstPersonLook(mouse);
             Vector3 cameraForward = Vector3.ProjectOnPlane(
                 viewCamera.transform.forward, Vector3.up).normalized;
             Vector3 cameraRight = Vector3.Cross(Vector3.up, cameraForward);
             Vector3 movement = cameraRight * input.x + cameraForward * input.y;
 
-            Mouse mouse = Mouse.current;
-
             if (mouse != null)
             {
-                Vector2 position = mouse.position.ReadValue();
+                Vector2 position = firstPerson ? viewCamera.pixelRect.center : mouse.position.ReadValue();
 
                 if (viewCamera.pixelRect.Contains(position))
                 {
                     pointerOnPlayfield = !PracticeSessionControls.BlocksPointer(this, position);
-                    ReadAim(viewCamera.ScreenPointToRay(position));
+                    ReadAim(viewCamera.ScreenPointToRay(position), firstPerson);
                 }
             }
 
@@ -103,7 +107,13 @@ namespace JujutsuDuel.Prototype
                 Vector3? blueTarget = !descend && character == CombatCharacter.Gojo && keyboard != null && keyboard.xKey.isPressed
                     && blue != null && blue.Owner == transform && blue.PersistentSecondsRemaining > 0f
                     ? blue.transform.position : null;
-                motor.TickAerial(movement, aimPoint, Time.deltaTime, keyboard != null && keyboard.spaceKey.isPressed,
+                Vector3 facingPoint = aimPoint;
+                if (firstPerson)
+                {
+                    transform.rotation = Quaternion.LookRotation(cameraForward);
+                    facingPoint = transform.position + cameraForward * 100f;
+                }
+                motor.TickAerial(movement, facingPoint, Time.deltaTime, keyboard != null && keyboard.spaceKey.isPressed,
                     keyboard != null && keyboard.spaceKey.wasPressedThisFrame, descend, blueTarget);
             }
             else
@@ -166,9 +176,8 @@ namespace JujutsuDuel.Prototype
                 }
             }
 
-            if (mouse != null && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
-                && mouse.leftButton.wasPressedThisFrame && punchAttack != null && !sukunaTechniquePressed
-                && !PracticeSessionControls.BlocksPointer(this, mouse.position.ReadValue()))
+            if (mouse != null && pointerOnPlayfield && mouse.leftButton.wasPressedThisFrame
+                && punchAttack != null && !sukunaTechniquePressed)
             {
                 bool empowered = keyboard != null
                     && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
@@ -181,9 +190,7 @@ namespace JujutsuDuel.Prototype
                 else punchAttack.TryPunch(empowered);
             }
 
-            if (mouse != null && blackFlash != null && mouse.rightButton.wasPressedThisFrame
-                && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
-                && !PracticeSessionControls.BlocksPointer(this, mouse.position.ReadValue()))
+            if (mouse != null && blackFlash != null && mouse.rightButton.wasPressedThisFrame && pointerOnPlayfield)
             {
                 blackFlash.TryFocus();
             }
@@ -194,9 +201,9 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        private void ReadAim(Ray ray)
+        private void ReadAim(Ray ray, bool firstPerson)
         {
-            spatialAim = aerialCombat && motor.IsAirborne;
+            spatialAim = firstPerson || (aerialCombat && motor.IsAirborne);
             aimOnTarget = false;
             if (aerialCombat && TryAimAtCombatant(ray, out Vector3 targetPoint))
             {
@@ -204,6 +211,7 @@ namespace JujutsuDuel.Prototype
                 spatialAim = true;
                 aimPoint = targetPoint;
             }
+            else if (firstPerson) aimPoint = ray.GetPoint(26f);
             else if (groundPlane.Raycast(ray, out float distance)) aimPoint = ray.GetPoint(distance);
         }
 
@@ -211,7 +219,7 @@ namespace JujutsuDuel.Prototype
         {
             int count = Physics.RaycastNonAlloc(ray, aimHits, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             if (FindAimHit(count, false, out point)) return true;
-            if (!spatialAim) return false;
+            if (!motor.IsAirborne) return false;
 
             // A small margin around the projected body helps while the camera follows vertical movement.
             count = Physics.SphereCastNonAlloc(ray, 0.30f, aimHits, 100f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -240,7 +248,7 @@ namespace JujutsuDuel.Prototype
         private void LateUpdate()
         {
             if (aimVisuals != null && viewCamera != null)
-                aimVisuals.Draw(viewCamera, ShowsAim, aimPoint, spatialAim, aimOnTarget, dismantleAttack);
+                aimVisuals.Draw(viewCamera, ShowsAim, IsFirstPerson, aimPoint, spatialAim, aimOnTarget, dismantleAttack);
         }
 
         private void OnDisable() => aimVisuals?.Hide();

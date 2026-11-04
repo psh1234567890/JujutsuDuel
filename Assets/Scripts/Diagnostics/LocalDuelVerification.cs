@@ -88,11 +88,12 @@ namespace JujutsuDuel.Diagnostics
         {
             checks.Add(new Check { name = name, passed = passed, detail = detail?.ToString() ?? "" });
         }
-        private void Input(Key[] keys = null, bool click = false, Vector2? position = null)
+        private void Input(Key[] keys = null, bool click = false, Vector2? position = null, float scroll = 0f, Vector2 delta = default)
         {
             keyboard.MakeCurrent(); mouse.MakeCurrent();
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys ?? Array.Empty<Key>()));
-            var state = new MouseState { position = position ?? new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) };
+            var state = new MouseState { position = position ?? new Vector2(Screen.width * 0.5f, Screen.height * 0.5f),
+                scroll = new Vector2(0f, scroll), delta = delta };
             if (click) state = state.WithButton(MouseButton.Left);
             InputSystem.QueueStateEvent(mouse, state);
         }
@@ -560,7 +561,7 @@ namespace JujutsuDuel.Diagnostics
                     Vector3.Distance(nav.player.transform.position, fieldPosition) < distance - 1.2f
                     && energy.CurrentEnergy == 975);
             }
-            StageAim(6f);
+            StageAim(10f);
             Input(new[] { Key.Space });
             yield return new WaitForSeconds(0.52f);
             Input(); yield return null; yield return null;
@@ -570,6 +571,13 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Gojo's held Aka guide points downward from the airborne cast origin",
                 akaGuide.enabled && akaGuide.GetPosition(1).y < akaGuide.GetPosition(0).y - 0.5f);
             yield return Snapshot("gojo-air-aim");
+            var gojoRig = Camera.main.GetComponent<PrototypeCamera>();
+            yield return ZoomToFirstPerson(gojoRig);
+            Input(delta: new Vector2(0f, -150f)); yield return null; yield return null;
+            Input(); yield return new WaitForEndOfFrame();
+            CheckThat("Airborne Gojo can zoom to first person while holding Aka",
+                gojoRig.IsFirstPerson && motor.IsAirborne && Hands().aka.State == SpellState.Holding && !akaGuide.enabled);
+            yield return Snapshot("gojo-first-person");
             nav.controls.TrySetPaused(true);
             nav.pauseReturnButton.onClick.Invoke();
             yield return WaitScene(LocalDuelMenu.SelectionScene);
@@ -618,6 +626,68 @@ namespace JujutsuDuel.Diagnostics
                 slashY < -0.1f && nav.opponent.CurrentHealth == 70, $"Y {slashY}, HP {nav.opponent.CurrentHealth}");
             yield return new WaitForSeconds(1.5f);
             CheckThat("Sukuna falls and lands after the last air step expires", !motor.IsAirborne);
+            yield return VerifyFirstPerson();
+        }
+
+        private IEnumerator ZoomToFirstPerson(PrototypeCamera rig)
+        {
+            for (int i = 0; i < 6 && !rig.IsFirstPerson; i++)
+            {
+                Input(scroll: 360f);
+                yield return null; yield return null;
+            }
+            Input(); yield return null; yield return null;
+        }
+
+        private IEnumerator VerifyFirstPerson()
+        {
+            var nav = Nav();
+            StageAim(6f);
+            var view = Camera.main;
+            var rig = view.GetComponent<PrototypeCamera>();
+            var body = nav.player.GetComponentInChildren<SkinnedMeshRenderer>();
+            float nearClip = view.nearClipPlane;
+            yield return ZoomToFirstPerson(rig);
+            Vector3 eye = view.transform.position - nav.player.transform.position;
+            CheckThat("Maximum wheel zoom reaches eye level and hides the local body",
+                rig.IsFirstPerson && eye.y > 1.2f && eye.y < 2f && Vector3.ProjectOnPlane(eye, Vector3.up).sqrMagnitude < 0.001f
+                && body != null && body.forceRenderingOff && Cursor.lockState == CursorLockMode.Locked && !Cursor.visible);
+            if (!rig.IsFirstPerson) yield break;
+
+            int previousHealth = nav.opponent.CurrentHealth;
+            yield return KeyPress(Key.Q);
+            yield return new WaitForSeconds(0.28f);
+            CheckThat("First-person center aim fires a Dismantle that hits the opponent",
+                nav.opponent.CurrentHealth == previousHealth - 30, nav.opponent.CurrentHealth);
+
+            Vector3 beforeLook = view.transform.forward;
+            Input(delta: new Vector2(100f, 65f)); yield return null; yield return null;
+            Input(); yield return null;
+            CheckThat("First-person mouse look changes yaw and pitch", Vector3.Angle(beforeLook, view.transform.forward) > 8f
+                && view.transform.forward.y > 0.05f);
+            Input(new[] { Key.Space, Key.W }); yield return new WaitForSeconds(0.18f);
+            Input(); yield return null; yield return new WaitForEndOfFrame();
+            Vector3 airEye = view.transform.position - nav.player.transform.position;
+            var reticle = nav.player.transform.Find("Aim reticle").GetComponent<LineRenderer>();
+            Vector3 reticleEdge = view.WorldToScreenPoint(reticle.GetPosition(0));
+            CheckThat("The eye and center reticle follow the player during an air step",
+                nav.player.transform.position.y > 0.5f && Vector3.Distance(eye, airEye) < 0.02f
+                && reticle.enabled && Vector2.Distance(reticleEdge, view.pixelRect.center) < 12f,
+                $"Height {nav.player.transform.position.y:F2}, eye shift {Vector3.Distance(eye, airEye):F3}, reticle {Vector2.Distance(reticleEdge, view.pixelRect.center):F1}px");
+            Input(delta: new Vector2(-100f, -185f)); yield return null; yield return null;
+            Input();
+            yield return Snapshot("sukuna-first-person");
+
+            nav.controls.TrySetPaused(true); yield return null; yield return null;
+            CheckThat("Pause releases the cursor while preserving first-person view",
+                rig.IsFirstPerson && Cursor.lockState != CursorLockMode.Locked && Cursor.visible);
+            nav.controls.TrySetPaused(false); Input(); yield return null; yield return null;
+            CheckThat("Resume recaptures first-person mouse look", Cursor.lockState == CursorLockMode.Locked && !Cursor.visible);
+            Input(scroll: -120f); yield return null; yield return null;
+            Input(); yield return null; yield return null;
+            CheckThat("One wheel notch restores third person, the local body and the cursor",
+                !rig.IsFirstPerson && rig.CurrentDistance >= 6f && Mathf.Approximately(view.nearClipPlane, nearClip)
+                && body != null && !body.forceRenderingOff && Cursor.lockState != CursorLockMode.Locked && Cursor.visible);
         }
 
         private IEnumerator PressAt(Key key, Vector2 point)
