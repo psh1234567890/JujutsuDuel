@@ -1,0 +1,380 @@
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace JujutsuDuel.Prototype
+{
+    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(150)]
+    public sealed class GojoTwoHitMotion : MonoBehaviour
+    {
+        public Animator animator;
+        public Transform actor;
+        public GojoTwoHitCombo combo;
+        public PlayerMotor motor;
+        public Health health;
+        public CombatantDefeat life;
+        public GojoPunchReview corrections;
+        public AnimationClip idle, walk;
+        public RuntimeAnimatorController jabController;
+        public GameObject leftEmpoweredFist, rightEmpoweredFist;
+        public float referenceWalkSpeed = 5.5f, blendSeconds = 0.15f;
+        // Opt-in for the current practice scene; older comparison scenes retain
+        // their original full-body presentation and source timing.
+        public bool keepMovingLegs;
+        [Min(0.01f)] public float movingLegBlendSeconds = 0.1f;
+        [Min(0.25f)] public float maxDashWalkRate = 2f;
+
+        private PlayableGraph graph;
+        private AnimationMixerPlayable mixer;
+        private AnimationClipPlayable idlePlayable, walkPlayable, straightPlayable, empoweredPlayable;
+        private AnimationClipPlayable hookPlayable;
+        private SukunaHitMotion hitMotion;
+        private AnimationClipPlayable movingLegPlayable;
+        private AnimationLayerMixerPlayable legMixer;
+        private AvatarMask movingLegMask;
+        private Transform hips;
+        private Transform heavyHead;
+        private Vector3 heavyHeadForwardAxis;
+        private AnimatorControllerPlayable jabPlayable;
+        private Vector3 previous;
+        private double idleTime, walkTime;
+        private float attackWeight, walkWeight, straightWeight, empoweredWeight;
+        private Quaternion neutralVisualRotation;
+        private bool hasVisualBasis;
+        private const float HeavyEntryBlendSeconds = 0.1f;
+        private const float HeavyPullbackRightYaw = 15f;
+
+        public bool GraphReady => graph.IsValid();
+        public float SourceTime { get; private set; }
+        public float AttackBlendWeight => attackWeight;
+        public float HeavyLookYaw => heavyHead != null ? Vector3.SignedAngle(actor.forward,
+            Vector3.ProjectOnPlane(heavyHead.rotation * heavyHeadForwardAxis, actor.up), actor.up) : 0f;
+        public int VisibleStage { get; private set; } = -1;
+        public bool VisibleEmpoweredPunch { get; private set; }
+        public bool VisibleHook { get; private set; }
+        private AnimationClipPlayable VisibleHeavyPlayable => VisibleHook ? hookPlayable : empoweredPlayable;
+        private AnimationClip VisibleHeavyClip => VisibleHook ? combo.empoweredHook : combo.empoweredPunch;
+        public float JabFacingYaw { get; private set; }
+        public float StraightFacingYaw { get; private set; }
+        public float EmpoweredFacingYaw { get; private set; }
+        private float hookFacingYaw;
+        public float AppliedFacingYaw { get; private set; }
+        public float MovingLegWeight { get; private set; }
+        public float WalkSourceTime => walk != null ? (float)Wrap(walkTime, walk.length) : 0f;
+        public float DisplayWalkRate { get; private set; }
+        public bool DashPoseFrame { get; private set; }
+
+        private void OnEnable()
+        {
+            if (!Application.isPlaying) return;
+            if (animator == null || actor == null || combo == null || combo.jab == null || combo.straight == null
+                || idle == null || walk == null || jabController == null
+                || animator.avatar == null || !animator.avatar.isValid)
+            {
+                Debug.LogError("Two-hit motion references are incomplete.", this);
+                enabled = false;
+                return;
+            }
+            animator.runtimeAnimatorController = null;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            previous = actor.position;
+            idleTime = walkTime = 0;
+            attackWeight = walkWeight = straightWeight = empoweredWeight = 0f;
+            VisibleStage = -1;
+            VisibleEmpoweredPunch = VisibleHook = false;
+            SourceTime = 0f;
+            neutralVisualRotation = animator.transform.localRotation;
+            hasVisualBasis = true;
+            AppliedFacingYaw = 0f;
+            hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            heavyHead = animator.GetBoneTransform(HumanBodyBones.Head);
+            MovingLegWeight = DisplayWalkRate = 0f;
+            DashPoseFrame = false;
+            graph = PlayableGraph.Create("Gojo two-hit full source presentation");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            mixer = AnimationMixerPlayable.Create(graph, combo.empoweredHook != null ? 6 : 5);
+            idlePlayable = AddClip(idle, 0);
+            walkPlayable = AddClip(walk, 1);
+            jabPlayable = AnimatorControllerPlayable.Create(graph, jabController);
+            graph.Connect(jabPlayable, 0, mixer, 2);
+            jabPlayable.Play("Jab", 0, 0f);
+            straightPlayable = AddClip(combo.straight, 3);
+            if (combo.empoweredPunch != null) empoweredPlayable = AddClip(combo.empoweredPunch, 4);
+            if (combo.empoweredHook != null) hookPlayable = AddClip(combo.empoweredHook, 5);
+            var output = AnimationPlayableOutput.Create(graph, "Pose", animator);
+            if (keepMovingLegs)
+            {
+                // Only the two leg chains are overridden. Hips, torso, arms,
+                // original strike correction and full visual-root yaw stay intact.
+                movingLegMask = new AvatarMask { name = "Runtime moving punch legs", hideFlags = HideFlags.HideAndDontSave };
+                for (int i = 0; i < (int)AvatarMaskBodyPart.LastBodyPart; i++)
+                    movingLegMask.SetHumanoidBodyPartActive((AvatarMaskBodyPart)i, false);
+                movingLegMask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg, true);
+                movingLegMask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightLeg, true);
+                legMixer = AnimationLayerMixerPlayable.Create(graph, 2);
+                graph.Connect(mixer, 0, legMixer, 0);
+                movingLegPlayable = AnimationClipPlayable.Create(graph, walk);
+                movingLegPlayable.SetApplyFootIK(false);
+                movingLegPlayable.SetApplyPlayableIK(false);
+                graph.Connect(movingLegPlayable, 0, legMixer, 1);
+                legMixer.SetLayerAdditive(1, false);
+                legMixer.SetLayerMaskFromAvatarMask(1, movingLegMask);
+                legMixer.SetInputWeight(0, 1f);
+                legMixer.SetInputWeight(1, 0f);
+                output.SetSourcePlayable(legMixer);
+            }
+            else output.SetSourcePlayable(mixer);
+            hitMotion = GetComponent<SukunaHitMotion>();
+            hitMotion?.Bind(graph, output, health);
+            mixer.SetInputWeight(0, 1f);
+            graph.Play();
+            graph.Evaluate(0f);
+            CalibrateWholeBodyFacing();
+        }
+
+        private AnimationClipPlayable AddClip(AnimationClip clip, int input)
+        {
+            var playable = AnimationClipPlayable.Create(graph, clip);
+            playable.SetApplyFootIK(false);
+            playable.SetApplyPlayableIK(false);
+            graph.Connect(playable, 0, mixer, input);
+            return playable;
+        }
+
+        private void LateUpdate()
+        {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (!graph.IsValid()) return;
+            if ((life != null && life.IsStopped) || (health != null && (health.IsDefeated || health.IsDamageStopped)))
+            {
+                // The adapter restores its additive pose in Update. Reapply the same
+                // frozen correction without sampling animation or advancing time.
+                ApplyCorrection();
+                ShowFists(false, false);
+                return;
+            }
+            float dt = Time.deltaTime;
+            Vector3 delta = actor.position - previous;
+            previous = actor.position;
+            delta.y = 0f;
+            if (dt <= 0f) return;
+            float speed = delta.magnitude / dt;
+            bool attacking = combo.Punch.IsAttacking && combo.Stage >= 0;
+            DashPoseFrame = motor != null && (motor.IsDashing || (keepMovingLegs && motor.DashedThisTick));
+            bool moving = speed > 0.05f;
+            bool walking = moving && !DashPoseFrame;
+            float blend = dt / Mathf.Max(0.01f, blendSeconds);
+            // Ease from idle into the original heavy guard pose without changing
+            // its source clock or borrowing another punch/walking animation.
+            bool heavyStrike = attacking && combo.UsesEmpoweredClip;
+            attackWeight = heavyStrike ? Mathf.SmoothStep(0f, 1f, combo.Punch.AttackElapsed / HeavyEntryBlendSeconds)
+                : Mathf.MoveTowards(attackWeight, attacking ? 1f : 0f, blend);
+            walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1f : 0f, blend);
+            // During fade-out retain the last strike, not the preceding jab input.
+            int displayStage = attacking ? combo.Stage : VisibleStage;
+            if (attacking)
+            {
+                VisibleEmpoweredPunch = combo.UsesEmpoweredClip;
+                VisibleHook = combo.UsesHookClip;
+            }
+            empoweredWeight = VisibleEmpoweredPunch ? 1f : 0f;
+            straightWeight = Mathf.MoveTowards(straightWeight, displayStage == 1 ? 1f : 0f, dt / 0.08f);
+            idleTime += dt;
+            float strideRate = Mathf.Clamp(speed / referenceWalkSpeed, 0.25f, 3.2f);
+            if (keepMovingLegs && DashPoseFrame) strideRate = Mathf.Min(strideRate, Mathf.Max(0.25f, maxDashWalkRate));
+            DisplayWalkRate = (Vector3.Dot(delta, actor.forward) < 0 ? -1 : 1) * strideRate;
+            if (!keepMovingLegs || moving) walkTime += dt * DisplayWalkRate;
+            else DisplayWalkRate = 0f;
+            idlePlayable.SetTime(Wrap(idleTime, idle.length));
+            walkPlayable.SetTime(Wrap(walkTime, walk.length));
+            if (attacking)
+            {
+                VisibleStage = combo.Stage;
+                SourceTime = combo.SourceTime;
+                if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(SourceTime);
+                else if (combo.Stage == 0) jabPlayable.Play("Jab", 0, SourceTime / combo.jab.length);
+                else straightPlayable.SetTime(SourceTime);
+            }
+            else if (VisibleStage >= 0 && combo.Punch.LastAttackCompleted)
+            {
+                SourceTime = VisibleEmpoweredPunch ? VisibleHeavyClip.length : VisibleStage == 0 ? combo.jab.length : combo.straight.length;
+                if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(SourceTime);
+                else if (VisibleStage == 0) jabPlayable.Play("Jab", 0, 1f);
+                else straightPlayable.SetTime(SourceTime);
+            }
+            float locomotionWalkWeight = heavyStrike ? 0f : walkWeight;
+            mixer.SetInputWeight(0, (1f - attackWeight) * (1f - locomotionWalkWeight));
+            mixer.SetInputWeight(1, (1f - attackWeight) * locomotionWalkWeight);
+            mixer.SetInputWeight(2, attackWeight * (1f - empoweredWeight) * (1f - straightWeight));
+            mixer.SetInputWeight(3, attackWeight * (1f - empoweredWeight) * straightWeight);
+            mixer.SetInputWeight(4, VisibleHook ? 0f : attackWeight * empoweredWeight);
+            if (hookPlayable.IsValid()) mixer.SetInputWeight(5, VisibleHook ? attackWeight * empoweredWeight : 0f);
+            if (legMixer.IsValid())
+            {
+                bool steppingDuringStrike = keepMovingLegs && moving && attackWeight > 0.001f;
+                // Keep the heavy punch's own hips/legs, including its weight
+                // transfer. A previous moving jab must not bleed into this clip.
+                MovingLegWeight = VisibleEmpoweredPunch ? 0f : Mathf.MoveTowards(MovingLegWeight,
+                    steppingDuringStrike ? 1f : 0f, dt / Mathf.Max(0.01f, movingLegBlendSeconds));
+                movingLegPlayable.SetTime(Wrap(walkTime, walk.length));
+                legMixer.SetInputWeight(1, MovingLegWeight);
+            }
+            ApplyWholeBodyFacing();
+            hitMotion?.Sample(combo.Punch.IsAttacking);
+            EvaluatePose();
+            ApplyCorrection();
+            AlignHeavyWholeBody();
+            if (!attacking && attackWeight <= 0.001f) { VisibleStage = -1; VisibleEmpoweredPunch = VisibleHook = false; }
+            ShowFists(attacking && combo.Punch.IsEmpowered && combo.Stage == 0 && !VisibleEmpoweredPunch,
+                attacking && combo.Punch.IsEmpowered && (VisibleEmpoweredPunch || combo.Stage == 1));
+        }
+
+        private static double Wrap(double time, float length) => (time % length + length) % length;
+
+        private void EvaluatePose()
+        {
+            float legWeight = legMixer.IsValid() ? legMixer.GetInputWeight(1) : 0f;
+            if (hips == null || legWeight <= 0f)
+            {
+                graph.Evaluate(0f);
+                return;
+            }
+            // Humanoid leg masking also retargets body translation (observed
+            // ~8.7cm on this avatar), despite excluding Root/Body in the mask.
+            // Preserve the original full-body mix's hips position, not a guessed
+            // fixed offset. The second zero-time sample changes only the gait.
+            legMixer.SetInputWeight(1, 0f);
+            graph.Evaluate(0f);
+            Vector3 originalHips = hips.localPosition;
+            legMixer.SetInputWeight(1, legWeight);
+            if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(SourceTime);
+            else if (VisibleStage == 0) jabPlayable.Play("Jab", 0, SourceTime / combo.jab.length);
+            else if (VisibleStage == 1) straightPlayable.SetTime(SourceTime);
+            graph.Evaluate(0f);
+            hips.localPosition = originalHips;
+        }
+
+        private void ApplyCorrection()
+        {
+            if (corrections != null && VisibleStage >= 0 && attackWeight > 0.001f)
+                corrections.ApplyExternalPoseCorrection(VisibleEmpoweredPunch ? 0 : VisibleStage == 0 ? 1 : 3);
+        }
+
+        private void CalibrateWholeBodyFacing()
+        {
+            // Basic strikes keep their accepted alignment. Heavy uses whole-body
+            // look alignment while drawing back, then brings the right fist
+            // ahead of the body's centre by turning the entire model left.
+            JabFacingYaw = MeasureSourceFacing(0);
+            StraightFacingYaw = MeasureSourceFacing(1);
+            EmpoweredFacingYaw = combo.empoweredPunch != null ? MeasureSourceFacing(2) : 0f;
+            if (combo.empoweredHook != null)
+            {
+                hookFacingYaw = MeasureSourceFacing(3);
+                mixer.SetInputWeight(5, 0f);
+            }
+            animator.transform.localRotation = neutralVisualRotation;
+            idlePlayable.SetTime(0f);
+            mixer.SetInputWeight(0, 1f);
+            mixer.SetInputWeight(1, 0f);
+            mixer.SetInputWeight(2, 0f);
+            mixer.SetInputWeight(3, 0f);
+            mixer.SetInputWeight(4, 0f);
+            graph.Evaluate(0f);
+            if (heavyHead != null) heavyHeadForwardAxis = Quaternion.Inverse(heavyHead.rotation) * actor.forward;
+        }
+
+        private void AlignHeavyWholeBody()
+        {
+            if (VisibleHook || !VisibleEmpoweredPunch || attackWeight <= 0.001f || heavyHead == null || combo.empoweredPunch == null) return;
+            float phase = Mathf.Clamp01(SourceTime / combo.empoweredPunch.length);
+            Vector3 look = Vector3.ProjectOnPlane(heavyHead.rotation * heavyHeadForwardAxis, actor.up);
+            float lookFacing = look.sqrMagnitude > 0.000001f ? Vector3.SignedAngle(look, actor.forward, actor.up) : 0f;
+            // Raw pose was evaluated with the neutral visual root. Turn that
+            // entire model, never the head/spine/arms individually. During the
+            // pullback an extra right turn brings the left guard hand forward.
+            // Ease it in with the entry and remove it before the forward strike;
+            // do not add the guard turn again during the recovery.
+            float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 0.525f, phase));
+            float strike = release
+                * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 0.8f, phase)));
+            float guardTurn = HeavyPullbackRightYaw * attackWeight * (1f - release);
+            AppliedFacingYaw = Mathf.Clamp(Mathf.LerpAngle(lookFacing, EmpoweredFacingYaw, strike) + guardTurn, -75f, 75f);
+            animator.transform.localRotation = Quaternion.AngleAxis(AppliedFacingYaw, Vector3.up) * neutralVisualRotation;
+        }
+
+        private float MeasureSourceFacing(int strike)
+        {
+            bool jab = strike == 0, heavy = strike >= 2, hook = strike == 3;
+            corrections?.RestoreJabPose();
+            animator.transform.localRotation = neutralVisualRotation;
+            mixer.SetInputWeight(0, 0f);
+            mixer.SetInputWeight(1, 0f);
+            mixer.SetInputWeight(2, jab ? 1f : 0f);
+            mixer.SetInputWeight(3, !jab && !heavy ? 1f : 0f);
+            mixer.SetInputWeight(4, strike == 2 ? 1f : 0f);
+            if (hookPlayable.IsValid()) mixer.SetInputWeight(5, hook ? 1f : 0f);
+            if (jab) jabPlayable.Play("Jab", 0, combo.jabContact);
+            else if (hook) hookPlayable.SetTime(combo.empoweredHook.length * combo.hookContact);
+            else if (heavy) empoweredPlayable.SetTime(combo.empoweredPunch.length * combo.empoweredContact);
+            else straightPlayable.SetTime(combo.straight.length * combo.straightContact);
+            graph.Evaluate(0f);
+            corrections?.ApplyExternalPoseCorrection(heavy ? 0 : jab ? 1 : 3);
+            var upper = animator.GetBoneTransform(jab ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+            var hand = animator.GetBoneTransform(jab ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            // Heavy follows through with the right shoulder instead of leaving
+            // the fist offset beside the body. Only the visual model root turns;
+            // the source joints, arm extension and gameplay heading are intact.
+            var origin = heavy ? animator.GetBoneTransform(HumanBodyBones.Hips) : upper;
+            Vector3 direction = origin != null && hand != null
+                ? Vector3.ProjectOnPlane(hand.position - origin.position, Vector3.up) : Vector3.zero;
+            float yaw = direction.sqrMagnitude > 0.000001f
+                ? Vector3.SignedAngle(direction, actor.forward, Vector3.up) : 0f;
+            corrections?.RestoreJabPose();
+            return yaw;
+        }
+
+        private void ApplyWholeBodyFacing()
+        {
+            // Measure this frame's raw heavy look before applying a full-model
+            // turn in AlignHeavyWholeBody; never feed the previous turn back in.
+            if (VisibleEmpoweredPunch && !VisibleHook)
+            {
+                AppliedFacingYaw = 0f;
+                animator.transform.localRotation = neutralVisualRotation;
+                return;
+            }
+            float yaw = VisibleHook ? hookFacingYaw : Mathf.LerpAngle(JabFacingYaw, StraightFacingYaw, straightWeight);
+            AppliedFacingYaw = Mathf.LerpAngle(0f, yaw, attackWeight);
+            animator.transform.localRotation = Quaternion.AngleAxis(AppliedFacingYaw, Vector3.up) * neutralVisualRotation;
+        }
+
+        private void ShowFists(bool left, bool right)
+        {
+            if (leftEmpoweredFist != null) leftEmpoweredFist.SetActive(left);
+            if (rightEmpoweredFist != null) rightEmpoweredFist.SetActive(right);
+        }
+
+        private void OnDisable()
+        {
+            ShowFists(false, false);
+            corrections?.RestoreJabPose();
+            if (hasVisualBasis && animator != null) animator.transform.localRotation = neutralVisualRotation;
+            hasVisualBasis = false;
+            AppliedFacingYaw = 0f;
+            hitMotion?.Unbind();
+            if (graph.IsValid()) graph.Destroy();
+            if (movingLegMask != null)
+            {
+                if (Application.isPlaying) Destroy(movingLegMask);
+                else DestroyImmediate(movingLegMask);
+                movingLegMask = null;
+            }
+            MovingLegWeight = DisplayWalkRate = 0f;
+            VisibleEmpoweredPunch = VisibleHook = false;
+            DashPoseFrame = false;
+        }
+    }
+}

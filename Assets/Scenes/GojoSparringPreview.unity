@@ -1139,8 +1139,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.PunchAttack
   fist: {fileID: 833739571}
-  windup: 0.12
-  recovery: 0.3
+  windup: 0.18
+  recovery: 0.45
   hitCenter: {x: 0, y: 1.1, z: 0.95}
   hitRadius: 0.55
   damage: 20
@@ -1701,8 +1701,8 @@ MonoBehaviour:
   walkClip: {fileID: -203655887218126122, guid: ecebcd653dc7018448bc00317d74152c, type: 3}
   punchClip: {fileID: -203655887218126122, guid: 19f64c61354a3bf4c98c608e12a9ed36, type: 3}
   empoweredFistVisual: {fileID: 1169614297}
-  referenceWalkSpeed: 1.8
-  blendSeconds: 0.08
+  referenceWalkSpeed: 5.5
+  blendSeconds: 0.15
   punchWindow: {x: 0.75, y: 0.866667, z: 1.066667}
 --- !u!1 &330585543
 GameObject:

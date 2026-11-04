@@ -43,7 +43,7 @@ namespace JujutsuDuel.Prototype
 
             if (statusLabel != null)
             {
-                statusLabel.text = targetHealth.IsDefeated ? "DEFEATED" : aliveLabel;
+                statusLabel.text = targetHealth.IsDefeated ? "전투 불능" : KoreanGameText.Name(aliveLabel);
             }
         }
     }

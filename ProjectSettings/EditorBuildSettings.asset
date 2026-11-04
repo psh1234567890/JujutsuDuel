@@ -17,6 +17,24 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/GojoSparringPreview.unity
     guid: 827bc05b35f46774086f0a3902dd7cfc
+  - enabled: 1
+    path: Assets/Scenes/GojoTwoHitSparring.unity
+    guid: 079723ff821a98446869a1eabd8727d8
+  - enabled: 1
+    path: Assets/Scenes/GojoSpellHandsSparring.unity
+    guid: 15520080d9a1e394ba58159332e48c77
+  - enabled: 1
+    path: Assets/Scenes/GojoV2RetargetSparring.unity
+    guid: 718494671e8e27c4c87fec99a5f5f88a
+  - enabled: 1
+    path: Assets/Scenes/LocalDuelSelect.unity
+    guid: 0475d148e0b267f47ad62e86245aac0c
+  - enabled: 1
+    path: Assets/Scenes/LocalDuelGojo.unity
+    guid: 3be89c419421ccb45b7fafe9d8f40d6b
+  - enabled: 1
+    path: Assets/Scenes/LocalDuelSukuna.unity
+    guid: fa653ffb97495204ab77cb0a1babfce6
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

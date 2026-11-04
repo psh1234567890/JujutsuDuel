@@ -28,6 +28,7 @@ namespace JujutsuDuel.Prototype
 
         private void Update()
         {
+            if (PracticeSessionControls.BlocksInput(this)) return;
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
             {
@@ -42,12 +43,24 @@ namespace JujutsuDuel.Prototype
                 return false;
             }
 
+            return RestartScene();
+        }
+
+        public bool TryRestartPractice()
+        {
+            if (!isActiveAndEnabled || Outcome != DuelOutcome.Fighting || IsRestarting
+                || !PracticeSessionControls.IsSimulationPaused(this)) return false;
+            return RestartScene();
+        }
+
+        private bool RestartScene()
+        {
             var scene = gameObject.scene;
             if (scene.buildIndex < 0 || !Application.CanStreamedLevelBeLoaded(scene.buildIndex))
             {
                 if (restartLabel != null)
                 {
-                    restartLabel.text = "RESTART UNAVAILABLE";
+                    restartLabel.text = "다시 시작할 수 없습니다";
                 }
 
                 return false;
@@ -55,11 +68,41 @@ namespace JujutsuDuel.Prototype
 
             // Recreate scene-owned state together; repeated presses cannot queue another load.
             IsRestarting = true;
-            var operation = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.buildIndex,
-                UnityEngine.SceneManagement.LoadSceneMode.Single);
-            IsRestarting = operation != null;
+            UnityEngine.AsyncOperation operation;
+            try
+            {
+                operation = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.buildIndex,
+                    UnityEngine.SceneManagement.LoadSceneMode.Single);
+            }
+            catch (System.Exception error)
+            {
+                IsRestarting = false;
+                RefreshPresentation();
+                Debug.LogWarning("Practice restart request failed: " + error.Message, this);
+                return false;
+            }
+            if (operation == null)
+            {
+                IsRestarting = false;
+                RefreshPresentation();
+                return false;
+            }
+
+            // Only an accepted scene load may freeze the old round. A rejected
+            // request must leave HP/action state playable and cannot cancel a hit.
+            StopIncomingCombat();
             RefreshPresentation();
-            return IsRestarting;
+            return true;
+        }
+
+        private void StopIncomingCombat()
+        {
+            // Freeze both HP stores before cancellation can invoke other gameplay callbacks.
+            if (playerHealth != null) playerHealth.StopReceivingDamage();
+            if (opponentHealth != null) opponentHealth.StopReceivingDamage();
+            if (playerHealth != null) playerHealth.GetComponent<CombatantDefeat>()?.StopCombat();
+            if (opponentHealth != null && opponentHealth != playerHealth)
+                opponentHealth.GetComponent<CombatantDefeat>()?.StopCombat();
         }
 
         private void OnEnable()
@@ -95,10 +138,7 @@ namespace JujutsuDuel.Prototype
             Outcome = playerDown && opponentDown ? DuelOutcome.Draw
                 : playerDown ? DuelOutcome.Defeat : DuelOutcome.Victory;
             // Freeze HP before cancelling actions; the surviving actor keeps its remaining HP.
-            playerHealth.StopReceivingDamage();
-            opponentHealth.StopReceivingDamage();
-            playerHealth.GetComponent<CombatantDefeat>()?.StopCombat();
-            opponentHealth.GetComponent<CombatantDefeat>()?.StopCombat();
+            StopIncomingCombat();
             RefreshPresentation();
         }
 
@@ -111,24 +151,24 @@ namespace JujutsuDuel.Prototype
 
             if (outcomeLabel != null)
             {
-                outcomeLabel.text = Outcome == DuelOutcome.Victory ? "VICTORY"
-                    : Outcome == DuelOutcome.Defeat ? "DEFEAT"
-                    : Outcome == DuelOutcome.Draw ? "DRAW" : string.Empty;
+                outcomeLabel.text = Outcome == DuelOutcome.Victory ? "승리"
+                    : Outcome == DuelOutcome.Defeat ? "패배"
+                    : Outcome == DuelOutcome.Draw ? "무승부" : string.Empty;
                 outcomeLabel.color = Outcome == DuelOutcome.Victory ? new Color(0.25f, 0.95f, 0.65f)
                     : Outcome == DuelOutcome.Defeat ? new Color(1f, 0.4f, 0.45f) : Color.white;
             }
 
             if (detailLabel != null)
             {
-                detailLabel.text = Outcome == DuelOutcome.Victory ? playerName + " WINS"
-                    : Outcome == DuelOutcome.Defeat ? opponentName + " WINS"
-                    : Outcome == DuelOutcome.Draw ? "DOUBLE KO" : string.Empty;
+                detailLabel.text = Outcome == DuelOutcome.Victory ? KoreanGameText.Name(playerName) + " 승리"
+                    : Outcome == DuelOutcome.Defeat ? KoreanGameText.Name(opponentName) + " 승리"
+                    : Outcome == DuelOutcome.Draw ? "동시 전투 불능" : string.Empty;
             }
 
             if (restartLabel != null)
             {
-                restartLabel.text = IsRestarting ? "RESTARTING..."
-                    : Outcome == DuelOutcome.Fighting ? string.Empty : "PRESS R TO PLAY AGAIN";
+                restartLabel.text = IsRestarting ? "다시 시작하는 중..."
+                    : Outcome == DuelOutcome.Fighting ? string.Empty : "R 키로 다시 대전";
             }
         }
     }

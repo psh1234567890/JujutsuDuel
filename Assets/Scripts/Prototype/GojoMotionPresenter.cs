@@ -34,6 +34,7 @@ namespace JujutsuDuel.Prototype
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
         private AnimationClipPlayable idlePlayable, walkPlayable, punchPlayable;
+        private SukunaHitMotion hitMotion;
         private Vector3 previousPosition;
         private double idleTime, walkTime;
         private float walkWeight, punchWeight;
@@ -73,6 +74,8 @@ namespace JujutsuDuel.Prototype
             punchPlayable = CreateClip(punchClip, 2);
             var output = AnimationPlayableOutput.Create(graph, "Gojo pose", animator);
             output.SetSourcePlayable(mixer);
+            hitMotion = GetComponent<SukunaHitMotion>();
+            hitMotion?.Bind(graph, output, health);
             mixer.SetInputWeight(0, 1);
             graph.Play();
             graph.Evaluate(0);
@@ -89,6 +92,7 @@ namespace JujutsuDuel.Prototype
 
         private void LateUpdate()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (!graph.IsValid())
             {
                 return;
@@ -135,6 +139,7 @@ namespace JujutsuDuel.Prototype
             mixer.SetInputWeight(0, (1 - punchWeight) * (1 - walkWeight));
             mixer.SetInputWeight(1, (1 - punchWeight) * walkWeight);
             mixer.SetInputWeight(2, punchWeight);
+            hitMotion?.Sample(attacking);
             graph.Evaluate(0);
         }
 
@@ -147,6 +152,7 @@ namespace JujutsuDuel.Prototype
         private void OnDisable()
         {
             ShowEmpoweredFist(false);
+            hitMotion?.Unbind();
             if (graph.IsValid())
             {
                 graph.Destroy();

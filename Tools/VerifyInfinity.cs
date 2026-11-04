@@ -34,7 +34,6 @@ GameObject Fixture(string name)
     actor.GetComponent<JujutsuDuel.Prototype.PlayerInputReader>().enabled = false;
     actor.transform.position = new Vector3(40f + objects.Count * 3f, 0f, 40f);
     var ownDefense = actor.GetComponent<JujutsuDuel.Prototype.InfinityDefense>();
-    Set(ownDefense, "duration", 0.2f);
     Set(ownDefense, "cooldown", 0.6f);
     return actor;
 }
@@ -87,14 +86,15 @@ System.Collections.IEnumerator Verify()
             && probe.GetComponent<JujutsuDuel.Prototype.CursedEnergy>().CurrentEnergy == energy.CurrentEnergy - 10,
             "No extension, refund or queued activation.");
         yield return new WaitForSeconds(0.25f);
-        Check("duration_expires_and_hides_indicator", !probeDefense.IsActive
-            && !probe.transform.Find("Infinity Indicator").GetComponent<LineRenderer>().enabled, "Short isolated duration elapsed.");
-        Check("blocked_attack_id_is_not_replayed_after_expiry", !probeHealth.ApplyDamage(blockedAttack).Applied
+        var probeLine = probe.transform.Find("Infinity Indicator").GetComponent<LineRenderer>();
+        Check("toggle_off_hides_indicator", probeDefense.IsActive && probeLine.enabled
+            && probeDefense.TryToggle() && !probeDefense.IsActive && !probeLine.enabled, "Manual deactivation.");
+        Check("blocked_attack_id_is_not_replayed_after_deactivation", !probeHealth.ApplyDamage(blockedAttack).Applied
             && probeHealth.CurrentHealth == 100, "A blocked contact cannot retry the same attack ID later.");
-        Check("new_attack_after_expiry_applies_normally", probeHealth.ApplyDamage(
+        Check("new_attack_after_deactivation_applies_normally", probeHealth.ApplyDamage(
             JujutsuDuel.Prototype.AttackContext.Create(attacker.transform, JujutsuDuel.Prototype.AttackKind.BasicPunch, 5, Vector3.forward)).Applied
             && probeHealth.CurrentHealth == 95 && damageEvents == 1 && changedEvents == 1, "Normal damage resumes.");
-        Check("cooldown_prevents_early_reactivation", !probeDefense.TryActivate(), "No infinite uptime.");
+        Check("cooldown_prevents_early_reactivation", !probeDefense.TryActivate(), "No queued reactivation.");
         foreach (string mode in new[] { "legacy", "missing-owner", "self" })
         {
             var actor = Fixture(mode);
@@ -188,12 +188,16 @@ System.Collections.IEnumerator Verify()
             "Actual CleaveAttack windup and nearest-target geometry reached the player.");
         UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath("Logs/Infinity-active.png"));
         while (Time.time < activatedNear + 2.15f) yield return null;
-        Check("real_default_two_second_duration_ends", !defense.IsActive && !line.enabled && energy.CurrentEnergy == 90,
-            "Holding C does not extend the paid window.");
+        Check("real_defense_persists_beyond_two_seconds", defense.IsActive && line.enabled && energy.CurrentEnergy == 90,
+            "Holding C does not toggle again or incur upkeep.");
+        Keys(); yield return null;
+        Keys(UnityEngine.InputSystem.Key.C); yield return null;
+        Check("real_second_c_disables_defense", !defense.IsActive && !line.enabled && energy.CurrentEnergy == 90,
+            "A new press toggles off without an energy charge.");
         started = enemyPunch.TryPunch();
         yield return new WaitForSeconds(0.45f);
-        Check("same_enemy_punch_damages_after_expiry", started && health.CurrentHealth == 80 && realHits == 1,
-            "The same reachable target is vulnerable outside the defense window.");
+        Check("same_enemy_punch_damages_after_deactivation", started && health.CurrentHealth == 80 && realHits == 1,
+            "The same reachable target is vulnerable with defense off.");
         Keys(); yield return null;
         Keys(UnityEngine.InputSystem.Key.C); yield return null;
         Check("real_c_in_cooldown_has_no_cost", !defense.IsActive && energy.CurrentEnergy == 90, "No input reservation.");

@@ -57,6 +57,7 @@ namespace JujutsuDuel.Prototype
 
         private void LateUpdate()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (!IsAttacking)
             {
                 return;
@@ -91,7 +92,7 @@ namespace JujutsuDuel.Prototype
             {
                 var target = candidate.GetComponentInParent<Health>();
                 if (target == null || !target.isActiveAndEnabled || target.IsDefeated || target.IsDamageStopped
-                    || target.transform.root == transform.root)
+                    || target.transform.root == transform.root || target.IsFriendlySummonOf(transform))
                 {
                     continue;
                 }

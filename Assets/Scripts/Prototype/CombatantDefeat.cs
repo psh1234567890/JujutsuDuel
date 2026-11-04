@@ -43,7 +43,7 @@ namespace JujutsuDuel.Prototype
         {
             IsStopped = true;
             // Deactivate before deferred destruction: no later Update can resolve an owned attack.
-            foreach (var orb in FindObjectsByType<SpellOrb>(FindObjectsSortMode.None))
+            foreach (var orb in FindObjectsByType<SpellOrb>())
             {
                 if (orb.Owner == transform)
                 {
@@ -52,7 +52,7 @@ namespace JujutsuDuel.Prototype
                 }
             }
 
-            foreach (var area in FindObjectsByType<RemoteMurasaki>(FindObjectsSortMode.None))
+            foreach (var area in FindObjectsByType<RemoteMurasaki>())
             {
                 if (area.Owner == transform)
                 {
@@ -65,6 +65,7 @@ namespace JujutsuDuel.Prototype
             Stop<PracticeOpponent>();
             Stop<PlayerMotor>();
             Stop<PunchAttack>();
+            Stop<BlackFlashPunch>();
             Stop<HeldSpell>();
             Stop<MurasakiSpell>();
             Stop<DismantleAttack>();

@@ -44,7 +44,7 @@ namespace JujutsuDuel.Prototype
 
             if (statusLabel != null)
             {
-                statusLabel.text = energy.CurrentEnergy == 0 ? "ENERGY EMPTY" : "CURSED ENERGY";
+                statusLabel.text = energy.CurrentEnergy == 0 ? "주력 소진" : "주력";
                 statusLabel.color = new Color(0.94f, 0.97f, 1f);
             }
         }
@@ -53,7 +53,7 @@ namespace JujutsuDuel.Prototype
         {
             if (statusLabel != null)
             {
-                statusLabel.text = "NEED ENERGY";
+                statusLabel.text = "주력이 부족합니다";
                 statusLabel.color = new Color(1f, 0.7f, 0.25f);
             }
         }

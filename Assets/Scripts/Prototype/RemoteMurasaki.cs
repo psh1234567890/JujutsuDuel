@@ -55,6 +55,7 @@ namespace JujutsuDuel.Prototype
 
         private void Update()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (!initialized || cancelled)
             {
                 return;
@@ -102,7 +103,7 @@ namespace JujutsuDuel.Prototype
 
                 var target = collider.GetComponentInParent<Health>();
                 if (target == null || !target.isActiveAndEnabled || target.IsDefeated
-                    || target.transform.IsChildOf(owner) || !affected.Add(target))
+                    || target.transform.IsChildOf(owner) || target.IsFriendlySummonOf(owner) || !affected.Add(target))
                 {
                     continue;
                 }

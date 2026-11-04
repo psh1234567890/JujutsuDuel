@@ -76,6 +76,7 @@ namespace JujutsuDuel.Prototype
 
         private void Update()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (!active)
             {
                 return;

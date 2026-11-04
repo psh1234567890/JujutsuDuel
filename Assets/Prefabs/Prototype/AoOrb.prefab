@@ -152,6 +152,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5537284975195070040}
   - component: {fileID: 3494160970936431334}
+  - component: {fileID: 7488021733657135748}
   m_Layer: 0
   m_Name: AoOrb
   m_TagString: Untagged
@@ -201,6 +202,23 @@ MonoBehaviour:
   fusionContactRadius: 0.6
   fusionRange: {fileID: 2220688882065794563}
   remoteFusionPrefab: {fileID: 0}
+--- !u!114 &7488021733657135748
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4096827203494203108}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c13825904ffe0ad4fa61c6079eefcf19, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.SpellVisualFeedback
+  feedbackMaterial: {fileID: 2100000, guid: 8dec4e2628611774fa0878a4f14b2173, type: 2}
+  trailSeconds: 0.14
+  trailWidth: 0.16319999
+  pulseAmount: 0.035
+  launchRingSeconds: 0.12
 --- !u!1 &7745715871119499874
 GameObject:
   m_ObjectHideFlags: 0

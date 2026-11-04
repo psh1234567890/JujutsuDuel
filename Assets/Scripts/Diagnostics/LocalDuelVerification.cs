@@ -1,0 +1,600 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || JUJUTSU_LOCAL_QA
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using JujutsuDuel.Prototype;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+
+namespace JujutsuDuel.Diagnostics
+{
+    // Explicit opt-in only. Normal Play and ordinary executable launches do not
+    // create this runner, inject input, stage damage, or quit the application.
+    public sealed class LocalDuelVerification : MonoBehaviour
+    {
+        [Serializable] public sealed class Check { public string name; public bool passed; public string detail; }
+        [Serializable] public sealed class Report
+        {
+            public bool completed, passed;
+            public int errors, framesAdvanced;
+            public string scene, failure;
+            public List<Check> checks;
+        }
+        private readonly List<Check> checks = new List<Check>();
+        private DuelVerificationInput devices;
+        private Keyboard keyboard => devices.TestKeyboard;
+        private Mouse mouse => devices.TestMouse;
+        private string output;
+        private bool quit, completed, checkSukunaMotion, checkMahoraga;
+        private int errors, firstFrame;
+        private float deadline;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void InstallStandalone()
+        {
+            if (Application.isEditor) return;
+            const string summonPrefix = "--mahoraga-qa=";
+            var summonArgument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(summonPrefix, StringComparison.Ordinal));
+            if (summonArgument != null)
+            {
+                Begin(summonArgument.Substring(summonPrefix.Length), true, true, true);
+                return;
+            }
+            const string motionPrefix = "--sukuna-motion-qa=";
+            var motionArgument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(motionPrefix, StringComparison.Ordinal));
+            if (motionArgument != null)
+            {
+                Begin(motionArgument.Substring(motionPrefix.Length), true, true);
+                return;
+            }
+            const string prefix = "--local-duel-qa=";
+            var argument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(prefix, StringComparison.Ordinal));
+            if (argument != null) Begin(argument.Substring(prefix.Length), true);
+        }
+
+        public static void Begin(string path, bool quitWhenDone, bool checkSukunaMotion = false, bool checkMahoraga = false)
+        {
+            var host = new GameObject("Opt-in Local Duel verification");
+            DontDestroyOnLoad(host);
+            var runner = host.AddComponent<LocalDuelVerification>();
+            runner.output = Path.GetFullPath(path);
+            runner.quit = quitWhenDone;
+            runner.checkSukunaMotion = checkSukunaMotion;
+            runner.checkMahoraga = checkMahoraga;
+            Directory.CreateDirectory(Path.GetDirectoryName(runner.output));
+            runner.devices = new DuelVerificationInput();
+            runner.firstFrame = Time.frameCount; runner.deadline = Time.realtimeSinceStartup + 90f;
+            Application.logMessageReceived += runner.OnLog;
+            runner.StartCoroutine(runner.Run());
+        }
+
+        private void OnLog(string message, string stack, LogType type)
+        {
+            if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert) errors++;
+        }
+        private void Update()
+        {
+            if (!completed && output != null && Time.realtimeSinceStartup > deadline)
+            {
+                StopAllCoroutines(); Finish(false, "Verification timed out; see console for the interrupted step.");
+            }
+        }
+        private void CheckThat(string name, bool passed, object detail = null)
+        {
+            checks.Add(new Check { name = name, passed = passed, detail = detail?.ToString() ?? "" });
+        }
+        private void Input(Key[] keys = null, bool click = false, Vector2? position = null)
+        {
+            keyboard.MakeCurrent(); mouse.MakeCurrent();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys ?? Array.Empty<Key>()));
+            var state = new MouseState { position = position ?? new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) };
+            if (click) state = state.WithButton(MouseButton.Left);
+            InputSystem.QueueStateEvent(mouse, state);
+        }
+        private IEnumerator KeyPress(Key key)
+        {
+            Input(new[] { key }); yield return null; yield return null;
+            Input(); yield return null; yield return null;
+        }
+        private IEnumerator ClickButton(UnityEngine.UI.Button button, Key[] heldKeys = null)
+        {
+            Vector2 point = RectTransformUtility.WorldToScreenPoint(null, button.GetComponent<RectTransform>().position);
+            Input(heldKeys, position: point); yield return null; yield return null;
+            Input(heldKeys, true, point); yield return null; yield return null;
+            Input(heldKeys, false, point); yield return null; yield return null;
+        }
+        private IEnumerator WaitScene(string path)
+        {
+            float end = Time.realtimeSinceStartup + 12f;
+            while (SceneManager.GetActiveScene().path != path && Time.realtimeSinceStartup < end) yield return null;
+            CheckThat("Loaded " + Path.GetFileNameWithoutExtension(path), SceneManager.GetActiveScene().path == path);
+            yield return null; yield return null;
+        }
+        private IEnumerator WaitReplacement(Health previous)
+        {
+            float end = Time.realtimeSinceStartup + 12f;
+            while (previous != null && Time.realtimeSinceStartup < end) yield return null;
+            CheckThat("Old round destroyed on reload", previous == null);
+            yield return null; yield return null; yield return null;
+        }
+        private static LocalDuelNavigation Nav() { return FindAnyObjectByType<LocalDuelNavigation>(); }
+        private static GojoSpellHands Hands() { return FindAnyObjectByType<GojoSpellHands>(); }
+        private void QuietOpponent() { Nav().opponent.GetComponent<PracticeOpponent>().SetPassive(true); }
+        private void Fresh(CombatCharacter character)
+        {
+            var nav = Nav();
+            CheckThat(character + " actual input loadout", nav.player.GetComponent<PlayerInputReader>().Character == character);
+            CheckThat("Fresh HP and energy", nav.player.CurrentHealth == 100 && nav.opponent.CurrentHealth == 100
+                && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 1000);
+            CheckThat("Fresh result and pause", nav.duel.Outcome == DuelOutcome.Fighting && !nav.controls.IsPaused
+                && Mathf.Approximately(Time.timeScale, 1f) && !AudioListener.pause);
+            CheckThat("No old spell or area survived", FindObjectsByType<SpellOrb>().Length == 0 && FindObjectsByType<RemoteMurasaki>().Length == 0);
+            CheckThat("No buffered or active punch survived", !nav.player.GetComponent<PunchAttack>().IsAttacking
+                && !nav.player.GetComponent<GojoTwoHitCombo>().FollowupBuffered);
+            CheckThat("Player humanoid and combat graph", nav.player.GetComponentInChildren<GojoTwoHitMotion>().GraphReady
+                && nav.player.GetComponentInChildren<Animator>().avatar.isHuman);
+            CheckThat("Opponent humanoid and combat graph", nav.opponent.GetComponentInChildren<GojoMotionPresenter>().GraphReady);
+        }
+        private static void Place(Transform actor, Vector3 position, Vector3 direction)
+        {
+            var controller = actor.GetComponent<CharacterController>();
+            controller.enabled = false; actor.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
+            controller.enabled = true; Physics.SyncTransforms();
+        }
+        private Vector2 StageAim(float distance)
+        {
+            var nav = Nav();
+            Place(nav.player.transform, new Vector3(0f, 0f, -2f), Vector3.forward);
+            Place(nav.opponent.transform, new Vector3(0f, 0f, -2f + distance), Vector3.back);
+            return Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
+        }
+        private IEnumerator Snapshot(string name)
+        {
+            yield return null; yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(output), name + ".png"));
+            yield return null; yield return null;
+        }
+
+        private IEnumerator VerifySukunaPunches()
+        {
+            var nav = Nav();
+            var combo = nav.player.GetComponent<GojoTwoHitCombo>();
+            var motion = nav.player.GetComponentInChildren<GojoTwoHitMotion>();
+            var punch = nav.player.GetComponent<PunchAttack>();
+            var energy = nav.player.GetComponent<CursedEnergy>();
+            Input(new[] { Key.W });
+            yield return new WaitForSecondsRealtime(0.15f);
+            CheckThat("Sukuna uses own moving walk clip", motion.walk.name == "Sukuna_Walk"
+                && motion.WalkSourceTime > 0f && motion.DisplayWalkRate != 0f);
+            Input(); yield return null; yield return null;
+            Input(position: StageAim(1.35f)); yield return null; yield return null;
+            var aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
+            int hp = nav.opponent.CurrentHealth;
+            int ce = energy.CurrentEnergy;
+            Input(click: true, position: aim); yield return null; yield return null;
+            CheckThat("Sukuna left click plays own jab", combo.CurrentClip.name == "Sukuna_LeftJab"
+                && motion.VisibleStage == 0 && punch.IsAttacking);
+            Input(position: aim); yield return null; yield return null;
+            Input(click: true, position: aim); yield return null; yield return null;
+            Input(position: aim);
+            yield return new WaitUntil(() => combo.Stage == 1 || !punch.IsAttacking);
+            CheckThat("Buffered click plays own right straight", combo.Stage == 1
+                && combo.CurrentClip.name == "Sukuna_RightStraight");
+            yield return new WaitUntil(() => !punch.IsAttacking);
+            CheckThat("Sukuna combo applies two basic hits and costs no energy",
+                nav.opponent.CurrentHealth == hp - 40 && energy.CurrentEnergy == ce);
+
+            Input(position: StageAim(1.35f)); yield return null; yield return null;
+            aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
+            Input(new[] { Key.LeftShift }, true, aim); yield return null; yield return null;
+            CheckThat("Shift click uses own heavy straight",
+                punch.IsEmpowered && combo.CurrentClip.name == "Sukuna_HeavyRight" && !motion.VisibleHook);
+            Input(position: aim); yield return new WaitUntil(() => !punch.IsAttacking);
+            CheckThat("Heavy straight preserves damage and cost",
+                nav.opponent.CurrentHealth == hp - 75 && energy.CurrentEnergy == ce - 20);
+
+            Input(position: StageAim(1.35f)); yield return null; yield return null;
+            aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
+            float hookImpact = -1f;
+            nav.opponent.Damaged += result => hookImpact = combo.SourceTime;
+            Input(new[] { Key.LeftCtrl }, true, aim); yield return null; yield return null;
+            CheckThat("Ctrl click uses the alternate heavy hook",
+                punch.IsEmpowered && combo.CurrentClip.name == "Sukuna_HeavyHook" && motion.VisibleHook);
+            Input(position: aim);
+            yield return new WaitUntil(() => !punch.IsAttacking || punch.AttackElapsed >= punch.WindupDuration - 0.07f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(output), "sukuna-hook.png"));
+            yield return new WaitUntil(() => !punch.IsAttacking || punch.HasResolvedImpact);
+            CheckThat("Hook hit follows its clip contact and spends one heavy cost",
+                Mathf.Abs(hookImpact - combo.hookContact * combo.empoweredHook.length) < 0.12f
+                && nav.opponent.CurrentHealth == 0 && energy.CurrentEnergy == ce - 40);
+        }
+
+        private IEnumerator VerifyReactions(Health target)
+        {
+            var reaction = target.GetComponentInChildren<SukunaHitMotion>();
+            CheckThat("Sukuna has three hit clips", reaction != null && reaction.bodyHit != null
+                && reaction.headHit != null && reaction.bigHeadHit != null);
+            if (reaction == null) yield break;
+            var kinds = new[] { AttackKind.BasicPunch, AttackKind.EmpoweredPunch, AttackKind.BlackFlash };
+            var clips = new[] { reaction.bodyHit, reaction.headHit, reaction.bigHeadHit };
+            var animator = reaction.GetComponent<Animator>();
+            var head = animator.GetBoneTransform(HumanBodyBones.Head);
+            foreach (int i in Enumerable.Range(0, kinds.Length))
+            {
+                Quaternion before = head.localRotation;
+                target.ApplyDamage(AttackContext.Create(null, kinds[i], 1, Vector3.forward));
+                yield return new WaitForSeconds(0.22f);
+                CheckThat("Sukuna plays " + clips[i].name + " from " + kinds[i],
+                    reaction.ActiveClip == clips[i] && Quaternion.Angle(before, head.localRotation) > 0.5f);
+            }
+            yield return new WaitForSeconds(reaction.bigHeadHit.length);
+            CheckThat("Sukuna returns from hit clip", reaction.ActiveClip == null);
+        }
+
+        private IEnumerator VerifyMahoraga()
+        {
+            var nav = Nav();
+            var summon = nav.player.GetComponent<MahoragaSummon>();
+            if (summon == null)
+            {
+                CheckThat("Sukuna summon installed", false);
+                yield break;
+            }
+            var opponent = nav.opponent.GetComponent<PracticeOpponent>();
+            var energy = nav.player.GetComponent<CursedEnergy>();
+            StageAim(4.3f);
+            yield return KeyPress(Key.C);
+            yield return KeyPress(Key.F);
+            CheckThat("Amplification blocks F summon", summon.Active == null);
+            yield return KeyPress(Key.C);
+            int before = energy.CurrentEnergy;
+            yield return KeyPress(Key.F);
+            var mahoraga = summon.Active;
+            CheckThat("F summons one Mahoraga with 100 HP and spends 200 CE",
+                mahoraga != null && mahoraga.Health.CurrentHealth == 100 && energy.CurrentEnergy == before - 200);
+            if (mahoraga == null) yield break;
+            var body = mahoraga.Health;
+            var wheel = mahoraga.GetComponentInChildren<MahoragaWheelLevelFollow>();
+            var capsule = mahoraga.GetComponent<CharacterController>();
+            CheckThat("Enlarged summon has fitted capsule and wheel placement",
+                Mathf.Abs(capsule.height - 3.2f) < 0.01f && capsule.radius > 0.8f
+                && wheel != null && wheel.placementScale > 1.3f);
+            yield return Snapshot("mahoraga-summoned");
+            yield return KeyPress(Key.F);
+            CheckThat("F cannot spend or spawn twice", summon.Active == mahoraga && energy.CurrentEnergy == before - 200);
+            CheckThat("Owner attacks cannot damage summon", !body.ApplyDamage(
+                AttackContext.Create(nav.player.transform, AttackKind.Cleave, 55, Vector3.forward)).Applied);
+
+            float hitAt = Time.time;
+            var punch = AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back);
+            CheckThat("First punch applies full damage and starts analysis", body.ApplyDamage(punch).ActualDamage == 20
+                && mahoraga.WheelTurns == 0 && mahoraga.AdaptationStatus.Contains("분석"));
+            CheckThat("Duplicate attack cannot speed analysis", !body.ApplyDamage(punch).Applied);
+            yield return new WaitForSeconds(0.68f);
+            CheckThat("Passive regeneration restores damage before any turn",
+                body.CurrentHealth > 80 && mahoraga.WheelTurns == 0, body.CurrentHealth);
+            CheckThat("A repeated punch still lands before adaptation", body.ApplyDamage(
+                AttackContext.Create(nav.opponent.transform, AttackKind.EmpoweredPunch, 20, Vector3.back)).ActualDamage == 20);
+            nav.controls.TrySetPaused(true);
+            int pausedHP = body.CurrentHealth;
+            yield return new WaitForSecondsRealtime(0.35f);
+            CheckThat("Game pause freezes regeneration and adaptation",
+                pausedHP == body.CurrentHealth && mahoraga.WheelTurns == 0);
+            nav.controls.TrySetPaused(false);
+            yield return KeyPress(Key.C);
+            var amplification = nav.player.GetComponent<DomainAmplification>();
+            float pausedAt = Time.time;
+            CheckThat("Amplification pauses the active summon", amplification.IsActive
+                && mahoraga.AdaptationStatus == "적응 일시 정지");
+            CheckThat("Known and new exposures still damage Mahoraga during amplification",
+                body.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back)).ActualDamage == 20
+                && body.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.Aka, 25, Vector3.back)).ActualDamage == 25);
+            int damagedDuringAmplification = body.CurrentHealth;
+            yield return new WaitForSeconds(3.7f);
+            CheckThat("Amplification holds the adaptation clock and wheel while regeneration continues",
+                amplification.IsActive && mahoraga.WheelTurns == 0 && mahoraga.WheelAngle == 0f
+                && body.CurrentHealth > damagedDuringAmplification && mahoraga.AdaptationStatus == "적응 일시 정지",
+                $"HP {damagedDuringAmplification} → {body.CurrentHealth}, turns {mahoraga.WheelTurns}");
+            yield return KeyPress(Key.C);
+            float resumedAt = Time.time;
+            float pausedSeconds = resumedAt - pausedAt;
+            CheckThat("Amplification release resumes the previous analysis", !amplification.IsActive
+                && mahoraga.AdaptationStatus == "물리 타격 분석 중");
+            yield return new WaitUntil(() => mahoraga == null || mahoraga.WheelTurns > 0 || Time.time - hitAt - pausedSeconds >= 3.35f);
+            if (mahoraga == null)
+            {
+                CheckThat("Mahoraga survives to adapt", false);
+                yield break;
+            }
+            CheckThat("Repeat accelerates first turn and adaptation restores full HP",
+                mahoraga.WheelTurns == 1 && Time.time - hitAt - pausedSeconds < 3.35f
+                && Time.time - resumedAt > 1.1f && body.CurrentHealth == 100, Time.time - resumedAt);
+            yield return new WaitForSeconds(0.14f);
+            yield return new WaitForEndOfFrame();
+            CheckThat("Existing wheel rotates visibly and stays horizontal",
+                wheel != null && mahoraga.WheelAngle > 5f && mahoraga.WheelAngle < 45f
+                && Vector3.Dot(wheel.transform.forward, Vector3.up) > 0.99f
+                && Mathf.Abs(Mathf.DeltaAngle(mahoraga.WheelAngle,
+                    Vector3.SignedAngle(wheel.character.forward, wheel.transform.up, Vector3.up))) < 1f);
+            yield return Snapshot("mahoraga-wheel-turn");
+            CheckThat("First adaptation resists the observed attack",
+                body.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back)).ActualDamage == 6);
+            CheckThat("New phenomenon still does full damage",
+                body.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.Aka, 25, Vector3.back)).ActualDamage == 25);
+            float cap = Time.time + 5f;
+            yield return new WaitUntil(() => mahoraga == null || mahoraga.WheelTurns > 1 || Time.time >= cap);
+            CheckThat("Further analysis continues after first adaptation", mahoraga != null && mahoraga.WheelTurns >= 2);
+            CheckThat("Second stage can fully counter the observed attack", !body.ApplyDamage(
+                AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back)).Applied);
+            CheckThat("Summon attacks Gojo using existing round health", nav.opponent.CurrentHealth < 100, nav.opponent.CurrentHealth);
+            opponent.SetPassive(false);
+            yield return new WaitForSeconds(1.3f);
+            Vector3 desired = Vector3.ProjectOnPlane(mahoraga.transform.position - nav.opponent.transform.position, Vector3.up);
+            CheckThat("Gojo AI can prioritize the summon", desired.sqrMagnitude < 0.001f
+                || Vector3.Dot(nav.opponent.transform.forward, desired.normalized) > 0.8f);
+            body.ApplyDamage(100);
+            yield return new WaitForSeconds(0.2f);
+            CheckThat("Lethal damage dismisses without regeneration or ending the duel", summon.Active == null
+                && nav.duel.Outcome == DuelOutcome.Fighting);
+            int afterDismissal = energy.CurrentEnergy;
+            yield return KeyPress(Key.F);
+            CheckThat("Used summon cannot be recalled in the round", summon.Active == null
+                && energy.CurrentEnergy == afterDismissal);
+
+            var old = nav.player;
+            nav.controls.TrySetPaused(true);
+            nav.controls.RestartButton.onClick.Invoke();
+            yield return WaitReplacement(old);
+            nav = Nav(); QuietOpponent();
+            StageAim(1.4f);
+            Input(); yield return null; yield return null;
+            yield return KeyPress(Key.F);
+            summon = nav.player.GetComponent<MahoragaSummon>();
+            CheckThat("New round restores a fresh summon", summon.Active != null
+                && summon.Active.Health.CurrentHealth == 100 && summon.Active.WheelTurns == 0);
+            var next = summon.Active;
+            if (next == null) yield break;
+            float summonedAt = Time.time;
+            var infinity = nav.opponent.GetComponent<InfinityDefense>();
+            infinity.enabled = true;
+            var damages = new HashSet<int>();
+            nav.opponent.Damaged += result =>
+            {
+                if (result.Attack.Kind == AttackKind.MahoragaStrike) damages.Add(result.Attack.RequestedDamage);
+            };
+            CheckThat("Fixture enables Gojo Infinity", infinity.TryActivate());
+            float contactDeadline = Time.time + 2.3f;
+            yield return new WaitUntil(() => next.AdaptationStatus.Contains("무하한") || Time.time >= contactDeadline);
+            CheckThat("Infinity initially blocks the summon and starts analysis", nav.opponent.CurrentHealth == 100
+                && next.AdaptationStatus == "무하한 분석 중" && !next.BypassesInfinity);
+            var warning = next.GetComponentsInChildren<LineRenderer>(true).Single(line => line.name == "Slam warning");
+            float slamDeadline = Time.time + 3f;
+            yield return new WaitUntil(() => warning.enabled || Time.time >= slamDeadline);
+            CheckThat("Slam displays a warning before applying damage", warning.enabled && !damages.Contains(16));
+            float slamStarted = Time.time;
+            yield return Snapshot("mahoraga-slam-warning");
+            yield return new WaitUntil(() => !warning.enabled || Time.time - slamStarted > 1.35f);
+            CheckThat("Slam clears its warning at the descending hands and Infinity blocks the hit",
+                !damages.Contains(16) && !warning.enabled && Mathf.Abs(Time.time - slamStarted - 35f / 30f) < 0.11f,
+                Time.time - slamStarted);
+            var mahoragaAnimator = next.GetComponentInChildren<Animator>();
+            var strikeClips = mahoragaAnimator.runtimeAnimatorController.animationClips;
+            CheckThat("Right slash and left swing use trimmed combat clips",
+                strikeClips.Any(c => c.name == "Mahoraga_CombatSlash" && Mathf.Abs(c.length - 1.2f) < 0.001f)
+                && strikeClips.Any(c => c.name == "Mahoraga_CombatSwing" && Mathf.Abs(c.length - 2.1f) < 0.001f));
+            int slamState = Animator.StringToHash("02_TwoHandSlam");
+            yield return new WaitUntil(() => mahoragaAnimator.GetCurrentAnimatorStateInfo(0).shortNameHash != slamState
+                || Time.time - slamStarted > 2.05f);
+            CheckThat("Slam exits after recovery without its idle tail",
+                mahoragaAnimator.GetCurrentAnimatorStateInfo(0).shortNameHash != slamState
+                && Time.time - slamStarted < 1.95f, Time.time - slamStarted);
+            float adaptDeadline = Time.time + 6.5f;
+            yield return new WaitUntil(() => next.BypassesInfinity || Time.time >= adaptDeadline);
+            CheckThat("Infinity adaptation can bypass a defense still active beyond its old deadline",
+                next.BypassesInfinity && infinity.IsActive
+                && nav.opponent.ApplyDamage(AttackContext.Create(next.transform, AttackKind.MahoragaStrike, 1, Vector3.forward)).Applied);
+            while (summon.Active != null && Time.time - summonedAt < 16f)
+            {
+                if (nav.opponent.CurrentHealth < 55) nav.opponent.Heal(nav.opponent.MaximumHealth);
+                yield return null;
+            }
+            CheckThat("All three moves apply their assigned damage", damages.Contains(10) && damages.Contains(16)
+                && damages.Contains(8), string.Join(", ", damages));
+            CheckThat("Summon remains active past its old lifetime", summon.Active == next
+                && nav.duel.Outcome == DuelOutcome.Fighting);
+        }
+        private IEnumerator Run()
+        {
+            Input(); yield return null; yield return null;
+            CheckThat("Selection has no running combat", FindAnyObjectByType<PlayerInputReader>() == null);
+            yield return Snapshot("selection");
+            var menu = FindAnyObjectByType<LocalDuelMenu>();
+            CheckThat("Both selection buttons wired", menu != null && menu.gojoButton != null && menu.sukunaButton != null);
+            // Hold the click and Q across the scene transition.
+            Input(new[] { Key.Q }, true); yield return null;
+            menu.gojoButton.onClick.Invoke();
+            CheckThat("Duplicate start rejected", menu.IsLoading && !menu.TryStart(CombatCharacter.Sukuna));
+            yield return WaitScene(LocalDuelMenu.GojoScene);
+            var nav = Nav(); QuietOpponent();
+            CheckThat("Selection click and Q do not leak", nav.player.GetComponent<GojoTwoHitCombo>().StartedAttacks == 0
+                && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 1000 && Hands().ao.State == SpellState.Empty
+                && PracticeSessionControls.BlocksInput(nav.player));
+            Input(); yield return null; yield return null; yield return null;
+            Fresh(CombatCharacter.Gojo);
+            var ai = nav.opponent.GetComponent<PracticeOpponent>();
+            Vector3 initial = nav.opponent.transform.position;
+            ai.SetPassive(false); yield return new WaitForSecondsRealtime(1.4f);
+            CheckThat("Existing opponent AI advances", Vector3.Distance(initial, ai.transform.position) > 0.1f);
+            ai.SetPassive(true);
+            Input(position: StageAim(5f)); yield return null; yield return null;
+            yield return Snapshot("gojo-duel");
+            yield return KeyPress(Key.Q); yield return KeyPress(Key.E);
+            var hands = Hands();
+            CheckThat("Gojo Q and E create both held ingredients", hands.ao.State == SpellState.Holding
+                && hands.aka.State == SpellState.Holding && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 950);
+            yield return KeyPress(Key.F);
+            CheckThat("Gojo F combines Purple", hands.murasaki.State == SpellState.Holding);
+            CheckThat("Held fusion staged for restart", hands.murasaki.State == SpellState.Holding
+                && FindObjectsByType<SpellOrb>().Length == 1);
+            var gojoInfinity = nav.player.GetComponent<InfinityDefense>();
+            yield return KeyPress(Key.C);
+            yield return new WaitForSeconds(2.25f);
+            CheckThat("Gojo C keeps Infinity active without upkeep",
+                gojoInfinity.IsActive && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 940);
+            yield return KeyPress(Key.C);
+            CheckThat("Gojo C turns Infinity off without spending",
+                !gojoInfinity.IsActive && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 940);
+            nav.controls.TrySetPaused(true);
+            int energyBefore = nav.player.GetComponent<CursedEnergy>().CurrentEnergy;
+            yield return KeyPress(Key.E);
+            CheckThat("Pause blocks spell input", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == energyBefore);
+            yield return Snapshot("gojo-pause");
+            var previous = nav.player;
+            nav.controls.RestartButton.onClick.Invoke();
+            yield return WaitReplacement(previous);
+            QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
+            nav = Nav(); Input(position: StageAim(10f)); yield return null; yield return null;
+            yield return KeyPress(Key.Q); yield return KeyPress(Key.Q); yield return KeyPress(Key.E);
+            hands = Hands();
+            CheckThat("Held Aka and active Ao staged for restart", hands.aka.State == SpellState.Holding
+                && (hands.ao.State == SpellState.Flying || hands.ao.State == SpellState.Persistent)
+                && FindObjectsByType<SpellOrb>().Length == 2,
+                hands.ao.State + "/" + hands.aka.State);
+            nav.controls.TrySetPaused(true); previous = nav.player;
+            nav.controls.RestartButton.onClick.Invoke(); yield return WaitReplacement(previous);
+            QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
+            nav = Nav();
+            var combo = nav.player.GetComponent<GojoTwoHitCombo>();
+            combo.RequestPunch(); combo.RequestPunch();
+            CheckThat("Buffered two-hit chain staged", combo.FollowupBuffered);
+            nav.controls.TrySetPaused(true); previous = nav.player;
+            nav.controls.RestartButton.onClick.Invoke(); yield return WaitReplacement(previous);
+            QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
+            nav = Nav(); nav.opponent.ApplyDamage(1000); yield return null; yield return null;
+            CheckThat("Victory latches and blocks combat", nav.duel.Outcome == DuelOutcome.Victory
+                && !nav.player.GetComponent<PlayerInputReader>().enabled && nav.player.IsDamageStopped);
+            yield return Snapshot("gojo-victory");
+            previous = nav.player; nav.rematchButton.onClick.Invoke(); yield return WaitReplacement(previous);
+            QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
+            nav = Nav(); nav.player.ApplyDamage(1000); yield return null; yield return null;
+            CheckThat("Defeat latches", nav.duel.Outcome == DuelOutcome.Defeat);
+            previous = nav.player; yield return KeyPress(Key.R); yield return WaitReplacement(previous);
+            QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
+            nav = Nav(); nav.player.ApplyDamage(1000); nav.opponent.ApplyDamage(1000); yield return null; yield return null;
+            CheckThat("Same-frame double KO draws", nav.duel.Outcome == DuelOutcome.Draw);
+            nav.resultReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);
+            CheckThat("Result return clears combat and time", FindAnyObjectByType<Health>() == null
+                && FindObjectsByType<SpellOrb>().Length == 0 && Mathf.Approximately(Time.timeScale, 1f) && !AudioListener.pause);
+
+            menu = FindAnyObjectByType<LocalDuelMenu>();
+            yield return ClickButton(menu.sukunaButton, new[] { Key.Q });
+            yield return WaitScene(LocalDuelMenu.SukunaScene);
+            nav = Nav(); QuietOpponent();
+            CheckThat("Sukuna selection input does not leak", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 1000
+                && !nav.player.GetComponent<DismantleAttack>().HasActiveShots && !nav.player.GetComponent<PunchAttack>().IsAttacking);
+            Input(); yield return null; yield return null; yield return null; Fresh(CombatCharacter.Sukuna);
+            if (checkSukunaMotion) yield return VerifyReactions(nav.player);
+            CheckThat("Sukuna HUD has no Gojo technique instructions", FindObjectsByType<TMP_Text>()
+                .Where(t => t.name == "Ao State" || t.name == "Aka State" || t.name == "Purple State")
+                .All(t => !t.text.Contains("AO ") && !t.text.Contains("AKA ") && !t.text.Contains("PURPLE")));
+            Input(position: StageAim(4f)); yield return null; yield return null;
+            // Keep the explicit target position while injecting keyboard state.
+            var aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
+            Input(new[] { Key.Q }, position: aim); yield return null; yield return null;
+            CheckThat("Sukuna Q spends 15 CE", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 985);
+            var shots = FindObjectsByType<SpellOrb>();
+            CheckThat("Dismantle flight remains invisible", shots.All(s => s.GetComponentsInChildren<Renderer>(true).Length == 0
+                && s.GetComponentsInChildren<Light>(true).Length == 0 && s.GetComponentsInChildren<AudioSource>(true).Length == 0));
+            Input(position: aim); yield return new WaitForSecondsRealtime(0.35f);
+            CheckThat("Dismantle deals existing 30 damage", nav.opponent.CurrentHealth == 70, nav.opponent.CurrentHealth);
+            Input(position: StageAim(1.35f)); yield return null; yield return null;
+            aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
+            Input(new[] { Key.E }, position: aim); yield return null; yield return null;
+            Input(position: aim); yield return new WaitForSecondsRealtime(0.3f);
+            CheckThat("Cleave deals 55 damage for 25 CE", nav.opponent.CurrentHealth == 15
+                && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 960, nav.opponent.CurrentHealth);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return KeyPress(Key.C);
+            var amplification = nav.player.GetComponent<DomainAmplification>();
+            CheckThat("Sukuna C activates amplification", amplification.IsActive);
+            yield return KeyPress(Key.Q);
+            CheckThat("Amplification blocks Dismantle", !nav.player.GetComponent<DismantleAttack>().HasActiveShots);
+            yield return KeyPress(Key.C);
+            CheckThat("Sukuna C deactivates amplification", !amplification.IsActive);
+            energyBefore = nav.player.GetComponent<CursedEnergy>().CurrentEnergy;
+            if (nav.player.GetComponent<MahoragaSummon>() == null)
+            {
+                yield return KeyPress(Key.F);
+                CheckThat("Sukuna F does not invoke Gojo fusion", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == energyBefore
+                    && FindAnyObjectByType<GojoSpellHands>() == null);
+            }
+            Input(position: StageAim(5f)); yield return null; yield return null;
+            yield return Snapshot("sukuna-duel");
+            var beforeAttacks = nav.player.GetComponent<GojoTwoHitCombo>().StartedAttacks;
+            Input(click: true); yield return null; yield return null; Input(); yield return null;
+            CheckThat("Sukuna basic punch reaches existing combo", nav.player.GetComponent<GojoTwoHitCombo>().StartedAttacks == beforeAttacks + 1);
+            nav.controls.TrySetPaused(true); yield return Snapshot("sukuna-pause");
+            nav.pauseReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);
+            CheckThat("Paused return restores time, audio and clears attacks", Mathf.Approximately(Time.timeScale, 1f)
+                && !AudioListener.pause && FindAnyObjectByType<Health>() == null && FindObjectsByType<SpellOrb>().Length == 0);
+            menu = FindAnyObjectByType<LocalDuelMenu>(); menu.gojoButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.GojoScene);
+            QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
+            nav = Nav();
+            CheckThat("Switching back restores Gojo spells", Hands() != null && Hands().ao.isActiveAndEnabled
+                && nav.player.GetComponent<InfinityDefense>().isActiveAndEnabled);
+            if (checkSukunaMotion) yield return VerifyReactions(nav.opponent);
+            nav.controls.TrySetPaused(true); nav.pauseReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);
+            if (checkSukunaMotion)
+            {
+                FindAnyObjectByType<LocalDuelMenu>().sukunaButton.onClick.Invoke();
+                yield return WaitScene(LocalDuelMenu.SukunaScene);
+                QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Sukuna);
+                yield return VerifySukunaPunches();
+            }
+            if (checkMahoraga)
+            {
+                yield return null; yield return null;
+                Nav().resultReturnButton.onClick.Invoke();
+                yield return WaitScene(LocalDuelMenu.SelectionScene);
+                FindAnyObjectByType<LocalDuelMenu>().sukunaButton.onClick.Invoke();
+                yield return WaitScene(LocalDuelMenu.SukunaScene);
+                QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Sukuna);
+                yield return VerifyMahoraga();
+            }
+            CheckThat("Frame loop advanced throughout", Time.frameCount - firstFrame > 100, Time.frameCount - firstFrame);
+            Finish(true, null);
+        }
+
+        private void Finish(bool finished, string failure)
+        {
+            completed = true;
+            Application.logMessageReceived -= OnLog;
+            RestoreInput();
+            bool passed = finished && errors == 0 && checks.All(c => c.passed);
+            File.WriteAllText(output, JsonUtility.ToJson(new Report { completed = finished, passed = passed,
+                errors = errors, framesAdvanced = Time.frameCount - firstFrame, scene = SceneManager.GetActiveScene().path,
+                failure = failure, checks = checks }, true));
+            Debug.Log("LOCAL_DUEL_QA: " + checks.Count + " checks; passed=" + passed + "; " + output);
+            if (quit) Application.Quit(passed ? 0 : 1);
+            Destroy(gameObject);
+        }
+
+        private void RestoreInput()
+        {
+            devices?.Dispose();
+            devices = null;
+        }
+
+        private void OnDestroy()
+        {
+            Application.logMessageReceived -= OnLog;
+            RestoreInput();
+        }
+    }
+}
+#endif

@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 161815989364153972}
   - component: {fileID: 5645437110112588741}
+  - component: {fileID: 5540376802567279935}
   m_Layer: 0
   m_Name: AkaOrb
   m_TagString: Untagged
@@ -58,6 +59,23 @@ MonoBehaviour:
   fusionContactRadius: 0
   fusionRange: {fileID: 0}
   remoteFusionPrefab: {fileID: 9156583450951680961, guid: c769e9950e57c6b43abcd7a4b4d25a1e, type: 3}
+--- !u!114 &5540376802567279935
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5512092907926727862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c13825904ffe0ad4fa61c6079eefcf19, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.SpellVisualFeedback
+  feedbackMaterial: {fileID: 2100000, guid: 8dec4e2628611774fa0878a4f14b2173, type: 2}
+  trailSeconds: 0.14
+  trailWidth: 0.16319999
+  pulseAmount: 0.035
+  launchRingSeconds: 0.12
 --- !u!1 &8920531819233217950
 GameObject:
   m_ObjectHideFlags: 0

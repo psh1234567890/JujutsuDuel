@@ -123,7 +123,13 @@ System.Collections.IEnumerator Verify()
         yield return Tap(UnityEngine.InputSystem.Key.E);
         Check("punch_recovery_rejects_aka_without_cost", punch.IsAttacking
             && aka.State == JujutsuDuel.Prototype.SpellState.Empty && energy.CurrentEnergy == 100,
-            new { punch.IsAttacking, energy.CurrentEnergy });
+            new { punch.IsAttacking, energy.CurrentEnergy, frame = Time.frameCount, Time.deltaTime,
+                elapsed = punch.AttackElapsed, readerEnabled = reader.enabled,
+                character = new SerializedObject(reader).FindProperty("character").enumValueIndex,
+                testMouseCurrent = UnityEngine.InputSystem.Mouse.current == mouse,
+                testKeyboardCurrent = UnityEngine.InputSystem.Keyboard.current == keyboard,
+                x = mouse.position.ReadValue().x, y = mouse.position.ReadValue().y,
+                insideCamera = camera.pixelRect.Contains(mouse.position.ReadValue()) });
         Mouse(false, aim);
         yield return new WaitForSeconds(0.5f);
 

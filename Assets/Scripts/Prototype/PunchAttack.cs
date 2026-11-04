@@ -24,20 +24,26 @@ namespace JujutsuDuel.Prototype
         private Vector3 fistRestPosition;
         private float startedAt;
         private bool hitResolved;
+        private float activeWindup, activeRecovery;
         private AttackContext attack;
+        private BlackFlashPunch blackFlash;
         private Renderer fistRenderer;
         private MaterialPropertyBlock originalFistProperties;
         private MaterialPropertyBlock empoweredFistProperties;
 
         public bool IsAttacking { get; private set; }
         public bool IsEmpowered { get; private set; }
+        // A combo may continue only after natural completion, never cancellation.
+        public bool LastAttackCompleted { get; private set; }
         // Read-only presentation timing. Hit resolution remains owned by this component.
-        public float WindupDuration => windup;
-        public float RecoveryDuration => recovery;
+        public float WindupDuration => IsAttacking ? activeWindup : windup;
+        public float RecoveryDuration => IsAttacking ? activeRecovery : recovery;
         public float AttackElapsed => IsAttacking ? Mathf.Max(0f, Time.time - startedAt) : 0f;
+        public bool HasResolvedImpact => hitResolved;
 
         private void Awake()
         {
+            blackFlash = GetComponent<BlackFlashPunch>();
             if (fist != null)
             {
                 fistRestPosition = fist.localPosition;
@@ -57,6 +63,15 @@ namespace JujutsuDuel.Prototype
         // Input and future controllers request a punch; this component owns its timing.
         public bool TryPunch(bool empowered = false)
         {
+            return TryPunchTimed(empowered, windup, recovery);
+        }
+
+        // Optional per-start timing; does not change serialized legacy defaults,
+        // damage, cost, blocking rules, range, wall checks or attack identity.
+        public bool TryPunchTimed(bool empowered, float preparation, float returnTime)
+        {
+            if (float.IsNaN(preparation) || float.IsInfinity(preparation) || preparation < 0.01f
+                || float.IsNaN(returnTime) || float.IsInfinity(returnTime) || returnTime < 0.01f) return false;
             if (!isActiveAndEnabled || IsAttacking || (cleaveAttack != null && cleaveAttack.IsAttacking)
                 || (aoSpell != null && aoSpell.State == SpellState.Holding)
                 || (akaSpell != null && akaSpell.State == SpellState.Holding)
@@ -72,12 +87,16 @@ namespace JujutsuDuel.Prototype
             }
 
             IsEmpowered = empowered;
+            LastAttackCompleted = false;
+            activeWindup = preparation;
+            activeRecovery = returnTime;
             attack = AttackContext.Create(transform,
                 empowered ? AttackKind.EmpoweredPunch : AttackKind.BasicPunch,
                 empowered ? empoweredDamage : damage, transform.forward);
             IsAttacking = true;
             startedAt = Time.time;
             hitResolved = false;
+            if (blackFlash != null) blackFlash.BeginPunch(attack.AttackId);
 
             if (fistRenderer != null)
             {
@@ -90,6 +109,7 @@ namespace JujutsuDuel.Prototype
 
         private void LateUpdate()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (!IsAttacking)
             {
                 return;
@@ -97,15 +117,15 @@ namespace JujutsuDuel.Prototype
 
             float elapsed = Time.time - startedAt;
 
-            if (!hitResolved && elapsed >= windup)
+            if (!hitResolved && elapsed >= activeWindup)
             {
                 hitResolved = true;
                 ResolveHit();
             }
 
-            float extension = elapsed <= windup
-                ? elapsed / windup
-                : 1f - (elapsed - windup) / recovery;
+            float extension = elapsed <= activeWindup
+                ? elapsed / activeWindup
+                : 1f - (elapsed - activeWindup) / activeRecovery;
 
             if (fist != null)
             {
@@ -114,10 +134,12 @@ namespace JujutsuDuel.Prototype
                     Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(extension)));
             }
 
-            if (elapsed >= windup + recovery)
+            if (elapsed >= activeWindup + activeRecovery)
             {
                 IsAttacking = false;
                 IsEmpowered = false;
+                LastAttackCompleted = true;
+                if (blackFlash != null) blackFlash.CancelPunch();
                 RestoreFist();
             }
         }
@@ -126,6 +148,7 @@ namespace JujutsuDuel.Prototype
         {
             // Aiming can change during windup; the hit uses the current facing as before.
             attack = attack.WithDirection(transform.forward);
+            if (blackFlash != null) attack = blackFlash.EnhanceImpact(attack);
             Vector3 origin = transform.position + Vector3.up * hitCenter.y;
             Vector3 center = transform.TransformPoint(hitCenter);
             Collider[] colliders = Physics.OverlapSphere(center, hitRadius,
@@ -137,7 +160,7 @@ namespace JujutsuDuel.Prototype
                 Health target = candidate.GetComponentInParent<Health>();
 
                 if (target == null || !target.isActiveAndEnabled
-                    || target.transform.root == transform.root || struckTargets.Contains(target))
+                    || target.transform.root == transform.root || target.IsFriendlySummonOf(transform) || struckTargets.Contains(target))
                 {
                     continue;
                 }
@@ -159,14 +182,22 @@ namespace JujutsuDuel.Prototype
                 }
 
                 struckTargets.Add(target);
-                target.ApplyDamage(attack);
+                DamageResult result = target.ApplyDamage(attack);
+                if (blackFlash != null) blackFlash.ConfirmImpact(result);
             }
         }
 
         private void OnDisable()
         {
+            CancelAttack();
+        }
+
+        public void CancelAttack()
+        {
+            if (blackFlash != null) blackFlash.CancelPunch();
             IsAttacking = false;
             IsEmpowered = false;
+            LastAttackCompleted = false;
             RestoreFist();
         }
 

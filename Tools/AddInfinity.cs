@@ -47,4 +47,4 @@ Reference(reader, "infinityDefense", defense);
 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
 if (!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save scene.");
 Undo.CollapseUndoOperations(group);
-return new { backup, scene = scene.path, selectedCharacter, temporaryKey = "Gojo C", cost = 10, duration = 2f, cooldown = 5f };
+return new { backup, scene = scene.path, selectedCharacter, toggleKey = "Gojo C", cost = 10, cooldown = 5f };

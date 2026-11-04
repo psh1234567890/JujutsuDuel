@@ -19,6 +19,9 @@ namespace JujutsuDuel.Prototype
         private Color restColor;
         private float hitAt;
         private Health health;
+        private Health subscribedHealth;
+        private Transform cachedVisual;
+        private Renderer cachedRenderer;
 
         public int HitCount { get; private set; }
         public bool IsReacting { get; private set; }
@@ -26,25 +29,50 @@ namespace JujutsuDuel.Prototype
         private void Awake()
         {
             health = GetComponent<Health>();
-            if (visual != null)
+            EnsureVisualState();
+        }
+
+        private void EnsureVisualState()
+        {
+            // References may be assigned after Awake or replaced while this component is live.
+            // Restore the previous target before capturing the new target's own rest state.
+            if (cachedVisual != visual)
             {
-                restPosition = visual.localPosition;
+                if (cachedVisual != null) cachedVisual.localPosition = restPosition;
+                cachedVisual = visual;
+                if (cachedVisual != null) restPosition = cachedVisual.localPosition;
             }
 
-            if (bodyRenderer != null)
+            if (cachedRenderer != bodyRenderer
+                || (bodyRenderer != null && (originalProperties == null || flashProperties == null)))
             {
-                originalProperties = new MaterialPropertyBlock();
-                flashProperties = new MaterialPropertyBlock();
-                bodyRenderer.GetPropertyBlock(originalProperties);
-                bodyRenderer.GetPropertyBlock(flashProperties);
-                restColor = originalProperties.HasColor(BaseColor)
-                    ? originalProperties.GetColor(BaseColor)
-                    : bodyRenderer.sharedMaterial.GetColor(BaseColor);
+                if (cachedRenderer != null && originalProperties != null)
+                    cachedRenderer.SetPropertyBlock(originalProperties);
+                cachedRenderer = bodyRenderer;
+                originalProperties = null;
+                flashProperties = null;
+                if (cachedRenderer != null)
+                {
+                    originalProperties = new MaterialPropertyBlock();
+                    flashProperties = new MaterialPropertyBlock();
+                    cachedRenderer.GetPropertyBlock(originalProperties);
+                    cachedRenderer.GetPropertyBlock(flashProperties);
+                    var material = cachedRenderer.sharedMaterial;
+                    restColor = originalProperties.HasColor(BaseColor)
+                        ? originalProperties.GetColor(BaseColor)
+                        : material != null && material.HasProperty(BaseColor)
+                            ? material.GetColor(BaseColor) : Color.white;
+                }
             }
         }
 
         private void OnEnable()
         {
+            UnsubscribeHealth();
+            health = GetComponent<Health>();
+            EnsureVisualState();
+            if (health == null) return;
+            subscribedHealth = health;
             health.Changed += OnHealthChanged;
             health.Damaged += OnDamaged;
             OnHealthChanged();
@@ -52,7 +80,8 @@ namespace JujutsuDuel.Prototype
 
         private void OnHealthChanged()
         {
-            if (health.IsDefeated)
+            EnsureVisualState();
+            if (health != null && health.IsDefeated)
             {
                 RestoreVisual();
 
@@ -66,15 +95,16 @@ namespace JujutsuDuel.Prototype
 
         public bool ReceiveHit(int damage, Vector3 direction)
         {
-            return isActiveAndEnabled && health.ApplyDamage(
+            return isActiveAndEnabled && health != null && health.ApplyDamage(
                 AttackContext.Create(null, AttackKind.Unknown, damage, direction)).Applied;
         }
 
         private void OnDamaged(DamageResult result)
         {
+            EnsureVisualState();
             HitCount++;
 
-            if (health.IsDefeated)
+            if (health == null || health.IsDefeated)
             {
                 return;
             }
@@ -89,6 +119,7 @@ namespace JujutsuDuel.Prototype
 
         private void Update()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (!IsReacting)
             {
                 return;
@@ -107,6 +138,7 @@ namespace JujutsuDuel.Prototype
 
         private void ApplyReaction(float progress)
         {
+            EnsureVisualState();
             if (visual != null)
             {
                 visual.localPosition = restPosition
@@ -124,21 +156,28 @@ namespace JujutsuDuel.Prototype
         {
             IsReacting = false;
 
-            if (visual != null)
+            if (cachedVisual != null)
             {
-                visual.localPosition = restPosition;
+                cachedVisual.localPosition = restPosition;
             }
 
-            if (bodyRenderer != null && originalProperties != null)
+            if (cachedRenderer != null && originalProperties != null)
             {
-                bodyRenderer.SetPropertyBlock(originalProperties);
+                cachedRenderer.SetPropertyBlock(originalProperties);
             }
+        }
+
+        private void UnsubscribeHealth()
+        {
+            if (subscribedHealth == null) return;
+            subscribedHealth.Changed -= OnHealthChanged;
+            subscribedHealth.Damaged -= OnDamaged;
+            subscribedHealth = null;
         }
 
         private void OnDisable()
         {
-            health.Changed -= OnHealthChanged;
-            health.Damaged -= OnDamaged;
+            UnsubscribeHealth();
             RestoreVisual();
         }
     }

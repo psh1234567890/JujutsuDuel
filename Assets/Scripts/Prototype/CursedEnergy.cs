@@ -7,7 +7,7 @@ namespace JujutsuDuel.Prototype
     [DefaultExecutionOrder(-100)]
     public sealed class CursedEnergy : MonoBehaviour
     {
-        [SerializeField, Min(1)] private int maximumEnergy = 100;
+        [SerializeField, Min(1)] private int maximumEnergy = 1000;
 
         public int MaximumEnergy => Mathf.Max(1, maximumEnergy);
         public int CurrentEnergy { get; private set; }

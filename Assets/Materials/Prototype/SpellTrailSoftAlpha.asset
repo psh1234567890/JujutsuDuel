@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: SpellTrailSoftAlpha
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 4
+  m_Width: 8
+  m_Height: 32
+  m_CompleteImageSize: 1024
+  m_MipsStripped: 0
+  m_TextureFormat: 4
+  m_MipCount: 1
+  m_IsReadable: 0
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 1
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 0
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 0
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 0
+  m_ColorSpace: 0
+  m_PlatformBlob: 
+  image data: 1024
+  _typelessdata: ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff03ffffff03ffffff03ffffff03ffffff03ffffff03ffffff03ffffff03ffffff0cffffff0cffffff0cffffff0cffffff0cffffff0cffffff0cffffff0cffffff19ffffff19ffffff19ffffff19ffffff19ffffff19ffffff19ffffff19ffffff2affffff2affffff2affffff2affffff2affffff2affffff2affffff2affffff3effffff3effffff3effffff3effffff3effffff3effffff3effffff3effffff55ffffff55ffffff55ffffff55ffffff55ffffff55ffffff55ffffff55ffffff6dffffff6dffffff6dffffff6dffffff6dffffff6dffffff6dffffff6dffffff86ffffff86ffffff86ffffff86ffffff86ffffff86ffffff86ffffff86ffffff9effffff9effffff9effffff9effffff9effffff9effffff9effffff9effffffb5ffffffb5ffffffb5ffffffb5ffffffb5ffffffb5ffffffb5ffffffb5ffffffcbffffffcbffffffcbffffffcbffffffcbffffffcbffffffcbffffffcbffffffdeffffffdeffffffdeffffffdeffffffdeffffffdeffffffdeffffffdeffffffedffffffedffffffedffffffedffffffedffffffedffffffedffffffedfffffff8fffffff8fffffff8fffffff8fffffff8fffffff8fffffff8fffffff8fffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffffefffffff8fffffff8fffffff8fffffff8fffffff8fffffff8fffffff8fffffff8ffffffedffffffedffffffedffffffedffffffedffffffedffffffedffffffedffffffdeffffffdeffffffdeffffffdeffffffdeffffffdeffffffdeffffffdeffffffcbffffffcbffffffcbffffffcbffffffcbffffffcbffffffcbffffffcbffffffb5ffffffb5ffffffb5ffffffb5ffffffb5ffffffb5ffffffb5ffffffb5ffffff9effffff9effffff9effffff9effffff9effffff9effffff9effffff9effffff86ffffff86ffffff86ffffff86ffffff86ffffff86ffffff86ffffff86ffffff6dffffff6dffffff6dffffff6dffffff6dffffff6dffffff6dffffff6dffffff55ffffff55ffffff55ffffff55ffffff55ffffff55ffffff55ffffff55ffffff3effffff3effffff3effffff3effffff3effffff3effffff3effffff3effffff2affffff2affffff2affffff2affffff2affffff2affffff2affffff2affffff19ffffff19ffffff19ffffff19ffffff19ffffff19ffffff19ffffff19ffffff0cffffff0cffffff0cffffff0cffffff0cffffff0cffffff0cffffff0cffffff03ffffff03ffffff03ffffff03ffffff03ffffff03ffffff03ffffff03ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 

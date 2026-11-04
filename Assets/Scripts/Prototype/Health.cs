@@ -35,6 +35,21 @@ namespace JujutsuDuel.Prototype
             IsDamageStopped = true;
         }
 
+        internal int Heal(int amount)
+        {
+            if (!isActiveAndEnabled || IsDefeated || IsDamageStopped || amount <= 0) return 0;
+            int restored = Mathf.Min(amount, MaximumHealth - CurrentHealth);
+            if (restored <= 0) return 0;
+            CurrentHealth += restored;
+            Changed?.Invoke();
+            return restored;
+        }
+
+        internal bool IsFriendlySummonOf(Transform actor)
+        {
+            return actor != null && TryGetComponent(out MahoragaCombat summon) && summon.BelongsTo(actor);
+        }
+
         public DamageResult ApplyDamage(AttackContext attack)
         {
             int before = CurrentHealth;
@@ -51,7 +66,9 @@ namespace JujutsuDuel.Prototype
                 return new DamageResult(attack, this, before, before);
             }
 
-            CurrentHealth -= Mathf.Min(before, attack.RequestedDamage);
+            int damage = TryGetComponent(out MahoragaCombat summon) ? summon.FilterDamage(attack) : attack.RequestedDamage;
+            if (damage <= 0) return new DamageResult(attack, this, before, before);
+            CurrentHealth -= Mathf.Min(before, damage);
             // Capture the actual HP change before any listener can cause another change.
             var result = new DamageResult(attack, this, before, CurrentHealth);
             Changed?.Invoke();

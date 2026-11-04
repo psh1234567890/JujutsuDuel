@@ -22,6 +22,11 @@ namespace JujutsuDuel.Prototype
         private float nextDashAllowed;
 
         public bool IsDashing => dashTimeRemaining > 0f;
+        // Presentation must recognize the final clamped dash step even though
+        // IsDashing is already false after that step. This does not affect movement.
+        public bool DashedThisTick { get; private set; }
+        // Presentation-only notification after all existing acceptance checks.
+        public event System.Action DashStarted;
 
         private void Awake()
         {
@@ -51,12 +56,14 @@ namespace JujutsuDuel.Prototype
             dashDirection = movement.normalized;
             dashTimeRemaining = Mathf.Max(0.01f, dashDuration);
             nextDashAllowed = Time.time + dashCooldown;
+            DashStarted?.Invoke();
             return true;
         }
 
         // Movement consumes world-space intent, without depending on input devices.
         public void Tick(Vector3 movement, Vector3 aimPoint, float deltaTime)
         {
+            DashedThisTick = false;
             if (deltaTime <= 0f)
             {
                 return;
@@ -81,6 +88,7 @@ namespace JujutsuDuel.Prototype
 
             if (IsDashing)
             {
+                DashedThisTick = true;
                 // Clamp the final dash step, including when a frame takes longer than the burst.
                 float dashStep = Mathf.Min(deltaTime, dashTimeRemaining);
                 displacement = dashDirection * (dashDistance / Mathf.Max(0.01f, dashDuration)) * dashStep;
@@ -115,6 +123,7 @@ namespace JujutsuDuel.Prototype
         {
             dashTimeRemaining = 0f;
             verticalSpeed = 0f;
+            DashedThisTick = false;
         }
     }
 }

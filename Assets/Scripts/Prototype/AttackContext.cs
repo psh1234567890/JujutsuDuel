@@ -13,7 +13,9 @@ namespace JujutsuDuel.Prototype
         Murasaki = 5,
         RemoteMurasaki = 6,
         Dismantle = 7,
-        Cleave = 8
+        Cleave = 8,
+        BlackFlash = 9,
+        MahoragaStrike = 10
     }
 
     public readonly struct AttackContext
@@ -47,6 +49,12 @@ namespace JujutsuDuel.Prototype
         internal AttackContext WithDirection(Vector3 direction)
         {
             return new AttackContext(AttackId, Attacker, Kind, RequestedDamage, direction);
+        }
+
+        internal AttackContext WithImpact(AttackKind kind, int requestedDamage)
+        {
+            // A timed enhancement is the same hit, never a second damage event.
+            return new AttackContext(AttackId, Attacker, kind, requestedDamage, Direction);
         }
     }
 }

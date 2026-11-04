@@ -1,10 +1,13 @@
 param(
     [Parameter(Mandatory=$true)][string[]]$Suites,
-    [string]$UnityCli='C:\Program Files\Unity Hub\resources\unity.exe'
+    [string]$UnityCli='',
+    [switch]$StageSafePlay,
+    [string]$ReportDirectory=''
 )
 $ErrorActionPreference='Stop'
 $taskRoot=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-if($taskRoot -match 'OneDrive' -or -not(Test-Path -LiteralPath $UnityCli)){throw 'Invalid project or Unity CLI path.'}
+if(-not $UnityCli){$UnityCli=(Get-Command unity -CommandType Application -ErrorAction Stop).Source}
+if($taskRoot -match 'OneDrive' -or -not(Test-Path -LiteralPath $UnityCli -PathType Leaf)){throw 'Invalid project or Unity CLI path.'}
 Set-Location -LiteralPath $taskRoot
 function Invoke-Editor {
     param([string[]]$Operation)
@@ -35,28 +38,46 @@ function Wait-Editor {
 }
 $taskSummary=@()
 try {
+    Wait-Editor
     $null=Invoke-Editor @('editor.playmode','set_run_in_background','--','--enable','true')
     foreach($taskSuite in $Suites){
         $taskFile=switch($taskSuite){'Combat'{'VerifyPunch.cs'} 'Energy'{'VerifyCursedEnergy.cs'} default{'Verify'+$taskSuite+'.cs'}}
         if(-not(Test-Path -LiteralPath (Join-Path $PSScriptRoot $taskFile))){throw ('Missing suite '+$taskSuite)}
         $null=Invoke-Editor @('editor.playmode','stop')
         Wait-Editor
-        $null=Invoke-Editor @('editor.playmode','start')
+        if($StageSafePlay){
+            $null=Invoke-Editor @('editor','invoke_menu','--','--path','Tools/JujutsuDuel/Validation/Start safe verification Play')
+        } else {
+            $null=Invoke-Editor @('editor.playmode','start')
+        }
         Wait-Editor
         $taskStarted=[DateTime]::UtcNow
         $null=Invoke-Editor @('script','eval_file','--','--file',('Tools/'+$taskFile))
-        $taskPath=Join-Path $taskRoot ('Logs/'+$taskSuite+'-playtest.json')
+        $taskRelative=switch($taskSuite){
+            'DuelCamera' {'Logs/Gameplay-20261027/Camera/checks.json'}
+            'SpellVisualFeedback' {'Logs/Gameplay-20261027/SpellFeedback/checks.json'}
+            'HitReactionLifecycle' {'Logs/Gameplay-20261027/HitReaction/checks.json'}
+            'GameplayRepeat' {'Logs/Gameplay-20261027/Repeat/checks.json'}
+            default { 'Logs/'+$taskSuite+'-playtest.json' }
+        }
+        $taskPath=Join-Path $taskRoot $taskRelative
         $taskDeadline=[DateTime]::UtcNow.AddSeconds(120)
         while(-not((Test-Path -LiteralPath $taskPath) -and (Get-Item -LiteralPath $taskPath).LastWriteTimeUtc -ge $taskStarted)){
             if([DateTime]::UtcNow -ge $taskDeadline){throw ('Timed out: '+$taskSuite)}
             Start-Sleep -Milliseconds 500
         }
         $taskReport=Get-Content -LiteralPath $taskPath -Raw | ConvertFrom-Json
+        if($ReportDirectory){
+            $taskEvidence=Join-Path $taskRoot $ReportDirectory
+            New-Item -ItemType Directory -Path $taskEvidence -Force | Out-Null
+            Copy-Item -LiteralPath $taskPath -Destination (Join-Path $taskEvidence ($taskSuite+'.json'))
+        }
         $taskChecks=if($null -ne $taskReport.checks){$taskReport.checks}else{$taskReport.results}
+        if($null -eq $taskChecks -or @($taskChecks).Count -eq 0){throw ('Verification report contains no checks: '+$taskSuite)}
         $taskFailed=@($taskChecks | Where-Object {-not $_.passed})
         $taskSummary += [pscustomobject]@{name=$taskSuite;count=$taskChecks.Count;failed=$taskFailed.Count}
         Write-Output ($taskSuite+': '+$taskChecks.Count+' checks; '+$taskFailed.Count+' failed')
-        if($taskFailed.Count -gt 0 -or $taskReport.completed -eq $false){
+        if($taskFailed.Count -gt 0 -or $taskReport.completed -eq $false -or $taskReport.passed -eq $false){
             Write-Output ($taskFailed | ConvertTo-Json -Depth 8)
             throw ('Verification failed: '+$taskSuite)
         }

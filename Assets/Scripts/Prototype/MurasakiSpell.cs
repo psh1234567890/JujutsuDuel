@@ -13,6 +13,10 @@ namespace JujutsuDuel.Prototype
 
         private SpellOrb orb;
 
+        // Accepted actions only; observers do not own fusion, costs or flight timing.
+        public event System.Action<SpellOrb> Fused;
+        public event System.Action<SpellOrb> Launched;
+
         public SpellOrb ActiveOrb => orb;
         public SpellState State => orb == null ? SpellState.Empty
             : orb.IsLaunched ? SpellState.Flying : SpellState.Holding;
@@ -35,6 +39,7 @@ namespace JujutsuDuel.Prototype
                 }
 
                 orb.Launch(direction);
+                Launched?.Invoke(orb);
                 return true;
             }
 
@@ -53,6 +58,7 @@ namespace JujutsuDuel.Prototype
             orb.Initialize(transform);
             aoSpell.ConsumeHeld();
             akaSpell.ConsumeHeld();
+            Fused?.Invoke(orb);
             return true;
         }
 

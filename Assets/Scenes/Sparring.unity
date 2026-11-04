@@ -1045,7 +1045,7 @@ MonoBehaviour:
   aoSpell: {fileID: 255463436}
   akaSpell: {fileID: 255463437}
   murasakiSpell: {fileID: 255463438}
-  character: 1
+  character: 0
   dismantleAttack: {fileID: 255463443}
   cleaveAttack: {fileID: 255463444}
   infinityDefense: {fileID: 255463445}
@@ -1157,7 +1157,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d35231b7b7890184d9529768d40140bc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CursedEnergy
-  maximumEnergy: 100
+  maximumEnergy: 1000
 --- !u!114 &255463436
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1720,6 +1720,15 @@ MonoBehaviour:
   offset: {x: 0, y: 11, z: -10}
   followSharpness: 12
   lookHeight: 0.9
+  duelFraming: 0
+  secondaryTarget: {fileID: 0}
+  secondaryWeight: 0.3
+  maximumFramingOffset: 2.2
+  allowZoom: 0
+  minimumDistance: 8
+  maximumDistance: 16
+  zoomStep: 1.1
+  teleportSnapDistance: 8
 --- !u!1 &351943325
 GameObject:
   m_ObjectHideFlags: 0

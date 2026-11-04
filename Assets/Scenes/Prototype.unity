@@ -702,7 +702,7 @@ MonoBehaviour:
   aoSpell: {fileID: 255463436}
   akaSpell: {fileID: 255463437}
   murasakiSpell: {fileID: 255463438}
-  character: 0
+  character: 1
   dismantleAttack: {fileID: 255463443}
   cleaveAttack: {fileID: 255463444}
   infinityDefense: {fileID: 255463445}

@@ -62,6 +62,7 @@ namespace JujutsuDuel.Prototype
 
         private void FixedUpdate()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (!CanMove())
             {
                 ResetMotion();

@@ -22,6 +22,11 @@ namespace JujutsuDuel.Prototype
 
         private SpellOrb orb;
 
+        // Accepted-action notifications only. Observers never own costs, spawning
+        // or hit timing, and launches are still immediate in TryToggle.
+        public event System.Action<SpellOrb> Created;
+        public event System.Action<SpellOrb> Launched;
+
         public SpellOrb ActiveOrb => orb != null && orb.IsAvailable ? orb : null;
         public SpellState State => ActiveOrb == null ? SpellState.Empty
             : orb.IsPersistent ? SpellState.Persistent
@@ -47,6 +52,7 @@ namespace JujutsuDuel.Prototype
 
                 // Launch the held instance, without creating another orb or charging again.
                 orb.Launch(direction);
+                Launched?.Invoke(orb);
                 return true;
             }
 
@@ -60,6 +66,7 @@ namespace JujutsuDuel.Prototype
             orb.transform.localPosition = Vector3.zero;
             orb.transform.localRotation = Quaternion.identity;
             orb.Initialize(transform);
+            Created?.Invoke(orb);
             return true;
         }
 

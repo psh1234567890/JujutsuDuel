@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7121355217250157873}
   - component: {fileID: 467250362355073622}
+  - component: {fileID: 526025317174526489}
   m_Layer: 0
   m_Name: MurasakiOrb
   m_TagString: Untagged
@@ -51,6 +52,30 @@ MonoBehaviour:
   maximumDistance: 20
   radius: 0.38
   persistenceDuration: 0
+  pullRadius: 0
+  pullSpeed: 0
+  knockbackDistance: 0
+  knockbackDuration: 0
+  fusionContactRadius: 0
+  fusionRange: {fileID: 0}
+  remoteFusionPrefab: {fileID: 0}
+--- !u!114 &526025317174526489
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5554067416442307679}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c13825904ffe0ad4fa61c6079eefcf19, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.SpellVisualFeedback
+  feedbackMaterial: {fileID: 2100000, guid: 8dec4e2628611774fa0878a4f14b2173, type: 2}
+  trailSeconds: 0.14
+  trailWidth: 0.2584
+  pulseAmount: 0.035
+  launchRingSeconds: 0.12
 --- !u!1 &6834636543850294494
 GameObject:
   m_ObjectHideFlags: 0

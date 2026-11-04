@@ -74,7 +74,10 @@ System.Collections.IEnumerator Verify()
         Check("Root motion remains off", !motion.Animator.applyRootMotion, motion.Animator.applyRootMotion);
         Check("No extra model colliders", motion.GetComponentsInChildren<Collider>().Length == 0, motion.GetComponentsInChildren<Collider>().Length);
         Check("Original CharacterController remains", player.GetComponents<CharacterController>().Length == 1, player.GetComponents<CharacterController>().Length);
-        Check("Original punch timing remains", Mathf.Approximately(punch.WindupDuration, 0.12f) && Mathf.Approximately(punch.RecoveryDuration, 0.30f), new { punch.WindupDuration, punch.RecoveryDuration });
+        Check("Approved preview punch timing is saved", Mathf.Approximately(punch.WindupDuration, 0.18f) && Mathf.Approximately(punch.RecoveryDuration, 0.45f), new { punch.WindupDuration, punch.RecoveryDuration });
+        var presentationSettings = new SerializedObject(motion);
+        Check("Approved walk reference is saved", Mathf.Approximately(presentationSettings.FindProperty("referenceWalkSpeed").floatValue, 5.5f), presentationSettings.FindProperty("referenceWalkSpeed").floatValue);
+        Check("Approved blend time is saved", Mathf.Approximately(presentationSettings.FindProperty("blendSeconds").floatValue, 0.15f), presentationSettings.FindProperty("blendSeconds").floatValue);
         Place(player, new Vector3(0, 0, -4), Vector3.forward);
         Place(opponent, new Vector3(6, 0, 6), Vector3.back);
         yield return null;
@@ -105,14 +108,14 @@ System.Collections.IEnumerator Verify()
         int enemyBefore = opponentHp.CurrentHealth;
         int eventsBefore = damageEvents;
         bool accepted = punch.TryPunch();
-        yield return new WaitForSeconds(0.15f);
+        yield return new WaitForSeconds(punch.WindupDuration + 0.03f);
         Check("Accepted normal punch selects Punch", accepted && motion.CurrentMotion == JujutsuDuel.Prototype.GojoMotion.Punch, new { accepted, action = motion.CurrentMotion.ToString() });
         Check("One source strike, not the whole combo", motion.PunchSourceTime >= 0.86f && motion.PunchSourceTime <= 1.067f, motion.PunchSourceTime);
         Check("Normal punch retains one 20 damage hit", opponentHp.CurrentHealth == enemyBefore - 20 && damageEvents == eventsBefore + 1, new { before = enemyBefore, after = opponentHp.CurrentHealth, events = damageEvents - eventsBefore });
         Check("Normal punch still costs no energy", energy.CurrentEnergy == energyBefore, new { before = energyBefore, after = energy.CurrentEnergy });
         Check("Normal punch has no empowered marker", !motion.EmpoweredFistVisible, motion.EmpoweredFistVisible);
         ScreenCapture.CaptureScreenshot("Logs/GojoAnimation/normal-punch-game.png");
-        yield return new WaitForSeconds(0.4f);
+        yield return new WaitForSeconds(punch.RecoveryDuration + 0.15f);
         Check("Punch returns to Idle", !punch.IsAttacking && motion.CurrentMotion == JujutsuDuel.Prototype.GojoMotion.Idle, motion.CurrentMotion.ToString());
         yield return new WaitForSeconds(2.3f);
         Check("Unused combo strikes cause no extra damage", opponentHp.CurrentHealth == enemyBefore - 20 && damageEvents == eventsBefore + 1, new { hp = opponentHp.CurrentHealth, events = damageEvents - eventsBefore });
@@ -120,12 +123,12 @@ System.Collections.IEnumerator Verify()
         energyBefore = energy.CurrentEnergy;
         enemyBefore = opponentHp.CurrentHealth;
         accepted = punch.TryPunch(true);
-        yield return new WaitForSeconds(0.15f);
+        yield return new WaitForSeconds(punch.WindupDuration + 0.03f);
         Check("Empowered punch uses the same presentation", accepted && punch.IsEmpowered && motion.CurrentMotion == JujutsuDuel.Prototype.GojoMotion.Punch, new { accepted, punch.IsEmpowered });
         Check("Empowered marker follows the real rigged hand", motion.EmpoweredFistVisible, motion.EmpoweredFistVisible);
         Check("Empowered cost and damage unchanged", energy.CurrentEnergy == energyBefore - 20 && opponentHp.CurrentHealth == enemyBefore - 35, new { energyBefore, afterEnergy = energy.CurrentEnergy, enemyBefore, afterHp = opponentHp.CurrentHealth });
         ScreenCapture.CaptureScreenshot("Logs/GojoAnimation/empowered-punch-game.png");
-        yield return new WaitForSeconds(0.4f);
+        yield return new WaitForSeconds(punch.RecoveryDuration + 0.15f);
         Check("Empowered marker clears after recovery", !motion.EmpoweredFistVisible, motion.EmpoweredFistVisible);
 
         Place(opponent, new Vector3(6, 0, 6), Vector3.back);

@@ -40,6 +40,12 @@ namespace JujutsuDuel.Prototype
         public bool IsPersistent { get; private set; }
         public bool IsAvailable => !consumed && isActiveAndEnabled && gameObject.activeInHierarchy;
         public Transform Owner => owner;
+        // Read-only presentation data. Existing pull/lifetime logic remains below.
+        public float ConfiguredPullRadius => Mathf.Max(0f, pullRadius);
+        public float ConfiguredPullSpeed => Mathf.Max(0f, pullSpeed);
+        public float PersistentSecondsRemaining => IsPersistent ? Mathf.Max(0f, persistentUntil - Time.time) : 0f;
+        public event System.Action<SpellImpactResult> HitApplied;
+        public event System.Action<SpellFlightResolution> FlightResolved;
 
         public void Initialize(Transform ownerTransform)
         {
@@ -72,12 +78,13 @@ namespace JujutsuDuel.Prototype
             Vector3 bodyOrigin = new Vector3(owner.position.x, transform.position.y, owner.position.z);
             Vector3 handOffset = transform.position - bodyOrigin;
 
+            float blockedHandDistance = 0f;
             if (TryOverlap(bodyOrigin, out Collider bodyBlocker)
                 || TrySweep(bodyOrigin, handOffset.normalized, handOffset.magnitude,
-                    out bodyBlocker, out _))
+                    out bodyBlocker, out blockedHandDistance))
             {
                 // A blocked launch is not a valid field placement beyond the blocker.
-                Impact(bodyBlocker, false);
+                Impact(bodyBlocker, false, bodyOrigin + handOffset.normalized * blockedHandDistance);
                 return;
             }
 
@@ -86,6 +93,7 @@ namespace JujutsuDuel.Prototype
 
         private void Update()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             // The flight and its one impact are finished, but an Ao field still has a lifetime.
             if (IsPersistent)
             {
@@ -137,11 +145,13 @@ namespace JujutsuDuel.Prototype
             {
                 finished = true;
                 Destroy(gameObject);
+                FlightResolved?.Invoke(new SpellFlightResolution(attack, transform.position, default, SpellFlightEndReason.RangeLimit));
             }
         }
 
         private void FixedUpdate()
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
             if (!IsPersistent || Time.time >= persistentUntil || pullRadius <= 0f || pullSpeed <= 0f
                 || owner == null || !owner.gameObject.activeInHierarchy)
             {
@@ -175,6 +185,8 @@ namespace JujutsuDuel.Prototype
                 }
 
                 Vector3 displacement = offset / distance * Mathf.Min(step, distance);
+                if (target.TryGetComponent(out MahoragaCombat mahoraga))
+                    displacement *= mahoraga.AttractionScale(attack);
 
                 var motion = target.GetComponent<CombatMotion>();
                 if (motion != null)
@@ -206,7 +218,10 @@ namespace JujutsuDuel.Prototype
 
         private bool BelongsToOwner(Collider candidate)
         {
-            return owner != null && candidate.transform.IsChildOf(owner);
+            if (owner == null) return false;
+            if (candidate.transform.IsChildOf(owner)) return true;
+            var target = candidate.GetComponentInParent<Health>();
+            return target != null && target.IsFriendlySummonOf(owner);
         }
 
         private bool ResolveOverlap()
@@ -239,7 +254,7 @@ namespace JujutsuDuel.Prototype
                 return false;
             }
 
-            foreach (var candidate in FindObjectsByType<SpellOrb>(FindObjectsSortMode.None))
+            foreach (var candidate in FindObjectsByType<SpellOrb>())
             {
                 // Require an established field at launch; simultaneous dual shots stay independent.
                 if (candidate == this || !candidate.IsAvailable || candidate.owner != owner
@@ -380,7 +395,7 @@ namespace JujutsuDuel.Prototype
             return result != null;
         }
 
-        private void Impact(Collider collider, bool allowPersistence = true)
+        private void Impact(Collider collider, bool allowPersistence = true, Vector3? flightEndPoint = null)
         {
             if (finished)
             {
@@ -409,10 +424,15 @@ namespace JujutsuDuel.Prototype
             }
 
             var target = collider.GetComponentInParent<Health>();
+            DamageResult appliedDamage = default;
+            Vector3 impactPoint = transform.position;
+            Vector3 appliedPushDirection = Vector3.zero;
+            bool knockbackAccepted = false;
 
             if (target != null)
             {
                 DamageResult result = target.ApplyDamage(attack);
+                appliedDamage = result;
                 if (result.Applied && target != null && !target.IsDefeated
                     && knockbackDistance > 0f && knockbackDuration > 0f)
                 {
@@ -426,7 +446,8 @@ namespace JujutsuDuel.Prototype
                     var motion = target.GetComponent<CombatMotion>();
                     if (motion != null)
                     {
-                        motion.TryKnockback(pushDirection, knockbackDistance, knockbackDuration);
+                        knockbackAccepted = motion.TryKnockback(pushDirection, knockbackDistance, knockbackDuration);
+                        appliedPushDirection = pushDirection.normalized;
                     }
                 }
             }
@@ -435,6 +456,12 @@ namespace JujutsuDuel.Prototype
             {
                 Destroy(gameObject);
             }
+            // Damage, movement request and normal cleanup are committed first.
+            // An observer cannot keep a finished projectile alive by throwing.
+            if (appliedDamage.Applied)
+                HitApplied?.Invoke(new SpellImpactResult(appliedDamage, impactPoint, appliedPushDirection, knockbackAccepted));
+            if (!IsPersistent)
+                FlightResolved?.Invoke(new SpellFlightResolution(attack, flightEndPoint ?? impactPoint, appliedDamage, SpellFlightEndReason.Collision));
         }
     }
 }

@@ -19,7 +19,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private HeldSpell aoSpell;
         [SerializeField] private HeldSpell akaSpell;
         [SerializeField] private MurasakiSpell murasakiSpell;
-        [Tooltip("Prototype loadout selected before Play. No in-game character-switch input yet.")]
+        [Tooltip("Loadout assigned by the scene. Local Duel selection loads the matching scene.")]
         [SerializeField] private CombatCharacter character;
         [SerializeField] private DismantleAttack dismantleAttack;
         [SerializeField] private CleaveAttack cleaveAttack;
@@ -27,18 +27,26 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private DomainAmplification domainAmplification;
 
         private PlayerMotor motor;
+        private GojoTwoHitCombo twoHitCombo;
+        private BlackFlashPunch blackFlash;
+        private MahoragaSummon mahoraga;
         private Vector3 aimPoint;
         private readonly Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+
+        public CombatCharacter Character => character;
 
         private void Awake()
         {
             motor = GetComponent<PlayerMotor>();
+            twoHitCombo = GetComponent<GojoTwoHitCombo>();
+            blackFlash = GetComponent<BlackFlashPunch>();
+            mahoraga = GetComponent<MahoragaSummon>();
             aimPoint = transform.position + transform.forward * 4f;
         }
 
         private void Update()
         {
-            if (viewCamera == null)
+            if (viewCamera == null || PracticeSessionControls.BlocksInput(this))
             {
                 return;
             }
@@ -87,7 +95,7 @@ namespace JujutsuDuel.Prototype
             if (character == CombatCharacter.Gojo && keyboard != null && keyboard.cKey.wasPressedThisFrame
                 && infinityDefense != null)
             {
-                infinityDefense.TryActivate();
+                infinityDefense.TryToggle();
             }
             else if (character == CombatCharacter.Sukuna && keyboard != null && keyboard.cKey.wasPressedThisFrame
                 && domainAmplification != null)
@@ -96,7 +104,8 @@ namespace JujutsuDuel.Prototype
             }
 
             bool sukunaTechniquePressed = character == CombatCharacter.Sukuna
-                && keyboard != null && (keyboard.qKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame);
+                && keyboard != null && (keyboard.qKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame
+                    || (mahoraga != null && keyboard.fKey.wasPressedThisFrame));
             if (character == CombatCharacter.Sukuna)
             {
                 // Q wins a simultaneous Q/E press; neither request falls back to a punch.
@@ -110,6 +119,10 @@ namespace JujutsuDuel.Prototype
                 else if (keyboard != null && keyboard.eKey.wasPressedThisFrame && cleaveAttack != null)
                 {
                     cleaveAttack.TryCleave();
+                }
+                else if (keyboard != null && keyboard.fKey.wasPressedThisFrame && mahoraga != null)
+                {
+                    mahoraga.TrySummon();
                 }
             }
             // A fusion press takes priority over ingredient inputs in the same frame.
@@ -131,11 +144,25 @@ namespace JujutsuDuel.Prototype
             }
 
             if (mouse != null && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
-                && mouse.leftButton.wasPressedThisFrame && punchAttack != null && !sukunaTechniquePressed)
+                && mouse.leftButton.wasPressedThisFrame && punchAttack != null && !sukunaTechniquePressed
+                && !PracticeSessionControls.BlocksPointer(this, mouse.position.ReadValue()))
             {
                 bool empowered = keyboard != null
                     && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
-                punchAttack.TryPunch(empowered);
+                if (twoHitCombo != null && twoHitCombo.isActiveAndEnabled)
+                {
+                    bool hook = twoHitCombo.empoweredHook != null && keyboard != null
+                        && (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
+                    twoHitCombo.RequestPunch(empowered || hook, hook);
+                }
+                else punchAttack.TryPunch(empowered);
+            }
+
+            if (mouse != null && blackFlash != null && mouse.rightButton.wasPressedThisFrame
+                && viewCamera.pixelRect.Contains(mouse.position.ReadValue())
+                && !PracticeSessionControls.BlocksPointer(this, mouse.position.ReadValue()))
+            {
+                blackFlash.TryFocus();
             }
 
             if (aimMarker != null)

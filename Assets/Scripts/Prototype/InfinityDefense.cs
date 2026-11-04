@@ -9,16 +9,13 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private CursedEnergy energy;
         [SerializeField] private LineRenderer indicator;
         [SerializeField, Min(1)] private int activationCost = 10;
-        [SerializeField, Min(0.01f)] private float duration = 2f;
         [SerializeField, Min(0f)] private float cooldown = 5f;
 
         private Health health;
         private bool active;
-        private float expiresAt;
         private float nextActivationAt;
 
-        // Read the deadline here as well, so damage never relies on Update ordering.
-        public bool IsActive => active && CanAct() && Time.time < expiresAt;
+        public bool IsActive => active && CanAct();
 
         private void Awake()
         {
@@ -38,6 +35,13 @@ namespace JujutsuDuel.Prototype
                 && !health.IsDefeated && !health.IsDamageStopped && (life == null || !life.IsStopped);
         }
 
+        public bool TryToggle()
+        {
+            if (!IsActive) return TryActivate();
+            Deactivate();
+            return true;
+        }
+
         public bool TryActivate()
         {
             if (!CanAct() || IsActive || Time.time < nextActivationAt || energy == null
@@ -47,7 +51,6 @@ namespace JujutsuDuel.Prototype
             }
 
             active = true;
-            expiresAt = Time.time + duration;
             nextActivationAt = Time.time + cooldown;
             ShowIndicator(true);
             return true;
@@ -62,7 +65,8 @@ namespace JujutsuDuel.Prototype
                 return false;
             }
 
-            if (attack.Kind == AttackKind.BasicPunch || attack.Kind == AttackKind.EmpoweredPunch)
+            if (attack.Kind == AttackKind.BasicPunch || attack.Kind == AttackKind.EmpoweredPunch
+                || attack.Kind == AttackKind.BlackFlash)
             {
                 var amplification = attack.Attacker.GetComponent<DomainAmplification>();
                 if (amplification != null && amplification.CanBypassInfinity(transform))
@@ -70,24 +74,30 @@ namespace JujutsuDuel.Prototype
                     return false;
                 }
             }
+            if (attack.Kind == AttackKind.MahoragaStrike
+                && attack.Attacker.TryGetComponent(out MahoragaCombat mahoraga) && mahoraga.BypassesInfinity)
+            {
+                return false;
+            }
 
             return true;
         }
 
         private void Update()
         {
-            if (active && !IsActive)
-            {
-                active = false;
-                ShowIndicator(false);
-            }
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (active && !IsActive) Deactivate();
         }
 
         private void OnDisable()
         {
+            Deactivate();
+        }
+
+        private void Deactivate()
+        {
             active = false;
             ShowIndicator(false);
-            // Disabling cancels the effect; it does not refund or reset the cooldown.
         }
 
         private void ShowIndicator(bool visible)
