@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace JujutsuDuel.Prototype
@@ -7,7 +8,10 @@ namespace JujutsuDuel.Prototype
     internal sealed class DomainField : MonoBehaviour
     {
         private const int Segments = 48;
+        private const int DomeBands = 12;
         private Material material;
+        private Material surfaceMaterial;
+        private Mesh surfaceMesh;
         private Color color;
         private LineRenderer slash;
         private float slashUntil;
@@ -19,14 +23,15 @@ namespace JujutsuDuel.Prototype
             root.transform.position = center;
             var field = root.AddComponent<DomainField>();
             field.material = material;
-            field.color = closed ? new Color(0.48f, 0.68f, 1f) : new Color(1f, 0.18f, 0.24f);
+            field.color = closed ? new Color(0.16f, 0.18f, 0.24f) : new Color(1f, 0.18f, 0.24f);
             field.AddRing(radius, 0.045f, 0.09f);
-            if (closed) field.AddShell(radius);
+            if (closed) field.AddBarrierColliders(radius);
             else field.AddShrine(shrinePrefab);
+            field.AddDome(radius, closed);
             return field;
         }
 
-        private void AddShell(float radius)
+        private void AddBarrierColliders(float radius)
         {
             const float height = 7f;
             float span = 2f * radius * Mathf.Tan(Mathf.PI / Segments);
@@ -40,18 +45,55 @@ namespace JujutsuDuel.Prototype
                 wall.transform.localRotation = Quaternion.LookRotation(direction);
                 wall.size = new Vector3(span + 0.03f, height, 0.12f);
             }
+        }
 
-            for (int i = 0; i < 4; i++)
+        private void AddDome(float radius, bool closed)
+        {
+            var dome = new GameObject("Domain surface", typeof(MeshFilter), typeof(MeshRenderer));
+            dome.transform.SetParent(transform, false);
+
+            surfaceMesh = new Mesh { name = "Domain hemisphere" };
+            var vertices = new Vector3[Segments * DomeBands + 1];
+            var triangles = new int[Segments * (DomeBands * 2 - 1) * 3];
+            int index = 0;
+            int top = vertices.Length - 1;
+            vertices[top] = Vector3.up * radius;
+            for (int band = 0; band < DomeBands; band++)
             {
-                float bearing = i * Mathf.PI / 4f;
-                var arch = AddLine("Barrier arch", 25, 0.035f);
-                Vector3 axis = new Vector3(Mathf.Cos(bearing), 0f, Mathf.Sin(bearing));
-                for (int point = 0; point < arch.positionCount; point++)
+                float elevation = band * (Mathf.PI / 2f) / DomeBands;
+                float ringRadius = Mathf.Cos(elevation) * radius;
+                float height = Mathf.Sin(elevation) * radius;
+                for (int segment = 0; segment < Segments; segment++)
                 {
-                    float angle = point * Mathf.PI / (arch.positionCount - 1);
-                    arch.SetPosition(point, radius * Mathf.Cos(angle) * axis + radius * Mathf.Sin(angle) * Vector3.up);
+                    float azimuth = segment * 2f * Mathf.PI / Segments;
+                    int vertex = band * Segments + segment;
+                    int next = band * Segments + (segment + 1) % Segments;
+                    vertices[vertex] = new Vector3(Mathf.Cos(azimuth) * ringRadius, height, Mathf.Sin(azimuth) * ringRadius);
+
+                    triangles[index++] = vertex;
+                    triangles[index++] = band == DomeBands - 1 ? top : vertex + Segments;
+                    triangles[index++] = next;
+                    if (band == DomeBands - 1) continue;
+                    triangles[index++] = next;
+                    triangles[index++] = vertex + Segments;
+                    triangles[index++] = next + Segments;
                 }
             }
+
+            surfaceMesh.vertices = vertices;
+            surfaceMesh.triangles = triangles;
+            surfaceMesh.RecalculateNormals();
+            dome.GetComponent<MeshFilter>().sharedMesh = surfaceMesh;
+
+            surfaceMaterial = new Material(material) { name = "Domain surface", renderQueue = (int)RenderQueue.Transparent - 10 };
+            surfaceMaterial.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            surfaceMaterial.SetColor("_BaseColor", closed ? new Color(0.012f, 0.014f, 0.021f) : new Color(0.92f, 0.04f, 0.08f, 0.23f));
+            // Cut away the camera-facing half of the black shell so the fighters stay visible.
+            surfaceMaterial.SetInt("_Cull", (int)(closed ? CullMode.Front : CullMode.Back));
+            var renderer = dome.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = surfaceMaterial;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private void AddShrine(GameObject shrinePrefab)
@@ -81,7 +123,7 @@ namespace JujutsuDuel.Prototype
             line.startColor = line.endColor = color;
             line.widthMultiplier = width;
             line.positionCount = points;
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.shadowCastingMode = ShadowCastingMode.Off;
             line.receiveShadows = false;
             return line;
         }
@@ -99,6 +141,12 @@ namespace JujutsuDuel.Prototype
         private void LateUpdate()
         {
             if (slash != null && slash.enabled && Time.time >= slashUntil) slash.enabled = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (surfaceMaterial != null) Destroy(surfaceMaterial);
+            if (surfaceMesh != null) Destroy(surfaceMesh);
         }
     }
 }

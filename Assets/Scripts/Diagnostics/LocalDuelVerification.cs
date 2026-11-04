@@ -429,6 +429,7 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Unlimited Void creates a physical closed shell", field != null
                 && field.GetComponentsInChildren<BoxCollider>().Length > 0);
             if (field == null) yield break;
+            yield return Snapshot("gojo-domain");
             Vector3 center = field.transform.position;
             Physics.SyncTransforms();
             nav.player.GetComponent<CharacterController>().Move(Vector3.right * 8f);
@@ -475,7 +476,8 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Malevolent Shrine creates no wall or model collider", field != null
                 && field.GetComponentsInChildren<Collider>().Length == 0);
             if (field == null) yield break;
-            var shrine = field.GetComponentInChildren<MeshRenderer>();
+            yield return Snapshot("sukuna-domain");
+            var shrine = field.transform.Find("MalevolentShrine(Clone)")?.GetComponentInChildren<MeshRenderer>();
             CheckThat("The shrine mesh stands at the open domain center with its source textures", shrine != null
                 && shrine.GetComponent<MeshFilter>().sharedMesh != null
                 && shrine.sharedMaterial.GetTexture("_BaseMap") != null
