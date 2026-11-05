@@ -7,6 +7,7 @@ namespace JujutsuDuel.Prototype
     internal sealed class DuelAimVisuals
     {
         private const int ReticleSegments = 24;
+        internal static readonly Color SukunaSlashColor = new Color(1f, 0.32f, 0.43f);
         private static readonly Color NeutralReticle = new Color(0.85f, 0.95f, 1f);
         private static readonly Color TargetReticle = new Color(0.25f, 1f, 0.72f);
 
@@ -23,7 +24,7 @@ namespace JujutsuDuel.Prototype
             reticle.loop = true;
             if (!sukuna) return;
 
-            slashMaterial = new Material(source) { color = new Color(1f, 0.32f, 0.43f) };
+            slashMaterial = new Material(source) { color = SukunaSlashColor };
             slashMaterial.SetInt("_Cull", (int)CullMode.Off);
             slashGuide = CreateLine(owner, "Dismantle aim", slashMaterial, 5);
             slashMesh = CreateSlashMesh();

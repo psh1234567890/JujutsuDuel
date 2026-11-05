@@ -86,6 +86,7 @@ namespace JujutsuDuel.Prototype
         {
             Vector3 origin = transform.position + Vector3.up * hitCenter.y;
             Health nearest = null;
+            Collider nearestCollider = null;
             float nearestDistance = float.PositiveInfinity;
             foreach (var candidate in Physics.OverlapSphere(transform.TransformPoint(hitCenter), hitRadius,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -121,13 +122,18 @@ namespace JujutsuDuel.Prototype
                 if (!blocked)
                 {
                     nearest = target;
+                    nearestCollider = candidate;
                     nearestDistance = distance;
                 }
             }
 
             if (nearest != null)
             {
-                nearest.ApplyDamage(attack.WithDirection(transform.forward));
+                DamageResult result = nearest.ApplyDamage(attack.WithDirection(transform.forward));
+                if (result.Applied)
+                {
+                    CleaveHitVisual.Show(nearest, nearestCollider, transform);
+                }
             }
         }
 

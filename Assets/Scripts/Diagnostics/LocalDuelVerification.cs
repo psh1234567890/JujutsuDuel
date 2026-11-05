@@ -808,7 +808,18 @@ namespace JujutsuDuel.Diagnostics
             Input(position: aim); yield return new WaitForSecondsRealtime(0.3f);
             CheckThat("Cleave deals 55 damage for 25 CE", nav.opponent.CurrentHealth == 15
                 && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 960, nav.opponent.CurrentHealth);
+            var cleaveEffects = nav.opponent.GetComponentsInChildren<CleaveHitVisual>();
+            var contactSlashes = cleaveEffects.Length == 1
+                ? cleaveEffects[0].GetComponentsInChildren<LineRenderer>() : Array.Empty<LineRenderer>();
+            CheckThat("Cleave shows exactly three red contact slashes",
+                cleaveEffects.Length == 1 && contactSlashes.Length == 3
+                && contactSlashes.All(line => line.positionCount == 2
+                    && line.sharedMaterial != null && line.sharedMaterial.color == DuelAimVisuals.SukunaSlashColor),
+                cleaveEffects.Length + " effects / " + contactSlashes.Length + " red lines");
+            ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(output), "sukuna-cleave-triple.png"));
             yield return new WaitForSecondsRealtime(0.4f);
+            CheckThat("Cleave contact slashes expire after impact",
+                nav.opponent.GetComponentsInChildren<CleaveHitVisual>().Length == 0);
             yield return KeyPress(Key.C);
             var amplification = nav.player.GetComponent<DomainAmplification>();
             CheckThat("Sukuna C activates amplification", amplification.IsActive);
