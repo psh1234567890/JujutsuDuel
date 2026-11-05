@@ -26,7 +26,7 @@ namespace JujutsuDuel.EditorTools
             var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Prototype/SpellTrailFeedback.mat");
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BlackFlashKoreanSetup.FontPath);
             if (material == null || font == null) throw new InvalidOperationException("Domain material or Korean font missing.");
-            const string glyphs = "G  무량공처 복마어주자 주력 결계 범위 참격 초 사용 완료 · 0123456789";
+            const string glyphs = "G H 무량공처 복마어주자 주력 결계 범위 참격 초 사용 완료 간이영역 상대 유지 다시 펼칠 준비 중 미터 무하한 · % / () 0123456789";
             if (!font.HasCharacters(glyphs, out uint[] _, false, false))
             {
                 if (!font.TryAddCharacters(glyphs, out string missing))
@@ -82,6 +82,33 @@ namespace JujutsuDuel.EditorTools
                 targets.GetArrayElementAtIndex(1).objectReferenceValue = ConnectProp(environment, "Shrine Target B", new Vector3(-3.6f, 0.65f, 0f));
             }
             config.ApplyModifiedPropertiesWithoutUndo();
+
+            bool gojoPlayer = shrine == null;
+            var actor = gojoPlayer ? navigation.player : navigation.opponent;
+            var simple = actor.GetComponent<SimpleDomain>() ?? actor.gameObject.AddComponent<SimpleDomain>();
+            var simpleStatus = labels.FirstOrDefault(text => text.name == "Simple Domain Status")
+                ?? Object.Instantiate(template, template.transform.parent);
+            simpleStatus.name = "Simple Domain Status";
+            simpleStatus.rectTransform.anchorMin = simpleStatus.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            simpleStatus.rectTransform.anchoredPosition = new Vector2(0f, 140f);
+            simpleStatus.rectTransform.sizeDelta = new Vector2(440f, 26f);
+            simpleStatus.fontSize = simpleStatus.fontSizeMax = 16f;
+            simpleStatus.fontSizeMin = 12f;
+            simpleStatus.color = new Color(0.65f, 0.96f, 1f);
+            simpleStatus.raycastTarget = false;
+            simpleStatus.text = gojoPlayer ? "H  간이영역  ·  주력 50" : "";
+            var simpleConfig = new SerializedObject(simple);
+            simpleConfig.FindProperty("fieldMaterial").objectReferenceValue = material;
+            simpleConfig.FindProperty("status").objectReferenceValue = simpleStatus;
+            simpleConfig.FindProperty("hostileDomain").objectReferenceValue = domain;
+            simpleConfig.FindProperty("automaticDefense").boolValue = !gojoPlayer;
+            simpleConfig.ApplyModifiedPropertiesWithoutUndo();
+            if (gojoPlayer)
+            {
+                var help = navigation.controls.PausePanel.GetComponentsInChildren<TMP_Text>(true);
+                help.Single(text => text.name == "Key 7").text = "C / H";
+                help.Single(text => text.name == "Action 7").text = "무하한 (주력 10) / 간이영역 (주력 50)";
+            }
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene))

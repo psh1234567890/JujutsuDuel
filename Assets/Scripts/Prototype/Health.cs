@@ -61,6 +61,9 @@ namespace JujutsuDuel.Prototype
                 return new DamageResult(attack, this, before, before);
             }
 
+            if (TryGetComponent(out SimpleDomain simpleDomain) && simpleDomain.Blocks(attack))
+                return new DamageResult(attack, this, before, before);
+
             var infinity = GetComponent<InfinityDefense>();
             if (infinity != null && infinity.Blocks(attack))
             {

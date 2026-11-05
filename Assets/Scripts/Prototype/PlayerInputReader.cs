@@ -31,6 +31,7 @@ namespace JujutsuDuel.Prototype
         private GojoTwoHitCombo twoHitCombo;
         private BlackFlashPunch blackFlash;
         private MahoragaSummon mahoraga;
+        private SimpleDomain simpleDomain;
         private PrototypeCamera cameraRig;
         private DuelAimVisuals aimVisuals;
         private HeldSpell selectedRangeSpell;
@@ -72,6 +73,7 @@ namespace JujutsuDuel.Prototype
             twoHitCombo = GetComponent<GojoTwoHitCombo>();
             blackFlash = GetComponent<BlackFlashPunch>();
             mahoraga = GetComponent<MahoragaSummon>();
+            simpleDomain = GetComponent<SimpleDomain>();
             if (aerialCombat && viewCamera != null) cameraRig = viewCamera.GetComponent<PrototypeCamera>();
             aimPoint = transform.position + transform.forward * 4f;
             if (aerialCombat && viewCamera != null && aimMarker != null && aimMarker.TryGetComponent(out Renderer marker)
@@ -152,6 +154,9 @@ namespace JujutsuDuel.Prototype
                 if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) motor.TryDash(movement);
                 motor.Tick(movement, aimPoint, Time.deltaTime);
             }
+
+            if (keyboard != null && keyboard.hKey.wasPressedThisFrame && simpleDomain != null && simpleDomain.TryToggle())
+                return;
 
             if (keyboard != null && keyboard.gKey.wasPressedThisFrame && LocalDuelNavigation.TryExpandDomain(this))
                 return;

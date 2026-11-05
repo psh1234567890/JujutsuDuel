@@ -30,7 +30,7 @@ namespace JujutsuDuel.Diagnostics
         private Keyboard keyboard => devices.TestKeyboard;
         private Mouse mouse => devices.TestMouse;
         private string output;
-        private bool quit, completed, checkSukunaMotion, checkMahoraga;
+        private bool quit, completed, checkSukunaMotion, checkMahoraga, simpleDomainOnly;
         private int errors, firstFrame;
         private float deadline;
 
@@ -38,6 +38,13 @@ namespace JujutsuDuel.Diagnostics
         private static void InstallStandalone()
         {
             if (Application.isEditor) return;
+            const string simplePrefix = "--simple-domain-qa=";
+            var simpleArgument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(simplePrefix, StringComparison.Ordinal));
+            if (simpleArgument != null)
+            {
+                Begin(simpleArgument.Substring(simplePrefix.Length), true, simpleDomainOnly: true);
+                return;
+            }
             const string summonPrefix = "--mahoraga-qa=";
             var summonArgument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(summonPrefix, StringComparison.Ordinal));
             if (summonArgument != null)
@@ -57,7 +64,7 @@ namespace JujutsuDuel.Diagnostics
             if (argument != null) Begin(argument.Substring(prefix.Length), true);
         }
 
-        public static void Begin(string path, bool quitWhenDone, bool checkSukunaMotion = false, bool checkMahoraga = false)
+        public static void Begin(string path, bool quitWhenDone, bool checkSukunaMotion = false, bool checkMahoraga = false, bool simpleDomainOnly = false)
         {
             var host = new GameObject("Opt-in Local Duel verification");
             DontDestroyOnLoad(host);
@@ -67,6 +74,7 @@ namespace JujutsuDuel.Diagnostics
             if (quitWhenDone) Application.runInBackground = true;
             runner.checkSukunaMotion = checkSukunaMotion;
             runner.checkMahoraga = checkMahoraga;
+            runner.simpleDomainOnly = simpleDomainOnly;
             Directory.CreateDirectory(Path.GetDirectoryName(runner.output));
             runner.devices = new DuelVerificationInput();
             runner.firstFrame = Time.frameCount; runner.deadline = Time.realtimeSinceStartup + 90f;
@@ -422,6 +430,89 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Summon remains active past its old lifetime", summon.Active == next
                 && nav.duel.Outcome == DuelOutcome.Fighting);
         }
+        private IEnumerator VerifySimpleDomain()
+        {
+            FindAnyObjectByType<LocalDuelMenu>().gojoButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.GojoScene);
+            QuietOpponent(); Input(); yield return null; yield return null;
+            var nav = Nav();
+            StageAim(4f);
+            var simple = nav.player.GetComponent<SimpleDomain>();
+            var energy = nav.player.GetComponent<CursedEnergy>();
+            CheckThat("Only the Gojo loadout receives Simple Domain", simple != null && nav.opponent.GetComponent<SimpleDomain>() == null);
+            if (simple == null) yield break;
+            Input(new[] { Key.H }); yield return null; yield return null;
+            CheckThat("H immediately creates Simple Domain for 50 energy", simple.IsActive && energy.CurrentEnergy == 950);
+            var field = nav.player.transform.Find("Simple Domain field");
+            CheckThat("Simple Domain has a luminous circle and no physical wall", field != null
+                && field.GetComponentsInChildren<LineRenderer>().Length == 3 && field.GetComponentsInChildren<Collider>().Length == 0);
+            int before = nav.player.CurrentHealth;
+            var sureHit = AttackContext.CreateDomainSlash(nav.opponent.transform, true, 6, Vector3.back);
+            CheckThat("Simple Domain nullifies a hostile domain sure-hit", !nav.player.ApplyDamage(sureHit).Applied && nav.player.CurrentHealth == before);
+            nav.player.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back));
+            nav.player.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.Dismantle, 30, Vector3.back));
+            CheckThat("Ordinary punches and aimed slashes still damage a protected Gojo", nav.player.CurrentHealth == before - 50);
+            Input(new[] { Key.Space, Key.W, Key.H }); yield return new WaitForSeconds(0.2f);
+            Input(); yield return null; yield return null;
+            CheckThat("Holding H does not recast or repeatedly charge energy", simple.IsActive && energy.CurrentEnergy == 950);
+            CheckThat("The protective circle follows Gojo in the air", field != null
+                && nav.player.transform.position.y > 0.5f && Vector3.Distance(field.position, nav.player.transform.position + Vector3.up * 0.045f) < 0.02f);
+            yield return KeyPress(Key.Q);
+            CheckThat("Gojo may prepare his own technique while maintaining Simple Domain",
+                simple.IsActive && Hands().ao.State == SpellState.Holding && energy.CurrentEnergy == 925);
+            yield return Snapshot("gojo-simple-domain");
+            nav.controls.TrySetPaused(true);
+            float pausedRemaining = simple.Remaining;
+            yield return new WaitForSecondsRealtime(0.18f);
+            CheckThat("Pause preserves Simple Domain's remaining lifetime", simple.IsActive && Mathf.Abs(simple.Remaining - pausedRemaining) < 0.01f);
+            nav.controls.TrySetPaused(false); Input(); yield return null; yield return null;
+            yield return KeyPress(Key.H);
+            CheckThat("H cancels the field and repeated activation respects its cooldown", !simple.IsActive && !simple.TryActivate() && energy.CurrentEnergy == 925);
+            yield return new WaitForSeconds(1.05f);
+            yield return KeyPress(Key.H);
+            CheckThat("Simple Domain can be recast after recovery", simple.IsActive && energy.CurrentEnergy == 875);
+            nav.player.ApplyDamage(100);
+            yield return null; yield return null;
+            CheckThat("Defeat clears Simple Domain immediately", !simple.IsActive && !simple.enabled);
+            nav.resultReturnButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.SelectionScene);
+            CheckThat("Returning to selection removes the old protective field", FindAnyObjectByType<SimpleDomainField>() == null);
+
+            FindAnyObjectByType<LocalDuelMenu>().sukunaButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.SukunaScene);
+            Input(); yield return null; yield return null;
+            nav = Nav();
+            StageAim(12f);
+            simple = nav.opponent.GetComponent<SimpleDomain>();
+            CheckThat("Sukuna's opponent is the Gojo Simple Domain user", nav.player.GetComponent<SimpleDomain>() == null && simple != null);
+            if (simple == null) yield break;
+            yield return KeyPress(Key.G);
+            yield return null; yield return null;
+            CheckThat("Gojo AI reacts to Malevolent Shrine with Simple Domain", simple.IsActive
+                && nav.opponent.GetComponent<CursedEnergy>().CurrentEnergy == nav.opponent.GetComponent<CursedEnergy>().MaximumEnergy - 50);
+            nav.opponent.GetComponent<PracticeOpponent>().SetPassive(true);
+            int protectedHealth = nav.opponent.CurrentHealth;
+            float remaining = simple.Remaining;
+            yield return new WaitForSeconds(0.6f);
+            CheckThat("The active field prevents periodic sure-hit damage", simple.IsActive && nav.opponent.CurrentHealth == protectedHealth);
+            CheckThat("A full domain erodes Simple Domain faster", simple.Remaining < remaining - 2f);
+            Place(nav.player.transform, new Vector3(16f, 0f, 8f), Vector3.left);
+            yield return SnapshotDomain("gojo-simple-domain-pressure", 6);
+            float breaksBy = Time.time + 2f;
+            yield return new WaitUntil(() => !simple.IsActive || Time.time >= breaksBy);
+            yield return new WaitForSeconds(0.55f);
+            CheckThat("Sure-hit slashes resume after the simple barrier is stripped", !simple.IsActive && nav.opponent.CurrentHealth < protectedHealth);
+            yield return Snapshot("simple-domain-stripped");
+            nav.opponent.GetComponent<PracticeOpponent>().SetPassive(false);
+            yield return new WaitForSeconds(0.65f);
+            CheckThat("Gojo AI may rebuild the stripped barrier", simple.IsActive
+                && nav.opponent.GetComponent<CursedEnergy>().CurrentEnergy == nav.opponent.GetComponent<CursedEnergy>().MaximumEnergy - 100);
+            nav.controls.TrySetPaused(true);
+            nav.pauseReturnButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.SelectionScene);
+            CheckThat("Scene exit clears an AI protective field", FindAnyObjectByType<SimpleDomainField>() == null);
+        }
+
         private IEnumerator VerifyDomains()
         {
             FindAnyObjectByType<LocalDuelMenu>().gojoButton.onClick.Invoke();
@@ -773,12 +864,18 @@ namespace JujutsuDuel.Diagnostics
         private IEnumerator Run()
         {
             Input(); yield return null; yield return null;
+            if (simpleDomainOnly)
+            {
+                yield return VerifySimpleDomain();
+                Finish(true, null);
+                yield break;
+            }
             CheckThat("Selection has no running combat", FindAnyObjectByType<PlayerInputReader>() == null);
             yield return Snapshot("selection");
             var menu = FindAnyObjectByType<LocalDuelMenu>();
             CheckThat("Both selection buttons wired", menu != null && menu.gojoButton != null && menu.sukunaButton != null);
             // Hold the click and Q across the scene transition.
-            Input(new[] { Key.Q, Key.G }, true); yield return null;
+            Input(new[] { Key.Q, Key.G, Key.H }, true); yield return null;
             menu.gojoButton.onClick.Invoke();
             CheckThat("Duplicate start rejected", menu.IsLoading && !menu.TryStart(CombatCharacter.Sukuna));
             yield return WaitScene(LocalDuelMenu.GojoScene);

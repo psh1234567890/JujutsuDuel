@@ -90,8 +90,8 @@ namespace JujutsuDuel.Prototype
                 ? opposingSummon.Active.Health : null;
             if (HasClosedBarrier)
             {
-                SetActionLock(ref lockedOpponent, IsInRange(navigation.opponent) ? navigation.opponent : null);
-                SetActionLock(ref lockedSummon, IsInRange(summon) ? summon : null);
+                SetActionLock(ref lockedOpponent, SureHitTarget(navigation.opponent));
+                SetActionLock(ref lockedSummon, SureHitTarget(summon));
                 return;
             }
 
@@ -124,6 +124,11 @@ namespace JujutsuDuel.Prototype
                 ? body.bounds.center : actor.transform.position;
             return (point - field.transform.position).sqrMagnitude < Radius * Radius;
         }
+
+        internal bool Threatens(Health actor) => IsActive && actor != navigation.player && IsInRange(actor);
+
+        private Health SureHitTarget(Health actor) => IsInRange(actor)
+            && (!actor.TryGetComponent(out SimpleDomain simple) || !simple.IsActive) ? actor : null;
 
         private static bool IsAlive(Health actor) => actor != null && actor.isActiveAndEnabled
             && !actor.IsDefeated && !actor.IsDamageStopped;
