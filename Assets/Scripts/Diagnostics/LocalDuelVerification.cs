@@ -64,6 +64,7 @@ namespace JujutsuDuel.Diagnostics
             var runner = host.AddComponent<LocalDuelVerification>();
             runner.output = Path.GetFullPath(path);
             runner.quit = quitWhenDone;
+            if (quitWhenDone) Application.runInBackground = true;
             runner.checkSukunaMotion = checkSukunaMotion;
             runner.checkMahoraga = checkMahoraga;
             Directory.CreateDirectory(Path.GetDirectoryName(runner.output));
@@ -159,6 +160,18 @@ namespace JujutsuDuel.Diagnostics
             yield return null; yield return null;
             ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(output), name + ".png"));
             yield return null; yield return null;
+        }
+
+        private IEnumerator SnapshotDomain(string name, int zoomSteps)
+        {
+            for (int i = 0; i < zoomSteps; i++)
+            {
+                Input(scroll: -360f);
+                yield return null; yield return null;
+            }
+            Input();
+            yield return new WaitForSeconds(0.35f);
+            yield return Snapshot(name);
         }
 
         private IEnumerator VerifySukunaPunches()
@@ -416,6 +429,8 @@ namespace JujutsuDuel.Diagnostics
             QuietOpponent(); Input(); yield return null; yield return null;
             var nav = Nav();
             StageAim(1.4f);
+            Place(nav.player.transform, nav.player.transform.position + Vector3.up * 3f, Vector3.forward);
+            Place(nav.opponent.transform, nav.opponent.transform.position + Vector3.up * 3f, Vector3.back);
             var domain = nav.GetComponent<DuelDomain>();
             var energy = nav.player.GetComponent<CursedEnergy>();
             var enemyPunch = nav.opponent.GetComponent<PunchAttack>();
@@ -427,15 +442,26 @@ namespace JujutsuDuel.Diagnostics
                 domain.IsActive && energy.CurrentEnergy == 700 && nav.opponent.ActionsLocked
                 && !enemyPunch.IsAttacking && !enemyPunch.TryPunch() && nav.opponent.CurrentHealth == 100);
             var field = FindAnyObjectByType<DomainField>();
-            CheckThat("Unlimited Void creates a physical closed shell", field != null
-                && field.GetComponentsInChildren<BoxCollider>().Length > 0);
+            CheckThat("Unlimited Void creates a 10 metre spherical shell at the cast height", field != null
+                && field.GetComponentsInChildren<MeshCollider>().Length == 2 && Mathf.Approximately(domain.Radius, 10f)
+                && Mathf.Abs(field.transform.position.y - 3f) < 0.05f);
             if (field == null) yield break;
-            yield return Snapshot("gojo-domain");
+            yield return SnapshotDomain("gojo-domain", 9);
             Vector3 center = field.transform.position;
             Physics.SyncTransforms();
-            nav.player.GetComponent<CharacterController>().Move(Vector3.right * 8f);
+            nav.player.GetComponent<CharacterController>().Move(Vector3.right * (domain.Radius + 3f));
             CheckThat("Closed shell prevents movement outside its edge",
-                Vector3.ProjectOnPlane(nav.player.transform.position - center, Vector3.up).magnitude < domain.Radius);
+                nav.player.transform.position.x > 0.5f
+                && Vector3.ProjectOnPlane(nav.player.transform.position - center, Vector3.up).magnitude < domain.Radius);
+            Place(nav.opponent.transform, center + Vector3.left * (domain.Radius + 2f), Vector3.right);
+            nav.opponent.GetComponent<CharacterController>().Move(Vector3.right * 4f);
+            CheckThat("Closed shell also blocks movement from the outside",
+                nav.opponent.transform.position.x < center.x - domain.Radius + 0.1f);
+            Place(nav.opponent.transform, center + Vector3.up * (domain.Radius + 2f), Vector3.back);
+            yield return null; yield return null;
+            CheckThat("Unlimited Void does not lock an opponent directly above its sphere", !nav.opponent.ActionsLocked);
+            Place(nav.opponent.transform, center + Vector3.forward * 1.4f, Vector3.back);
+            yield return null; yield return null;
             nav.controls.TrySetPaused(true);
             yield return new WaitForSecondsRealtime(0.25f);
             CheckThat("Pause preserves domain and lock", domain.IsActive && nav.opponent.ActionsLocked);
@@ -454,7 +480,8 @@ namespace JujutsuDuel.Diagnostics
             yield return WaitScene(LocalDuelMenu.SukunaScene);
             QuietOpponent(); Input(); yield return null; yield return null;
             nav = Nav();
-            StageAim(4f);
+            StageAim(18f);
+            Place(nav.player.transform, nav.player.transform.position + Vector3.up * 3.2f, Vector3.forward);
             domain = nav.GetComponent<DuelDomain>();
             energy = nav.player.GetComponent<CursedEnergy>();
             var infinity = nav.opponent.GetComponent<InfinityDefense>();
@@ -475,30 +502,35 @@ namespace JujutsuDuel.Diagnostics
                 prop != null && propSlash == AttackKind.Dismantle && prop.CurrentHealth == 6);
             field = FindAnyObjectByType<DomainField>();
             CheckThat("Malevolent Shrine creates no wall or model collider", field != null
-                && field.GetComponentsInChildren<Collider>().Length == 0);
+                && field.GetComponentsInChildren<Collider>().Length == 0 && Mathf.Approximately(domain.Radius, 32f)
+                && Mathf.Abs(field.transform.position.y - 3.2f) < 0.3f);
             if (field == null) yield break;
-            yield return Snapshot("sukuna-domain");
+            yield return SnapshotDomain("sukuna-domain", 28);
             var shrine = field.transform.Find("MalevolentShrine(Clone)")?.GetComponentInChildren<MeshRenderer>();
-            CheckThat("The shrine mesh stands at the open domain center with its source textures", shrine != null
+            CheckThat("The enlarged shrine stands at the airborne domain center with its source textures", shrine != null
                 && shrine.GetComponent<MeshFilter>().sharedMesh != null
                 && shrine.sharedMaterial.GetTexture("_BaseMap") != null
                 && shrine.sharedMaterial.GetTexture("_BumpMap") != null
                 && shrine.sharedMaterial.GetTexture("_EmissionMap") != null
                 && Vector3.ProjectOnPlane(shrine.bounds.center - field.transform.position, Vector3.up).magnitude < 0.04f
-                && Mathf.Abs(shrine.bounds.min.y - field.transform.position.y) < 0.04f);
+                && Mathf.Abs(shrine.bounds.min.y - field.transform.position.y) < 0.04f
+                && Mathf.Abs(shrine.bounds.size.y - 7.5f) < 0.04f);
             if (shrine == null) yield break;
             Vector3 shrineCenter = shrine.bounds.center;
             Physics.SyncTransforms();
             nav.player.GetComponent<CharacterController>().Move(Vector3.right);
             CheckThat("The shrine stays at the cast location as Sukuna moves",
                 nav.player.transform.position.x > 0.5f && Vector3.Distance(shrineCenter, shrine.bounds.center) < 0.01f);
-            nav.opponent.GetComponent<CharacterController>().Move(Vector3.right * 9f);
+            nav.opponent.GetComponent<CharacterController>().Move(Vector3.right * (domain.Radius + 2f));
             int outsideHealth = nav.opponent.CurrentHealth;
             yield return new WaitForSeconds(0.65f);
             CheckThat("Leaving the open range stops its periodic slashes",
-                nav.opponent.transform.position.x > 8f && nav.opponent.CurrentHealth == outsideHealth);
+                nav.opponent.transform.position.x > domain.Radius && nav.opponent.CurrentHealth == outsideHealth);
+            Place(nav.opponent.transform, field.transform.position + Vector3.up * (domain.Radius + 12f), Vector3.back);
+            yield return new WaitForSeconds(0.6f);
+            CheckThat("Malevolent Shrine stops slashes outside its vertical range", nav.opponent.CurrentHealth == outsideHealth);
             CheckThat("Repeated Dismantle breaks the scenery target", prop != null && !prop.gameObject.activeSelf);
-            StageAim(4f);
+            StageAim(18f);
             yield return new WaitForSeconds(0.65f);
             CheckThat("Reentering the range resumes the slashes", domain.IsActive
                 && nav.opponent.CurrentHealth < outsideHealth);
@@ -516,8 +548,9 @@ namespace JujutsuDuel.Diagnostics
             var nav = Nav();
             var motor = nav.player.GetComponent<PlayerMotor>();
             var energy = nav.player.GetComponent<CursedEnergy>();
-            CheckThat("The local arena floor is 44 metres wide and common dash is disabled",
-                Mathf.Abs(GameObject.Find("Floor").transform.localScale.x - 44f) < 0.01f
+            CheckThat("The local arena floor is 120 metres wide and common dash is disabled",
+                Mathf.Abs(GameObject.Find("Floor").transform.localScale.x - 120f) < 0.01f
+                && Mathf.Abs(GameObject.Find("Floor").transform.localScale.z - 120f) < 0.01f
                 && !motor.TryDash(Vector3.forward) && energy.CurrentEnergy == 1000);
             StageAim(5f);
             Input(new[] { Key.Space });
@@ -527,11 +560,11 @@ namespace JujutsuDuel.Diagnostics
             yield return new WaitForSeconds(0.32f);
             CheckThat("Gojo rises and maintains altitude without an input",
                 motor.IsAirborne && hover > 2f && Mathf.Abs(nav.player.transform.position.y - hover) < 0.05f);
-            Place(nav.player.transform, new Vector3(20f, hover, 0f), Vector3.forward);
+            Place(nav.player.transform, new Vector3(58f, hover, 0f), Vector3.forward);
             Physics.SyncTransforms();
             nav.player.GetComponent<CharacterController>().Move(Vector3.right * 6f);
-            CheckThat("The enlarged wall contains airborne movement", nav.player.transform.position.x > 20f
-                && nav.player.transform.position.x < 22f);
+            CheckThat("The enlarged wall contains airborne movement", nav.player.transform.position.x > 58f
+                && nav.player.transform.position.x < 60f);
             Input(new[] { Key.LeftAlt });
             yield return new WaitForSeconds(0.65f);
             Input(); yield return null;

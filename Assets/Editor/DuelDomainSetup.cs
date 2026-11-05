@@ -71,6 +71,8 @@ namespace JujutsuDuel.EditorTools
             config.FindProperty("status").objectReferenceValue = status;
             config.FindProperty("lineMaterial").objectReferenceValue = material;
             config.FindProperty("shrinePrefab").objectReferenceValue = shrine;
+            config.FindProperty("voidRadius").floatValue = DuelDomain.DefaultVoidRadius;
+            config.FindProperty("shrineRadius").floatValue = DuelDomain.DefaultShrineRadius;
             if (shrine != null)
             {
                 var environment = scene.GetRootGameObjects().Single(root => root.name == "Environment").transform;
@@ -145,7 +147,7 @@ namespace JujutsuDuel.EditorTools
                     bounds.Encapsulate(renderer.bounds);
                 }
                 if (bounds.size.y <= 0.001f) throw new InvalidOperationException("Shrine mesh has no measurable height.");
-                float scale = 3.1f / bounds.size.y;
+                float scale = 7.5f / bounds.size.y;
                 var footing = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
                 model.transform.localPosition = (model.transform.localPosition - footing) * scale;
                 model.transform.localScale *= scale;

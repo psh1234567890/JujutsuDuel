@@ -18,7 +18,7 @@ namespace JujutsuDuel.EditorTools
         internal const string GojoAirControls = "누르고 상승·하강 / 아오로 끌려가기";
         internal const string SukunaAirControls = "눌러 공중 딛기 / 누르고 하강";
         private const float OriginalArenaSize = 26f;
-        private const float ArenaSize = 44f;
+        private const float ArenaSize = 120f;
         private const float WallCollisionHeight = 8f;
 
         [MenuItem("Tools/JujutsuDuel/Air Combat/Connect local duel scenes")]
@@ -72,7 +72,7 @@ namespace JujutsuDuel.EditorTools
             ResizeArena(scene.GetRootGameObjects().Single(root => root.name == "Environment").transform);
             var camera = new SerializedObject(Object.FindAnyObjectByType<PrototypeCamera>());
             camera.FindProperty("offset").vector3Value = new Vector3(0f, 7f, -10f);
-            camera.FindProperty("maximumDistance").floatValue = 26f;
+            camera.FindProperty("maximumDistance").floatValue = 78f;
             camera.FindProperty("maximumFramingOffset").floatValue = 5f;
             camera.ApplyModifiedPropertiesWithoutUndo();
             Save(scene);

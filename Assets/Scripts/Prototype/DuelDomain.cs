@@ -8,13 +8,16 @@ namespace JujutsuDuel.Prototype
     [DefaultExecutionOrder(-150)]
     public sealed class DuelDomain : MonoBehaviour
     {
+        public const float DefaultVoidRadius = 10f;
+        public const float DefaultShrineRadius = 32f;
+
         [SerializeField] private TMP_Text status;
         [SerializeField] private Material lineMaterial;
         [SerializeField] private GameObject shrinePrefab;
         [SerializeField] private Health[] scenery = System.Array.Empty<Health>();
         [SerializeField, Min(1)] private int energyCost = 300;
-        [SerializeField, Min(2f)] private float voidRadius = 5f;
-        [SerializeField, Min(2f)] private float shrineRadius = 8f;
+        [SerializeField, Min(2f)] private float voidRadius = DefaultVoidRadius;
+        [SerializeField, Min(2f)] private float shrineRadius = DefaultShrineRadius;
         [SerializeField, Min(0.5f)] private float voidDuration = 5f;
         [SerializeField, Min(0.5f)] private float shrineDuration = 6f;
         [SerializeField, Min(1)] private int slashDamage = 6;
@@ -52,7 +55,7 @@ namespace JujutsuDuel.Prototype
 
             used = true;
             Vector3 center = navigation.player.transform.position;
-            center.y = 0f;
+            center.y = Mathf.Max(0f, center.y);
             field = DomainField.Create(gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, shrinePrefab);
             endsAt = Time.time + (HasClosedBarrier ? voidDuration : shrineDuration);
             nextSlashAt = Time.time;
@@ -117,9 +120,9 @@ namespace JujutsuDuel.Prototype
         private bool IsInRange(Health actor)
         {
             if (!IsAlive(actor)) return false;
-            Vector3 offset = actor.transform.position - field.transform.position;
-            offset.y = 0f;
-            return offset.sqrMagnitude < Radius * Radius;
+            Vector3 point = actor.TryGetComponent(out CharacterController body) && body.enabled
+                ? body.bounds.center : actor.transform.position;
+            return (point - field.transform.position).sqrMagnitude < Radius * Radius;
         }
 
         private static bool IsAlive(Health actor) => actor != null && actor.isActiveAndEnabled

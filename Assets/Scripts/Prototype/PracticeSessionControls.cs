@@ -185,10 +185,10 @@ namespace JujutsuDuel.Prototype
                 && selected == lastSelectedRange) return;
             lastAo = a; lastAka = b; lastFusion = f;
             lastAoRange = aoRange; lastAkaRange = akaRange; lastSelectedRange = selected;
-            if (aoStatus != null) aoStatus.text = "Q  아오    " + aoRange.ToString("0") + "m " + StateLabel(a)
-                + (a == SpellState.Holding && selected == ao ? " [Shift+Wheel]" : "");
-            if (akaStatus != null) akaStatus.text = "E  아카    " + akaRange.ToString("0") + "m " + StateLabel(b)
-                + (b == SpellState.Holding && selected == aka ? " [Shift+Wheel]" : "");
+            if (aoStatus != null) aoStatus.text = "Q  아오    " + aoRange.ToString("0") + "미터 " + StateLabel(a)
+                + (a == SpellState.Holding && selected == ao ? " [Shift+휠]" : "");
+            if (akaStatus != null) akaStatus.text = "E  아카    " + akaRange.ToString("0") + "미터 " + StateLabel(b)
+                + (b == SpellState.Holding && selected == aka ? " [Shift+휠]" : "");
             if (fusionStatus != null)
                 fusionStatus.text = "F  무라사키  " + (f != SpellState.Empty ? StateLabel(f)
                     : a == SpellState.Holding && b == SpellState.Holding ? "합성 가능" : "아오·아카 보유 필요");

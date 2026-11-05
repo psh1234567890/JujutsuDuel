@@ -7,11 +7,12 @@ namespace JujutsuDuel.Prototype
     // The closed shell owns its colliders. The open field has visual guides only.
     internal sealed class DomainField : MonoBehaviour
     {
-        private const int Segments = 48;
-        private const int DomeBands = 12;
+        private const int Segments = 64;
+        private const int LatitudeBands = 32;
         private Material material;
         private Material surfaceMaterial;
         private Mesh surfaceMesh;
+        private Mesh innerCollisionMesh;
         private Color color;
         private LineRenderer slash;
         private float slashUntil;
@@ -24,56 +25,65 @@ namespace JujutsuDuel.Prototype
             var field = root.AddComponent<DomainField>();
             field.material = material;
             field.color = closed ? new Color(0.16f, 0.18f, 0.24f) : new Color(1f, 0.18f, 0.24f);
-            field.AddRing(radius, 0.045f, 0.09f);
-            if (closed) field.AddBarrierColliders(radius);
-            else field.AddShrine(shrinePrefab);
-            field.AddDome(radius, closed);
+            field.AddRing(radius, 0.045f, radius * 0.012f);
+            if (!closed) field.AddShrine(shrinePrefab);
+            field.AddSphere(radius, closed);
             return field;
         }
 
-        private void AddBarrierColliders(float radius)
+        private void AddBarrierColliders(GameObject surface, int[] triangles)
         {
-            const float height = 7f;
-            float span = 2f * radius * Mathf.Tan(Mathf.PI / Segments);
-            for (int i = 0; i < Segments; i++)
+            surface.AddComponent<MeshCollider>().sharedMesh = surfaceMesh;
+
+            // Mesh collision is one-sided, so the inner surface faces the enclosed fighters.
+            innerCollisionMesh = Instantiate(surfaceMesh);
+            innerCollisionMesh.name = "Domain sphere interior";
+            for (int i = 0; i < triangles.Length; i += 3)
             {
-                float angle = (i + 0.5f) * 2f * Mathf.PI / Segments;
-                Vector3 direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                var wall = new GameObject("Barrier segment").AddComponent<BoxCollider>();
-                wall.transform.SetParent(transform, false);
-                wall.transform.localPosition = direction * (radius * Mathf.Cos(Mathf.PI / Segments)) + Vector3.up * (height / 2f);
-                wall.transform.localRotation = Quaternion.LookRotation(direction);
-                wall.size = new Vector3(span + 0.03f, height, 0.12f);
+                (triangles[i + 1], triangles[i + 2]) = (triangles[i + 2], triangles[i + 1]);
             }
+            innerCollisionMesh.triangles = triangles;
+            var interior = new GameObject("Barrier interior").AddComponent<MeshCollider>();
+            interior.transform.SetParent(transform, false);
+            interior.sharedMesh = innerCollisionMesh;
         }
 
-        private void AddDome(float radius, bool closed)
+        private void AddSphere(float radius, bool closed)
         {
-            var dome = new GameObject("Domain surface", typeof(MeshFilter), typeof(MeshRenderer));
-            dome.transform.SetParent(transform, false);
+            var surface = new GameObject("Domain surface", typeof(MeshFilter), typeof(MeshRenderer));
+            surface.transform.SetParent(transform, false);
 
-            surfaceMesh = new Mesh { name = "Domain hemisphere" };
-            var vertices = new Vector3[Segments * DomeBands + 1];
-            var triangles = new int[Segments * (DomeBands * 2 - 1) * 3];
+            surfaceMesh = new Mesh { name = "Domain sphere" };
+            var vertices = new Vector3[Segments * (LatitudeBands - 1) + 2];
+            var triangles = new int[Segments * (LatitudeBands - 1) * 6];
             int index = 0;
             int top = vertices.Length - 1;
+            int bottom = top - 1;
             vertices[top] = Vector3.up * radius;
-            for (int band = 0; band < DomeBands; band++)
+            vertices[bottom] = Vector3.down * radius;
+            for (int band = 1; band < LatitudeBands; band++)
             {
-                float elevation = band * (Mathf.PI / 2f) / DomeBands;
+                float elevation = Mathf.PI * (band / (float)LatitudeBands - 0.5f);
                 float ringRadius = Mathf.Cos(elevation) * radius;
                 float height = Mathf.Sin(elevation) * radius;
+                int ring = (band - 1) * Segments;
                 for (int segment = 0; segment < Segments; segment++)
                 {
                     float azimuth = segment * 2f * Mathf.PI / Segments;
-                    int vertex = band * Segments + segment;
-                    int next = band * Segments + (segment + 1) % Segments;
+                    int vertex = ring + segment;
+                    int next = ring + (segment + 1) % Segments;
                     vertices[vertex] = new Vector3(Mathf.Cos(azimuth) * ringRadius, height, Mathf.Sin(azimuth) * ringRadius);
 
+                    if (band == 1)
+                    {
+                        triangles[index++] = bottom;
+                        triangles[index++] = vertex;
+                        triangles[index++] = next;
+                    }
                     triangles[index++] = vertex;
-                    triangles[index++] = band == DomeBands - 1 ? top : vertex + Segments;
+                    triangles[index++] = band == LatitudeBands - 1 ? top : vertex + Segments;
                     triangles[index++] = next;
-                    if (band == DomeBands - 1) continue;
+                    if (band == LatitudeBands - 1) continue;
                     triangles[index++] = next;
                     triangles[index++] = vertex + Segments;
                     triangles[index++] = next + Segments;
@@ -83,7 +93,8 @@ namespace JujutsuDuel.Prototype
             surfaceMesh.vertices = vertices;
             surfaceMesh.triangles = triangles;
             surfaceMesh.RecalculateNormals();
-            dome.GetComponent<MeshFilter>().sharedMesh = surfaceMesh;
+            surface.GetComponent<MeshFilter>().sharedMesh = surfaceMesh;
+            if (closed) AddBarrierColliders(surface, triangles);
 
             surfaceMaterial = new Material(material) { name = "Domain surface", renderQueue = (int)RenderQueue.Transparent - 10 };
             surfaceMaterial.SetTexture("_BaseMap", Texture2D.whiteTexture);
@@ -91,7 +102,7 @@ namespace JujutsuDuel.Prototype
             // Cut away the camera-facing half of the black shell so the fighters stay visible.
             // The open membrane remains visible from inside in first person.
             surfaceMaterial.SetInt("_Cull", (int)(closed ? CullMode.Front : CullMode.Off));
-            var renderer = dome.GetComponent<MeshRenderer>();
+            var renderer = surface.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = surfaceMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
@@ -148,6 +159,7 @@ namespace JujutsuDuel.Prototype
         {
             if (surfaceMaterial != null) Destroy(surfaceMaterial);
             if (surfaceMesh != null) Destroy(surfaceMesh);
+            if (innerCollisionMesh != null) Destroy(innerCollisionMesh);
         }
     }
 }
