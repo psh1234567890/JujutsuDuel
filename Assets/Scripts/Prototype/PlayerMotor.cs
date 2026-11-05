@@ -28,7 +28,7 @@ namespace JujutsuDuel.Prototype
         private const float VerticalSpeed = 5f;
         private const float AirStepHeight = 1.6f;
         private const float AirStepSeconds = 1.2f;
-        private const float BlueTravelSpeed = 17f;
+        private const float BlueTravelSpeed = 15f;
 
         public bool IsAirborne => aerialCombat && transform.position.y > 0.12f;
 
