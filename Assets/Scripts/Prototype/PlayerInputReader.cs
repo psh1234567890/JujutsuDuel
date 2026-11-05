@@ -33,6 +33,27 @@ namespace JujutsuDuel.Prototype
         private MahoragaSummon mahoraga;
         private PrototypeCamera cameraRig;
         private DuelAimVisuals aimVisuals;
+        private HeldSpell selectedRangeSpell;
+        internal HeldSpell SelectedRangeSpell => RangeSelection();
+        internal bool ConsumesRangeScroll => character == CombatCharacter.Gojo
+            && isActiveAndEnabled && !PracticeSessionControls.BlocksInput(this)
+            && RangeSelection() != null && ShiftHeld();
+
+        private static bool ShiftHeld()
+        {
+            Keyboard keys = Keyboard.current;
+            return keys != null && (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed);
+        }
+
+        private HeldSpell RangeSelection()
+        {
+            if (selectedRangeSpell != null && selectedRangeSpell.State == SpellState.Holding)
+                return selectedRangeSpell;
+            if (aoSpell != null && aoSpell.State == SpellState.Holding) return aoSpell;
+            if (akaSpell != null && akaSpell.State == SpellState.Holding) return akaSpell;
+            return null;
+        }
+
         private Vector3 aimPoint;
         private bool spatialAim, aimOnTarget, pointerOnPlayfield;
         private readonly RaycastHit[] aimHits = new RaycastHit[16];
@@ -100,12 +121,22 @@ namespace JujutsuDuel.Prototype
                 }
             }
 
+            if (character == CombatCharacter.Gojo && mouse != null && pointerOnPlayfield
+                && ShiftHeld() && RangeSelection() is HeldSpell selected)
+            {
+                float scroll = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scroll) > 10f) scroll /= 120f;
+                int steps = Mathf.Clamp(Mathf.RoundToInt(scroll), -3, 3);
+                if (steps != 0) selected.TryAdjustRange(steps);
+            }
+
             if (aerialCombat)
             {
                 bool descend = keyboard != null && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
                 var blue = aoSpell != null ? aoSpell.ActiveOrb : null;
                 Vector3? blueTarget = !descend && character == CombatCharacter.Gojo && keyboard != null && keyboard.xKey.isPressed
-                    && blue != null && blue.Owner == transform && blue.PersistentSecondsRemaining > 0f
+                    && blue != null && blue.Owner == transform && blue.IsLaunched
+                    && (blue.IsPersistent ? blue.PersistentSecondsRemaining > 0f : true)
                     ? blue.transform.position : null;
                 Vector3 facingPoint = aimPoint;
                 if (firstPerson)
@@ -167,12 +198,14 @@ namespace JujutsuDuel.Prototype
             {
                 if (keyboard.qKey.wasPressedThisFrame && aoSpell != null)
                 {
-                    aoSpell.TryToggle(aimPoint, spatialAim);
+                    if (aoSpell.TryToggle(aimPoint, spatialAim) && aoSpell.State == SpellState.Holding)
+                        selectedRangeSpell = aoSpell;
                 }
 
                 if (keyboard.eKey.wasPressedThisFrame && akaSpell != null)
                 {
-                    akaSpell.TryToggle(aimPoint, spatialAim);
+                    if (akaSpell.TryToggle(aimPoint, spatialAim) && akaSpell.State == SpellState.Holding)
+                        selectedRangeSpell = akaSpell;
                 }
             }
 

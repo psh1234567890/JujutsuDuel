@@ -115,7 +115,8 @@ namespace JujutsuDuel.Prototype
 
         private void ReadZoom()
         {
-            if (PracticeSessionControls.BlocksInput(this)) return;
+            if (PracticeSessionControls.BlocksInput(this)
+                || (playerInput != null && playerInput.ConsumesRangeScroll)) return;
             Mouse mouse = Mouse.current;
             if (!allowZoom || mouse == null || viewCamera == null
                 || (!IsFirstPerson && !viewCamera.pixelRect.Contains(mouse.position.ReadValue()))) return;

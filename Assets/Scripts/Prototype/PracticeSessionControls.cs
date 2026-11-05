@@ -31,6 +31,8 @@ namespace JujutsuDuel.Prototype
         private bool savedAudioPause, ownsPause;
         private int resumeFrame = -1;
         private SpellState lastAo = (SpellState)(-1), lastAka = (SpellState)(-1), lastFusion = (SpellState)(-1);
+        private float lastAoRange = -1f, lastAkaRange = -1f;
+        private HeldSpell lastSelectedRange;
 
         public bool IsPaused => ownsPause;
         public GameObject PausePanel => pausePanel;
@@ -175,10 +177,18 @@ namespace JujutsuDuel.Prototype
             SpellState a = ao != null ? ao.State : SpellState.Empty;
             SpellState b = aka != null ? aka.State : SpellState.Empty;
             SpellState f = fusion != null ? fusion.State : SpellState.Empty;
-            if (a == lastAo && b == lastAka && f == lastFusion) return;
+            float aoRange = ao != null ? ao.SelectedRange : 12f;
+            float akaRange = aka != null ? aka.SelectedRange : 12f;
+            var selected = ao != null ? ao.GetComponent<PlayerInputReader>()?.SelectedRangeSpell : null;
+            if (a == lastAo && b == lastAka && f == lastFusion
+                && Mathf.Approximately(aoRange, lastAoRange) && Mathf.Approximately(akaRange, lastAkaRange)
+                && selected == lastSelectedRange) return;
             lastAo = a; lastAka = b; lastFusion = f;
-            if (aoStatus != null) aoStatus.text = "Q  아오    " + StateLabel(a);
-            if (akaStatus != null) akaStatus.text = "E  아카    " + StateLabel(b);
+            lastAoRange = aoRange; lastAkaRange = akaRange; lastSelectedRange = selected;
+            if (aoStatus != null) aoStatus.text = "Q  아오    " + aoRange.ToString("0") + "m " + StateLabel(a)
+                + (a == SpellState.Holding && selected == ao ? " [Shift+Wheel]" : "");
+            if (akaStatus != null) akaStatus.text = "E  아카    " + akaRange.ToString("0") + "m " + StateLabel(b)
+                + (b == SpellState.Holding && selected == aka ? " [Shift+Wheel]" : "");
             if (fusionStatus != null)
                 fusionStatus.text = "F  무라사키  " + (f != SpellState.Empty ? StateLabel(f)
                     : a == SpellState.Holding && b == SpellState.Holding ? "합성 가능" : "아오·아카 보유 필요");

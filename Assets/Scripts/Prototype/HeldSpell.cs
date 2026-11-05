@@ -21,6 +21,30 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private MurasakiSpell fusionSpell;
 
         private SpellOrb orb;
+        private const float MinimumRange = 4f;
+        private const float RangeStep = 2f;
+        private float selectedRange = 12f;
+
+        public float SelectedRange => selectedRange;
+
+        // A range change is allowed only while the chosen orb is held.
+        public bool TryAdjustRange(int steps)
+        {
+            if (State != SpellState.Holding || steps == 0 || orb == null)
+            {
+                return false;
+            }
+
+            float maximum = Mathf.Max(MinimumRange, orb.MaximumDistance);
+            float next = Mathf.Clamp(selectedRange + steps * RangeStep, MinimumRange, maximum);
+            if (Mathf.Approximately(next, selectedRange))
+            {
+                return false;
+            }
+
+            selectedRange = next;
+            return true;
+        }
 
         // Accepted-action notifications only. Observers never own costs, spawning
         // or hit timing, and launches are still immediate in TryToggle.
@@ -45,7 +69,7 @@ namespace JujutsuDuel.Prototype
                 Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, aimPoint, spatialAim, transform.forward);
 
                 // Launch the held instance, without creating another orb or charging again.
-                orb.Launch(direction, spatialAim);
+                orb.Launch(direction, spatialAim, selectedRange);
                 Launched?.Invoke(orb);
                 return true;
             }

@@ -60,7 +60,7 @@ namespace JujutsuDuel.Prototype
             return direction.sqrMagnitude < 0.01f ? fallback : direction;
         }
 
-        public void Launch(Vector3 launchDirection, bool spatialAim = false)
+        public void Launch(Vector3 launchDirection, bool spatialAim = false, float selectedRange = -1f)
         {
             if (IsLaunched || finished || owner == null)
             {
@@ -76,7 +76,11 @@ namespace JujutsuDuel.Prototype
 
             direction = launchDirection.normalized;
             attack = AttackContext.Create(owner, attackKind, damage, direction);
-            distanceRemaining = maximumDistance;
+            // A negative range preserves the original full-range behavior for
+            // spell types that do not expose an adjustable launch distance.
+            distanceRemaining = selectedRange > 0f
+                ? Mathf.Clamp(selectedRange, Mathf.Min(4f, maximumDistance), maximumDistance)
+                : maximumDistance;
             IsLaunched = true;
             launchedFrame = Time.frameCount;
             transform.SetParent(null, true);
@@ -152,8 +156,15 @@ namespace JujutsuDuel.Prototype
             if (distanceRemaining <= 0f)
             {
                 finished = true;
-                Destroy(gameObject);
-                FlightResolved?.Invoke(new SpellFlightResolution(attack, transform.position, default, SpellFlightEndReason.RangeLimit));
+                // Only Ao becomes an airborne attraction field at its selected
+                // endpoint. Aka and other spells still expire without a hit.
+                if (attackKind == AttackKind.Ao && persistenceDuration > 0f)
+                    BeginPersistence();
+                else
+                    Destroy(gameObject);
+
+                if (!IsPersistent)
+                    FlightResolved?.Invoke(new SpellFlightResolution(attack, transform.position, default, SpellFlightEndReason.RangeLimit));
             }
         }
 
@@ -403,6 +414,24 @@ namespace JujutsuDuel.Prototype
             return result != null;
         }
 
+        private void BeginPersistence()
+        {
+            IsPersistent = true;
+            persistentFrame = Time.frameCount;
+            persistentUntil = Time.time + persistenceDuration;
+            if (fusionRange == null || fusionContactRadius <= 0f) return;
+
+            fusionRange.enabled = true;
+            fusionRange.positionCount = 64;
+            for (int index = 0; index < fusionRange.positionCount; index++)
+            {
+                float angle = index * Mathf.PI * 2f / fusionRange.positionCount;
+                fusionRange.SetPosition(index, new Vector3(transform.position.x
+                    + Mathf.Cos(angle) * fusionContactRadius, 0.03f,
+                    transform.position.z + Mathf.Sin(angle) * fusionContactRadius));
+            }
+        }
+
         private void Impact(Collider collider, bool allowPersistence = true, Vector3? flightEndPoint = null)
         {
             if (finished)
@@ -413,23 +442,7 @@ namespace JujutsuDuel.Prototype
             finished = true;
 
             if (allowPersistence && persistenceDuration > 0f)
-            {
-                IsPersistent = true;
-                persistentFrame = Time.frameCount;
-                persistentUntil = Time.time + persistenceDuration;
-                if (fusionRange != null && fusionContactRadius > 0f)
-                {
-                    fusionRange.enabled = true;
-                    fusionRange.positionCount = 64;
-                    for (int index = 0; index < fusionRange.positionCount; index++)
-                    {
-                        float angle = index * Mathf.PI * 2f / fusionRange.positionCount;
-                        fusionRange.SetPosition(index, new Vector3(transform.position.x
-                            + Mathf.Cos(angle) * fusionContactRadius, 0.03f,
-                            transform.position.z + Mathf.Sin(angle) * fusionContactRadius));
-                    }
-                }
-            }
+                BeginPersistence();
 
             var target = collider.GetComponentInParent<Health>();
             DamageResult appliedDamage = default;

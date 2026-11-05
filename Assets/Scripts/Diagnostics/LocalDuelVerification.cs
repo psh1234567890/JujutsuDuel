@@ -545,8 +545,25 @@ namespace JujutsuDuel.Diagnostics
             Input(position: aim); yield return null; yield return null;
             CheckThat("Gojo cannot move with X without an Ao field", Vector3.Distance(start, nav.player.transform.position) < 0.06f);
             yield return PressAt(Key.Q, aim);
+            var heldAo = Hands().ao;
+            var rangeView = Camera.main.GetComponent<PrototypeCamera>();
+            float cameraDistance = rangeView.CurrentDistance;
+            Input(new[] { Key.LeftShift }, position: aim, scroll: 120f);
+            yield return null; yield return null;
+            Input(position: aim); yield return null; yield return null;
+            CheckThat("Shift wheel raises Ao range from 12 to 14 without camera zoom",
+                Mathf.Approximately(heldAo.SelectedRange, 14f)
+                && Mathf.Abs(rangeView.CurrentDistance - cameraDistance) < 0.2f
+                && !rangeView.IsFirstPerson);
             yield return PressAt(Key.Q, aim);
             var blue = Hands().ao.ActiveOrb;
+            bool movingBlue = blue != null && blue.IsLaunched && !blue.IsPersistent;
+            Vector3 chaseStart = nav.player.transform.position;
+            Input(new[] { Key.X }, position: aim);
+            yield return new WaitForSeconds(0.09f);
+            Input(position: aim); yield return null;
+            CheckThat("X can chase an Ao that is still flying",
+                movingBlue && Vector3.Distance(chaseStart, nav.player.transform.position) > 0.6f);
             float fieldDeadline = Time.time + 1.5f;
             yield return new WaitUntil(() => blue == null || blue.IsPersistent || Time.time >= fieldDeadline);
             CheckThat("Real Ao impact leaves a field for movement", blue != null && blue.IsPersistent);
@@ -561,6 +578,23 @@ namespace JujutsuDuel.Diagnostics
                     Vector3.Distance(nav.player.transform.position, fieldPosition) < distance - 1.2f
                     && energy.CurrentEnergy == 975);
             }
+            // Verify an unobstructed Ao also stays in the air at its chosen range.
+            float waitForOldField = Time.time + 3.4f;
+            yield return new WaitUntil(() => heldAo.State == SpellState.Empty || Time.time >= waitForOldField);
+            CheckThat("Previous Ao field expires before a new cast", heldAo.State == SpellState.Empty);
+            if (heldAo.State == SpellState.Empty)
+            {
+                heldAo.TryToggle(nav.player.transform.position + Vector3.back * 19f);
+                SpellOrb rangeOrb = heldAo.ActiveOrb;
+                Vector3 rangeStart = rangeOrb != null ? rangeOrb.transform.position : Vector3.zero;
+                heldAo.TryToggle(nav.player.transform.position + Vector3.back * 19f);
+                float arrivalDeadline = Time.time + 1.8f;
+                yield return new WaitUntil(() => rangeOrb == null || rangeOrb.IsPersistent || Time.time >= arrivalDeadline);
+                CheckThat("Ao becomes an airborne field after its 14m range limit",
+                    rangeOrb != null && rangeOrb.IsPersistent
+                    && Mathf.Abs(Vector3.Distance(rangeStart, rangeOrb.transform.position) - 14f) < 0.45f);
+            }
+
             StageAim(10f);
             Input(new[] { Key.Space });
             yield return new WaitForSeconds(0.52f);
@@ -570,6 +604,13 @@ namespace JujutsuDuel.Diagnostics
             var akaGuide = Hands().akaAim;
             CheckThat("Gojo's held Aka guide points downward from the airborne cast origin",
                 akaGuide.enabled && akaGuide.GetPosition(1).y < akaGuide.GetPosition(0).y - 0.5f);
+            float aoRangeBeforeAka = Hands().ao.SelectedRange;
+            Input(new[] { Key.LeftShift }, position: aim, scroll: -120f);
+            yield return null; yield return null;
+            Input(position: aim); yield return null; yield return null;
+            CheckThat("Shift wheel lowers Aka range independently of Ao",
+                Mathf.Approximately(Hands().aka.SelectedRange, 10f)
+                && Mathf.Approximately(Hands().ao.SelectedRange, aoRangeBeforeAka));
             yield return Snapshot("gojo-air-aim");
             var gojoRig = Camera.main.GetComponent<PrototypeCamera>();
             yield return ZoomToFirstPerson(gojoRig);
