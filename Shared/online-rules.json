@@ -1,0 +1,8 @@
+{
+  "Speed": 5.5,
+  "Radius": 0.45,
+  "ArenaHalf": 60.0,
+  "TurnSpeed": 1080.0,
+  "TickRate": 60,
+  "SnapshotRate": 20
+}

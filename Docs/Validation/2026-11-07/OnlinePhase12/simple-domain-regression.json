@@ -1,0 +1,130 @@
+{
+    "completed": true,
+    "passed": true,
+    "errors": 0,
+    "framesAdvanced": 730,
+    "scene": "Assets/Scenes/LocalDuelSelect.unity",
+    "failure": "",
+    "checks": [
+        {
+            "name": "Loaded LocalDuelGojo",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Only the Gojo loadout receives Simple Domain",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "H immediately creates Simple Domain for 50 energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Simple Domain has a luminous circle and no physical wall",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Simple Domain nullifies a hostile domain sure-hit",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Ordinary punches and aimed slashes still damage a protected Gojo",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Holding H does not recast or repeatedly charge energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "The protective circle follows Gojo in the air",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo may prepare his own technique while maintaining Simple Domain",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Pause preserves Simple Domain's remaining lifetime",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "H cancels the field and repeated activation respects its cooldown",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Simple Domain can be recast after recovery",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Defeat clears Simple Domain immediately",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelSelect",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Returning to selection removes the old protective field",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelSukuna",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sukuna's opponent is the Gojo Simple Domain user",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo AI reacts to Malevolent Shrine with Simple Domain",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "The active field prevents periodic sure-hit damage",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "A full domain erodes Simple Domain faster",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sure-hit slashes resume after the simple barrier is stripped",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo AI may rebuild the stripped barrier",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelSelect",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Scene exit clears an AI protective field",
+            "passed": true,
+            "detail": ""
+        }
+    ]
+}

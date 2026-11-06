@@ -1,0 +1,27 @@
+param([Parameter(Mandatory)][string]$ServerTrace,[Parameter(Mandatory)][string]$ClientOneTrace,[Parameter(Mandatory)][string]$ClientTwoTrace,[Parameter(Mandatory)][string]$Output)
+$ErrorActionPreference='Stop'
+function Read-States([string]$Path) {
+    $taskRows=@{}
+    foreach($taskRow in (Import-Csv -LiteralPath $Path)) { $taskRows["$($taskRow.tick):$($taskRow.id)"]=$taskRow }
+    return $taskRows
+}
+$taskServer=Read-States $ServerTrace
+$taskOne=Read-States $ClientOneTrace
+$taskTwo=Read-States $ClientTwoTrace
+$taskSame=0;$taskMaxError=0.0;$taskFailures=@()
+foreach($taskKey in $taskOne.Keys) {
+    if(-not $taskTwo.ContainsKey($taskKey) -or -not $taskServer.ContainsKey($taskKey)) { continue }
+    $taskSame++
+    foreach($taskField in @('lastInput','x','z','yaw')) {
+        $taskA=[double]::Parse($taskOne[$taskKey].$taskField,[Globalization.CultureInfo]::InvariantCulture)
+        $taskB=[double]::Parse($taskTwo[$taskKey].$taskField,[Globalization.CultureInfo]::InvariantCulture)
+        $taskS=[double]::Parse($taskServer[$taskKey].$taskField,[Globalization.CultureInfo]::InvariantCulture)
+        $taskError=[Math]::Max([Math]::Abs($taskA-$taskB),[Math]::Abs($taskA-$taskS))
+        $taskMaxError=[Math]::Max($taskMaxError,$taskError)
+        if($taskError -gt .001) { $taskFailures+="$taskKey / $taskField" }
+    }
+}
+$taskResult=[ordered]@{passed=($taskSame -gt 100 -and $taskFailures.Count -eq 0);sameTickActorStates=$taskSame;maxDifference=$taskMaxError;failed=$taskFailures.Count;note='Only identical server tick AND player ID are compared. These are snapshot agreement checks, not input-to-screen latency measurements.'}
+$taskResult | ConvertTo-Json | Set-Content -LiteralPath $Output -Encoding utf8
+$taskResult | ConvertTo-Json
+if(-not $taskResult.passed){throw 'Same-tick snapshot verification failed.'}

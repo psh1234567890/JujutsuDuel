@@ -1,0 +1,17 @@
+{
+    "completed": true,
+    "passed": true,
+    "connected": true,
+    "twoPlayers": true,
+    "charactersVisible": true,
+    "released": true,
+    "reversed": true,
+    "boundary": true,
+    "peerRemoved": false,
+    "playerId": 2,
+    "snapshots": 361,
+    "errors": 0,
+    "maxRuleError": 5.960464477539063e-8,
+    "rttMs": 2.052000045776367,
+    "failure": ""
+}

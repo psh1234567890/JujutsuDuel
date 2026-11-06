@@ -1,0 +1,6 @@
+LISTEN 127.0.0.1:27889 tick=60 snapshot=20 capacity=2
+READY id=1
+READY id=2
+DISCONNECTED id=2
+DISCONNECTED id=1
+STOPPED

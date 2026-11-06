@@ -1,0 +1,381 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+namespace JujutsuDuel.Online
+{
+[DefaultExecutionOrder(-20)]
+public sealed class OnlineDuelClient : MonoBehaviour
+{
+        public static string VerifyNativeBridge()
+        {
+            if (Application.isPlaying)
+                throw new InvalidOperationException("Run the bridge smoke check outside Play mode.");
+            if (NativeTransport.JD_Version() != 1 || NativeTransport.JD_Init() == 0)
+                throw new InvalidOperationException("Native bridge initialization failed.");
+            NativeTransport.JD_Shutdown();
+            return "GameNetworkingSockets native init/shutdown OK";
+        }
+    public const string ScenePath = "Assets/Scenes/OnlineDuel.unity";
+    public Transform gojo, sukuna;
+    public Camera viewCamera;
+    public TMP_InputField addressField, portField;
+    public TMP_Text statusLabel, playersLabel;
+    public Button connectButton, disconnectButton, returnButton;
+    public JujutsuDuel.Prototype.PrototypeCamera gojoCamera, sukunaCamera;
+    readonly byte[] receiveBuffer = new byte[1024];
+    readonly List<MoveInput> pending = new List<MoveInput>();
+    readonly OnlineActorState[] actors = new OnlineActorState[2];
+    readonly bool[] present = new bool[2];
+    uint connection, nextSequence, lastTick, pingNonce;
+    byte ownId;
+    bool initialized, welcomed, haveTick, previousRunInBackground;
+    double connectedAt, lastPacketAt, nextSendAt, nextPingAt, pingAt;
+    float lastAim;
+    string connectionStatus = "서버 주소와 포트를 입력한 뒤 접속하세요";
+    float rttMs;
+    StreamWriter trace;
+    public uint ServerTick => lastTick;
+    public byte PlayerId => ownId;
+    public bool IsConnected => welcomed;
+    public int PendingInputs => pending.Count;
+    public float RttMs => rttMs;
+    public OnlineActorState GetActor(int index) => actors[index];
+    public bool HasActor(int index) => present[index];
+    public event Action<uint, OnlineActorState[]> SnapshotReceived;
+    // Development probe supplies the same intent that keyboard/aim collection uses.
+    // It never writes actor positions and is inert in ordinary play.
+    internal Func<Vector3> ProbeIntent;
+    internal event Action<MoveInput> InputGenerated;
+    static double Now => Time.realtimeSinceStartupAsDouble;
+    void Start()
+    {
+        previousRunInBackground = Application.runInBackground;
+        Application.runInBackground = true;
+        connectButton.onClick.AddListener(Connect);
+        disconnectButton.onClick.AddListener(() => Disconnect("접속을 종료했습니다"));
+        returnButton.onClick.AddListener(() =>
+                                         {
+                                             Disconnect();
+                                             SceneManager.LoadScene(JujutsuDuel.Prototype.LocalDuelMenu.SelectionScene);
+                                         });
+        gojo.gameObject.SetActive(false);
+        sukuna.gameObject.SetActive(false);
+        foreach (string arg in Environment.GetCommandLineArgs())
+        {
+            if (arg.StartsWith("--online-address=", StringComparison.Ordinal))
+                addressField.text = arg.Substring(17);
+            if (arg.StartsWith("--online-port=", StringComparison.Ordinal))
+                portField.text = arg.Substring(14);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (arg.StartsWith("--online-trace=", StringComparison.Ordinal))
+            {
+                trace = new StreamWriter(arg.Substring(15));
+                trace.WriteLine("tick,id,lastInput,x,z,yaw");
+                trace.AutoFlush = true;
+            }
+#endif
+        }
+        if (Array.Exists(Environment.GetCommandLineArgs(), a => a == "--online-connect"))
+            Connect();
+    }
+    static bool PrivateAddress(string text, out string address)
+    {
+        address = text == "localhost" ? "127.0.0.1" : text;
+        if (!IPAddress.TryParse(address, out var ip) ||
+            ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            return false;
+        var b = ip.GetAddressBytes();
+        return b[0] == 127 || b[0] == 10 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] >= 16 && b[1] <= 31);
+    }
+    public void Connect()
+    {
+        if (initialized)
+            return;
+        if (!PrivateAddress(addressField.text.Trim(), out string address) ||
+            !int.TryParse(portField.text, out int port) || port < 1024 || port > 65535)
+        {
+            connectionStatus = "로컬/LAN IPv4 주소와 1024~65535 포트를 확인하세요";
+            return;
+        }
+        try
+        {
+            if (IntPtr.Size != 8 || !BitConverter.IsLittleEndian || NativeTransport.JD_Version() != 1 ||
+                NativeTransport.JD_Init() == 0)
+                throw new InvalidOperationException();
+            initialized = true;
+            connection = NativeTransport.JD_Connect(address, port);
+            if (connection == 0)
+            {
+                Disconnect("접속을 시작할 수 없습니다");
+                return;
+            }
+            connectedAt = lastPacketAt = Now;
+            connectionStatus = "서버에 접속 중...";
+        }
+        catch (DllNotFoundException)
+        {
+            Disconnect("JujutsuNet.dll이 없습니다. BuildOnlineServer.ps1을 실행하세요");
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Online connect: " + e.GetType().Name);
+            Disconnect("네이티브 통신을 초기화하지 못했습니다");
+        }
+    }
+    public void Disconnect(string reason = "Disconnected")
+    {
+        if (initialized)
+        {
+            if (connection != 0)
+                NativeTransport.JD_Close(connection);
+            NativeTransport.JD_Shutdown();
+        }
+        initialized = welcomed = haveTick = false;
+        connection = 0;
+        ownId = 0;
+        nextSequence = lastTick = 0;
+        pending.Clear();
+        Array.Clear(present, 0, present.Length);
+        if (gojo != null)
+            gojo.gameObject.SetActive(false);
+        if (sukuna != null)
+            sukuna.gameObject.SetActive(false);
+        connectionStatus = reason;
+    }
+    void Update()
+    {
+        if (initialized)
+        {
+            try
+            {
+                Pump();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Online receive: " + e.GetType().Name);
+                Disconnect("수신 데이터가 올바르지 않습니다");
+            }
+        }
+        connectButton.interactable = !initialized;
+        disconnectButton.interactable = initialized;
+        addressField.interactable = portField.interactable = !initialized;
+        statusLabel.text =
+            welcomed ? $"온라인 이동 / P{ownId} {(ownId==1?"고죠":"스쿠나")} / RTT {rttMs:F0} ms / tick {lastTick}"
+                     : connectionStatus;
+        playersLabel.text =
+            $"P1 고죠: {(present[0]?Position(actors[0]):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(actors[1]):"접속 대기")}\nWASD 이동 · 마우스 조준 · 전투/공중 이동 미연결\n서버 상태 그대로 표시 · 보간/예측/재조정 미적용";
+    }
+    static string Position(OnlineActorState state) => $"({state.X:F2}, {state.Z:F2}) / 입력 {state.LastInput}";
+    void Pump()
+    {
+        NativeTransport.JD_Poll();
+        while (NativeTransport.JD_NextEvent(out uint handle, out int state) != 0)
+        {
+            if (handle != connection)
+                continue;
+            if (state == 1)
+            {
+                NativeTransport.Send(connection, OnlineProtocol.Write(MessageType.Hello), true);
+            }
+            else
+            {
+                Disconnect("서버와 연결이 종료됐습니다");
+                return;
+            }
+        }
+        for (int n = 0; n < 64 && initialized; ++n)
+        {
+            int size = NativeTransport.JD_Receive(out uint handle, receiveBuffer, receiveBuffer.Length);
+            if (size == 0)
+                break;
+            if (size < 0)
+                throw new InvalidDataException();
+            if (handle != connection)
+                continue;
+            using (var stream = new MemoryStream(receiveBuffer, 0, size)) using (var reader = new BinaryReader(stream))
+                Receive(reader);
+            lastPacketAt = Now;
+        }
+        if (!initialized)
+            return;
+        if ((!welcomed && Now - connectedAt > 6) || (welcomed && Now - lastPacketAt > 5))
+        {
+            Disconnect("서버 응답이 없습니다");
+            return;
+        }
+        if (!welcomed)
+            return;
+        if (Now >= nextSendAt)
+        {
+            // Command sampling is 60 Hz independently of screen FPS. Bound
+            // catch-up to four commands so a stall never becomes a packet flood.
+            Vector3 intent = ReadIntent();
+            int samples = 0;
+            while (Now >= nextSendAt && samples++ < 4)
+            {
+                if (pending.Count >= 120 || nextSequence >= 0xffff0000)
+                {
+                    Disconnect("입력 확인이 지연됩니다. 다시 접속하세요");
+                    return;
+                }
+                var input = new MoveInput { Sequence = ++nextSequence, X = intent.x, Z = intent.y, Yaw = intent.z };
+                pending.Add(input);
+                InputGenerated?.Invoke(input);
+                nextSendAt += OnlineRules.Step;
+            }
+            if (Now - nextSendAt > OnlineRules.Step * 4)
+                nextSendAt = Now;
+            byte[] data = OnlineProtocol.Write(MessageType.Inputs, w =>
+                                                                   {
+                                                                       int count = Math.Min(OnlineProtocol.MaxBatch,
+                                                                                            pending.Count);
+                                                                       w.Write((byte)count);
+                                                                       for (int i = 0; i < count; ++i)
+                                                                       {
+                                                                           var p = pending[i];
+                                                                           w.Write(p.Sequence);
+                                                                           w.Write(p.X);
+                                                                           w.Write(p.Z);
+                                                                           w.Write(p.Yaw);
+                                                                       }
+                                                                   });
+            NativeTransport.Send(connection, data);
+        }
+        if (Now >= nextPingAt)
+        {
+            nextPingAt = Now + 1;
+            pingAt = Now;
+            var data = OnlineProtocol.Write(MessageType.Ping, w => w.Write(++pingNonce));
+            NativeTransport.Send(connection, data);
+        }
+    }
+    Vector3 ReadIntent()
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (ProbeIntent != null)
+            return ProbeIntent();
+#endif
+        if (!Application.isFocused)
+            return new Vector3(0, 0, lastAim);
+        var keyboard = Keyboard.current;
+        Vector2 keys = Vector2.zero;
+        if (keyboard != null)
+        {
+            keys.x = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
+            keys.y = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
+            keys = Vector2.ClampMagnitude(keys, 1);
+        }
+        Vector3 forward = Vector3.ProjectOnPlane(viewCamera.transform.forward, Vector3.up).normalized;
+        Vector3 movement = Vector3.Cross(Vector3.up, forward) * keys.x + forward * keys.y;
+        var mouse = Mouse.current;
+        if (mouse != null && viewCamera.pixelRect.Contains(mouse.position.ReadValue()))
+        {
+            var plane = new Plane(Vector3.up, Vector3.zero);
+            var ray = viewCamera.ScreenPointToRay(mouse.position.ReadValue());
+            if (plane.Raycast(ray, out float distance))
+            {
+                var root = ownId == 1 ? gojo : sukuna;
+                var direction = ray.GetPoint(distance) - root.position;
+                if (direction.sqrMagnitude > .001f)
+                    lastAim = OnlineRules.Wrap(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
+            }
+        }
+        return new Vector3(movement.x, movement.z, lastAim);
+    }
+    void Receive(BinaryReader r)
+    {
+        var type = OnlineProtocol.Header(r);
+        // An unreliable snapshot can arrive before the reliable welcome.
+        // Only the welcome establishes this client's assigned player ID.
+        if (!welcomed && type == MessageType.Snapshot)
+            return;
+        if (type == MessageType.Welcome)
+        {
+            byte id = r.ReadByte();
+            uint tick = r.ReadUInt32(), rate = r.ReadUInt32(), snap = r.ReadUInt32();
+            float speed = r.ReadSingle(), limit = r.ReadSingle();
+            OnlineProtocol.End(r);
+            if (welcomed || id < 1 || id > 2 || rate != OnlineRules.TickRate || snap != OnlineRules.SnapshotRate ||
+                Math.Abs(speed - OnlineRules.Speed) > .0001f || Math.Abs(limit - OnlineRules.Limit) > .0001f)
+                throw new InvalidDataException();
+            ownId = id;
+            welcomed = true;
+            lastAim = id == 1 ? 90 : -90;
+            nextSendAt = nextPingAt = Now;
+            gojoCamera.gameObject.SetActive(id == 1);
+            sukunaCamera.gameObject.SetActive(id == 2);
+            viewCamera = (id == 1 ? gojoCamera : sukunaCamera).GetComponent<Camera>();
+            Debug.Log($"ONLINE_WELCOME id={ownId} tick={tick}");
+        }
+        else if (type == MessageType.Pong && welcomed)
+        {
+            uint nonce = r.ReadUInt32();
+            OnlineProtocol.End(r);
+            if (nonce == pingNonce)
+                rttMs = (float)((Now - pingAt) * 1000);
+        }
+        else if (type == MessageType.Snapshot && welcomed)
+        {
+            uint tick = r.ReadUInt32();
+            int count = r.ReadByte();
+            if (count < 0 || count > 2)
+                throw new InvalidDataException();
+            var snapshot = new OnlineActorState[count];
+            int mask = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                var a = new OnlineActorState { Id = r.ReadByte(),  LastInput = r.ReadUInt32(), X = r.ReadSingle(),
+                                               Z = r.ReadSingle(), Yaw = r.ReadSingle(),       Vx = r.ReadSingle(),
+                                               Vz = r.ReadSingle() };
+                if (a.Id < 1 || a.Id > 2 || (mask & (1 << a.Id)) != 0 || !OnlineRules.Finite(a.X) ||
+                    !OnlineRules.Finite(a.Z) || !OnlineRules.Finite(a.Yaw) || !OnlineRules.Finite(a.Vx) ||
+                    !OnlineRules.Finite(a.Vz) || Math.Abs(a.X) > OnlineRules.Limit + .001f ||
+                    Math.Abs(a.Z) > OnlineRules.Limit + .001f)
+                    throw new InvalidDataException();
+                mask |= 1 << a.Id;
+                snapshot[i] = a;
+            }
+            OnlineProtocol.End(r);
+            if (haveTick && tick <= lastTick)
+                return;
+            haveTick = true;
+            lastTick = tick;
+            Array.Clear(present, 0, 2);
+            foreach (var a in snapshot)
+            {
+                if (a.Id == ownId)
+                {
+                    if (a.LastInput > nextSequence)
+                        throw new InvalidDataException();
+                    pending.RemoveAll(p => p.Sequence <= a.LastInput);
+                }
+                actors[a.Id - 1] = a;
+                present[a.Id - 1] = true;
+                Transform root = a.Id == 1 ? gojo : sukuna;
+                root.gameObject.SetActive(true);
+                root.SetPositionAndRotation(new Vector3(a.X, 0, a.Z), Quaternion.Euler(0, a.Yaw, 0));
+                trace?.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R}", tick,
+                                               a.Id, a.LastInput, a.X, a.Z, a.Yaw));
+            }
+            gojo.gameObject.SetActive(present[0]);
+            sukuna.gameObject.SetActive(present[1]);
+            SnapshotReceived?.Invoke(tick, snapshot);
+        }
+        else
+            throw new InvalidDataException();
+    }
+    void OnDestroy()
+    {
+        Disconnect();
+        trace?.Dispose();
+        Application.runInBackground = previousRunInBackground;
+    }
+}
+}
