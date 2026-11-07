@@ -1,11 +1,15 @@
 #include "protocol.h"
 #include <iostream>
 #include <limits>
+
 void Require(bool condition, const char *message)
 {
     if (!condition)
+    {
         throw std::runtime_error(message);
+    }
 }
+
 int main()
 {
     try

@@ -1,0 +1,16 @@
+# Keep authored server C++ consistent with Allman braces.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Allman
+InsertBraces: true
+SeparateDefinitionBlocks: Always
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: None
+NamespaceIndentation: None
+PointerAlignment: Right
+SortIncludes: Never
+ReflowComments: false

@@ -6,6 +6,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <vector>
+
 namespace duel
 {
 constexpr uint32_t Magic = 0x314e444a; // JDN1, little endian, Windows x64 wire format.
@@ -17,6 +18,7 @@ constexpr int MaxHealth = 100, PunchDamage = 20;
 constexpr uint32_t PunchWindupTicks = 7, PunchCooldownTicks = 27;
 constexpr float PunchRange = 2.1f, PunchArcCosine = .5f;
 constexpr uint8_t Waiting = 0, Fighting = 1, Finished = 2;
+
 enum Type : uint8_t
 {
     Hello = 1,
@@ -28,47 +30,60 @@ enum Type : uint8_t
     RoundState = 7,
     RestartReady = 8
 };
+
 struct Input
 {
     uint32_t sequence;
     float x, z, yaw;
     uint8_t flags = 0;
 };
+
 struct Actor
 {
     float x = 0, z = 0, yaw = 0, vx = 0, vz = 0;
     uint32_t lastInput = 0, punchSerial = 0, impactTick = 0, nextPunchTick = 0;
     int health = MaxHealth;
 };
+
 inline float Wrap(float angle)
 {
     return angle - 360.f * std::floor((angle + 180.f) / 360.f);
 }
+
 inline bool Valid(const Input &i)
 {
     return i.sequence > 0 && std::isfinite(i.x) && std::isfinite(i.z) && std::isfinite(i.yaw) && std::abs(i.x) <= 1.f &&
            std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f && (i.flags & ~uint8_t(1)) == 0;
 }
+
 inline bool StartPunch(Actor &a, uint32_t tick)
 {
     if (a.health <= 0 || tick < a.nextPunchTick)
+    {
         return false;
+    }
     a.impactTick = tick + PunchWindupTicks;
     a.nextPunchTick = tick + PunchCooldownTicks;
     ++a.punchSerial;
     return true;
 }
+
 inline bool PunchInRange(const Actor &attacker, const Actor &target)
 {
     if (attacker.health <= 0 || target.health <= 0)
+    {
         return false;
+    }
     const float dx = target.x - attacker.x, dz = target.z - attacker.z;
     const float distanceSquared = dx * dx + dz * dz;
     if (distanceSquared > PunchRange * PunchRange || distanceSquared < .0001f)
+    {
         return false;
+    }
     const float radians = attacker.yaw * .017453292519943295f;
     return (std::sin(radians) * dx + std::cos(radians) * dz) / std::sqrt(distanceSquared) >= PunchArcCosine;
 }
+
 inline void Move(Actor &a, const Input &i)
 {
     float magnitude = std::sqrt(i.x * i.x + i.z * i.z), scale = std::max(1.f, magnitude);
@@ -80,14 +95,17 @@ inline void Move(Actor &a, const Input &i)
     a.yaw = Wrap(a.yaw + std::clamp(Wrap(i.yaw - a.yaw), -TurnSpeed * Step, TurnSpeed * Step));
     a.lastInput = i.sequence;
 }
+
 struct Writer
 {
     std::vector<uint8_t> bytes;
+
     template <class T> void put(T value)
     {
         auto p = reinterpret_cast<const uint8_t *>(&value);
         bytes.insert(bytes.end(), p, p + sizeof(T));
     }
+
     explicit Writer(Type type)
     {
         put(Magic);
@@ -96,32 +114,44 @@ struct Writer
         put(uint8_t(0));
     }
 };
+
 struct Reader
 {
     const uint8_t *bytes;
     size_t length, offset = 0;
+
     template <class T> T get()
     {
         if (offset + sizeof(T) > length)
+        {
             throw std::runtime_error("Truncated message");
+        }
         T v;
         memcpy(&v, bytes + offset, sizeof(T));
         offset += sizeof(T);
         return v;
     }
+
     Type header()
     {
         if (get<uint32_t>() != Magic || get<uint16_t>() != Version)
+        {
             throw std::runtime_error("Protocol mismatch");
+        }
         auto type = static_cast<Type>(get<uint8_t>());
         if (get<uint8_t>() != 0)
+        {
             throw std::runtime_error("Reserved flags");
+        }
         return type;
     }
+
     void end()
     {
         if (offset != length)
+        {
             throw std::runtime_error("Message length");
+        }
     }
 };
 } // namespace duel
