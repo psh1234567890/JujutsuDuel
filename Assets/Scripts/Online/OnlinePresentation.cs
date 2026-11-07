@@ -47,7 +47,8 @@ internal sealed class OnlinePresentation
         foreach (var input in unacknowledged)
             replayed = OnlineRules.Move(replayed, input);
         LastCorrectionMeters = hasPrediction
-            ? Vector2.Distance(new Vector2(predicted.X, predicted.Z), new Vector2(replayed.X, replayed.Z))
+            ? Vector3.Distance(new Vector3(predicted.X, predicted.Y, predicted.Z),
+                               new Vector3(replayed.X, replayed.Y, replayed.Z))
             : 0;
         predicted = replayed;
         hasPrediction = true;
@@ -79,7 +80,7 @@ internal sealed class OnlinePresentation
             else if (index + 1 != ownId && InterpolationEnabled)
                 display = Interpolate(index, now - InterpolationSeconds, display);
             var root = index == 0 ? gojo : sukuna;
-            root.SetPositionAndRotation(new Vector3(display.X, 0, display.Z),
+            root.SetPositionAndRotation(new Vector3(display.X, display.Y, display.Z),
                                         Quaternion.Euler(0, display.Yaw, 0));
         }
     }
@@ -102,6 +103,7 @@ internal sealed class OnlinePresentation
             float t = (float)Math.Clamp((targetTime - before.ReceivedAt) /
                                         Math.Max(.000001, after.ReceivedAt - before.ReceivedAt), 0, 1);
             latest.X = Mathf.Lerp(before.State.X, after.State.X, t);
+            latest.Y = Mathf.Lerp(before.State.Y, after.State.Y, t);
             latest.Z = Mathf.Lerp(before.State.Z, after.State.Z, t);
             latest.Yaw = Mathf.LerpAngle(before.State.Yaw, after.State.Yaw, t);
             ++InterpolatedFrames;

@@ -44,7 +44,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
     }
     uint connection, nextSequence, resendSequence = 1, lastTick, pingNonce, roundId;
     byte ownId, phase, winner, readyMask;
-    bool initialized, welcomed, haveTick, previousRunInBackground, restartRequested, punchQueued;
+    bool initialized, welcomed, haveTick, previousRunInBackground, restartRequested, punchQueued, stepQueued;
     double connectedAt, lastPacketAt, nextSendAt, nextPingAt, pingAt;
     float lastAim;
     string connectionStatus = "서버 주소와 포트를 입력한 뒤 접속하세요";
@@ -72,6 +72,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
     // It never writes actor positions and is inert in ordinary play.
     internal Func<Vector3> ProbeIntent;
     internal Func<bool> ProbePunch;
+    internal Func<byte> ProbeAirFlags;
     internal event Action<MoveInput> InputGenerated;
     static double Now => Time.realtimeSinceStartupAsDouble;
     void Start()
@@ -106,7 +107,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
             if (arg.StartsWith("--online-trace=", StringComparison.Ordinal))
             {
                 trace = new StreamWriter(arg.Substring(15));
-                trace.WriteLine("tick,id,lastInput,x,z,yaw");
+                trace.WriteLine("tick,id,lastInput,x,y,z,yaw");
                 trace.AutoFlush = true;
             }
 #endif
@@ -171,7 +172,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
         ownId = 0;
         nextSequence = lastTick = roundId = 0;
         phase = winner = readyMask = 0;
-        restartRequested = punchQueued = false;
+        restartRequested = punchQueued = stepQueued = false;
         resendSequence = 1;
         pending.Clear();
         Array.Clear(shownPunches, 0, shownPunches.Length);
@@ -186,18 +187,24 @@ public sealed class OnlineDuelClient : MonoBehaviour
     }
     void Update()
     {
-        if (Application.isFocused && Keyboard.current != null)
+        if (Application.isFocused)
         {
-            if (Keyboard.current.f6Key.wasPressedThisFrame)
-                presentation.InterpolationEnabled = !presentation.InterpolationEnabled;
-            if (Keyboard.current.f7Key.wasPressedThisFrame)
-                presentation.PredictionEnabled = !presentation.PredictionEnabled;
-            if (Keyboard.current.f8Key.wasPressedThisFrame)
-                artificialLatencyMs = (artificialLatencyMs + 100) % 300;
-            if (welcomed && phase == 1 && Keyboard.current.spaceKey.wasPressedThisFrame)
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                if (keyboard.f6Key.wasPressedThisFrame)
+                    presentation.InterpolationEnabled = !presentation.InterpolationEnabled;
+                if (keyboard.f7Key.wasPressedThisFrame)
+                    presentation.PredictionEnabled = !presentation.PredictionEnabled;
+                if (keyboard.f8Key.wasPressedThisFrame)
+                    artificialLatencyMs = (artificialLatencyMs + 100) % 300;
+                if (welcomed && phase == 1 && ownId == 2 && keyboard.spaceKey.wasPressedThisFrame)
+                    stepQueued = true;
+                if (welcomed && phase == 2 && !restartRequested && keyboard.rKey.wasPressedThisFrame)
+                    RequestRestart();
+            }
+            if (welcomed && phase == 1 && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 punchQueued = true;
-            if (welcomed && phase == 2 && !restartRequested && Keyboard.current.rKey.wasPressedThisFrame)
-                RequestRestart();
         }
         if (initialized)
         {
@@ -220,11 +227,11 @@ public sealed class OnlineDuelClient : MonoBehaviour
             welcomed ? $"온라인 / P{ownId} {(ownId==1?"고죠":"스쿠나")} / RTT {rttMs:F0}ms / {RoundStatus()}"
                      : connectionStatus;
         playersLabel.text =
-            $"P1 고죠: {(present[0]?Position(actors[0]):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(actors[1]):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · 마우스 조준 · Space 펀치 · 결과 뒤 양쪽 R";
+            $"P1 고죠: {(present[0]?Position(actors[0]):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(actors[1]):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · Space 상승/발판 · Alt 하강 · 왼쪽 클릭 펀치 · 결과 뒤 양쪽 R";
     }
     string RoundStatus() => phase == 0 ? "상대 접속 대기" : phase == 1 ? $"대전 중 / tick {lastTick}" :
         $"{(winner==0?"무승부":winner==ownId?"승리":"패배")} / 재시작 준비 {((readyMask&1)!=0?1:0)+((readyMask&2)!=0?1:0)}/2";
-    static string Position(OnlineActorState state) => $"HP {state.Health}/100 · ({state.X:F1}, {state.Z:F1})";
+    static string Position(OnlineActorState state) => $"HP {state.Health}/100 · ({state.X:F1}, {state.Y:F1}, {state.Z:F1})";
     internal void RequestRestart()
     {
         if (NativeTransport.Send(connection, OnlineProtocol.Write(MessageType.RestartReady, w => w.Write(roundId)), true))
@@ -235,7 +242,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
         roundId = nextRound;
         phase = 1;
         winner = readyMask = 0;
-        restartRequested = haveTick = punchQueued = false;
+        restartRequested = haveTick = punchQueued = stepQueued = false;
         nextSequence = lastTick = 0;
         resendSequence = 1;
         pending.Clear();
@@ -302,6 +309,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
             // catch-up to four commands so a stall never becomes a packet flood.
             Vector3 intent = ReadIntent();
             bool punch = ReadPunch();
+            byte airFlags = ReadAirFlags();
             int samples = 0;
             while (Now >= nextSendAt && samples++ < 4)
             {
@@ -311,7 +319,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     return;
                 }
                 var input = new MoveInput { Sequence = ++nextSequence, X = intent.x, Z = intent.y, Yaw = intent.z,
-                                            Flags = (byte)(punch && samples == 1 ? 1 : 0) };
+                                            Flags = (byte)((punch && samples == 1 ? MoveInput.Punch : 0) |
+                                                           (samples == 1 ? airFlags : (airFlags & ~MoveInput.Step))) };
                 pending.Add(input);
                 presentation.Predict(input);
                 InputGenerated?.Invoke(input);
@@ -405,6 +414,25 @@ public sealed class OnlineDuelClient : MonoBehaviour
 #endif
         return queued;
     }
+    byte ReadAirFlags()
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (ProbeAirFlags != null)
+            return ProbeAirFlags();
+#endif
+        if (!Application.isFocused || Keyboard.current == null)
+            return 0;
+        var keyboard = Keyboard.current;
+        byte flags = 0;
+        if (ownId == 1 && keyboard.spaceKey.isPressed)
+            flags |= MoveInput.Ascend;
+        if (ownId == 2 && stepQueued)
+            flags |= MoveInput.Step;
+        stepQueued = false;
+        if (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed)
+            flags |= MoveInput.Descend;
+        return flags;
+    }
     void Receive(BinaryReader r)
     {
         var type = OnlineProtocol.Header(r);
@@ -482,13 +510,19 @@ public sealed class OnlineDuelClient : MonoBehaviour
             int mask = 0;
             for (int i = 0; i < count; ++i)
             {
-                var a = new OnlineActorState { Id = r.ReadByte(),  LastInput = r.ReadUInt32(), X = r.ReadSingle(),
-                                               Z = r.ReadSingle(), Yaw = r.ReadSingle(),       Vx = r.ReadSingle(),
-                                               Vz = r.ReadSingle(), Health = r.ReadByte(), PunchSerial = r.ReadUInt32() };
+                var a = new OnlineActorState { Id = r.ReadByte(), LastInput = r.ReadUInt32(),
+                                               X = r.ReadSingle(), Y = r.ReadSingle(), Z = r.ReadSingle(),
+                                               Yaw = r.ReadSingle(), Vx = r.ReadSingle(), Vy = r.ReadSingle(),
+                                               Vz = r.ReadSingle(), StepHeight = r.ReadSingle(), StepTicks = r.ReadByte(),
+                                               Health = r.ReadByte(), PunchSerial = r.ReadUInt32() };
                 if (a.Id < 1 || a.Id > 2 || (mask & (1 << a.Id)) != 0 || !OnlineRules.Finite(a.X) ||
-                    !OnlineRules.Finite(a.Z) || !OnlineRules.Finite(a.Yaw) || !OnlineRules.Finite(a.Vx) ||
-                    !OnlineRules.Finite(a.Vz) || Math.Abs(a.X) > OnlineRules.Limit + .001f ||
-                    Math.Abs(a.Z) > OnlineRules.Limit + .001f || a.Health > 100)
+                    !OnlineRules.Finite(a.Y) || !OnlineRules.Finite(a.Z) || !OnlineRules.Finite(a.Yaw) ||
+                    !OnlineRules.Finite(a.Vx) || !OnlineRules.Finite(a.Vy) || !OnlineRules.Finite(a.Vz) ||
+                    !OnlineRules.Finite(a.StepHeight) || Math.Abs(a.X) > OnlineRules.Limit + .001f ||
+                    a.Y < 0 || a.Y > OnlineRules.AirCeiling + .001f ||
+                    Math.Abs(a.Z) > OnlineRules.Limit + .001f || a.StepHeight < 0 ||
+                    a.StepHeight > OnlineRules.AirCeiling + .001f || a.StepTicks > OnlineRules.AirStepTicks ||
+                    a.Health > 100)
                     throw new InvalidDataException();
                 mask |= 1 << a.Id;
                 snapshot[i] = a;
@@ -529,8 +563,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     shownPunches[index] = a.PunchSerial;
                     motions[index]?.PlayOnlinePunch();
                 }
-                trace?.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R}", tick,
-                                               a.Id, a.LastInput, a.X, a.Z, a.Yaw));
+                trace?.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R},{6:R}",
+                                               tick, a.Id, a.LastInput, a.X, a.Y, a.Z, a.Yaw));
             }
             gojo.gameObject.SetActive(present[0]);
             sukuna.gameObject.SetActive(present[1]);

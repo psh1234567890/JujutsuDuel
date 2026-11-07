@@ -10,13 +10,14 @@
 namespace duel
 {
 constexpr uint32_t Magic = 0x314e444a; // JDN1, little endian, Windows x64 wire format.
-constexpr uint16_t Version = 2;
+constexpr uint16_t Version = 3;
 constexpr float Limit = ArenaHalf - Radius;
 constexpr float Step = 1.f / TickRate;
 constexpr int MaxBatch = 8, MaxQueue = 32, MaxMessagesPerSecond = 180;
 constexpr int MaxHealth = 100, PunchDamage = 20;
 constexpr uint32_t PunchWindupTicks = 7, PunchCooldownTicks = 27;
 constexpr float PunchRange = 2.1f, PunchArcCosine = .5f;
+constexpr uint8_t PunchFlag = 1, AscendFlag = 2, StepFlag = 4, DescendFlag = 8;
 constexpr uint8_t Waiting = 0, Fighting = 1, Finished = 2;
 
 enum Type : uint8_t
@@ -40,7 +41,9 @@ struct Input
 
 struct Actor
 {
-    float x = 0, z = 0, yaw = 0, vx = 0, vz = 0;
+    float x = 0, y = 0, z = 0, yaw = 0, vx = 0, vy = 0, vz = 0;
+    float stepHeight = 0;
+    uint8_t stepTicks = 0;
     uint32_t lastInput = 0, punchSerial = 0, impactTick = 0, nextPunchTick = 0;
     int health = MaxHealth;
 };
@@ -50,10 +53,12 @@ inline float Wrap(float angle)
     return angle - 360.f * std::floor((angle + 180.f) / 360.f);
 }
 
-inline bool Valid(const Input &i)
+inline bool Valid(const Input &i, bool gojo)
 {
     return i.sequence > 0 && std::isfinite(i.x) && std::isfinite(i.z) && std::isfinite(i.yaw) && std::abs(i.x) <= 1.f &&
-           std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f && (i.flags & ~uint8_t(1)) == 0;
+           std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f &&
+           (i.flags & ~uint8_t(PunchFlag | AscendFlag | StepFlag | DescendFlag)) == 0 &&
+           (gojo ? (i.flags & StepFlag) == 0 : (i.flags & AscendFlag) == 0);
 }
 
 inline bool StartPunch(Actor &a, uint32_t tick)
@@ -74,17 +79,17 @@ inline bool PunchInRange(const Actor &attacker, const Actor &target)
     {
         return false;
     }
-    const float dx = target.x - attacker.x, dz = target.z - attacker.z;
-    const float distanceSquared = dx * dx + dz * dz;
-    if (distanceSquared > PunchRange * PunchRange || distanceSquared < .0001f)
+    const float dx = target.x - attacker.x, dy = target.y - attacker.y, dz = target.z - attacker.z;
+    const float horizontalSquared = dx * dx + dz * dz;
+    if (horizontalSquared + dy * dy > PunchRange * PunchRange || horizontalSquared < .0001f)
     {
         return false;
     }
     const float radians = attacker.yaw * .017453292519943295f;
-    return (std::sin(radians) * dx + std::cos(radians) * dz) / std::sqrt(distanceSquared) >= PunchArcCosine;
+    return (std::sin(radians) * dx + std::cos(radians) * dz) / std::sqrt(horizontalSquared) >= PunchArcCosine;
 }
 
-inline void Move(Actor &a, const Input &i)
+inline void Move(Actor &a, const Input &i, bool gojo)
 {
     float magnitude = std::sqrt(i.x * i.x + i.z * i.z), scale = std::max(1.f, magnitude);
     float oldX = a.x, oldZ = a.z;
@@ -93,7 +98,49 @@ inline void Move(Actor &a, const Input &i)
     a.vx = (a.x - oldX) / Step;
     a.vz = (a.z - oldZ) / Step;
     a.yaw = Wrap(a.yaw + std::clamp(Wrap(i.yaw - a.yaw), -TurnSpeed * Step, TurnSpeed * Step));
-    a.lastInput = i.sequence;
+    const float oldY = a.y;
+    if (i.flags & DescendFlag)
+    {
+        a.stepTicks = 0;
+        a.vy = -VerticalSpeed;
+        a.y = std::max(0.f, a.y - VerticalSpeed * Step);
+    }
+    else if (gojo)
+    {
+        a.y = (i.flags & AscendFlag) ? std::min(AirCeiling, a.y + VerticalSpeed * Step) : (a.y < .12f ? 0.f : a.y);
+    }
+    else
+    {
+        if (i.flags & StepFlag)
+        {
+            a.stepHeight = std::min(AirCeiling, a.y + AirStepHeight);
+            a.stepTicks = AirStepTicks;
+            a.vy = 0;
+        }
+        if (a.stepTicks > 0)
+        {
+            a.y = std::min(a.stepHeight, a.y + VerticalSpeed * Step);
+            a.vy = (a.y - oldY) / Step;
+            --a.stepTicks;
+        }
+        else if (a.y > 0)
+        {
+            a.vy += Gravity * Step;
+            a.y = std::max(0.f, a.y + a.vy * Step);
+        }
+    }
+    if (a.y == 0)
+    {
+        a.vy = 0;
+    }
+    else if (gojo || (i.flags & DescendFlag))
+    {
+        a.vy = (a.y - oldY) / Step;
+    }
+    if (i.sequence > 0)
+    {
+        a.lastInput = i.sequence;
+    }
 }
 
 struct Writer

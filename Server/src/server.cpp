@@ -154,10 +154,14 @@ duel::Writer State()
         w.put(static_cast<uint8_t>(n + 1));
         w.put(p.actor.lastInput);
         w.put(p.actor.x);
+        w.put(p.actor.y);
         w.put(p.actor.z);
         w.put(p.actor.yaw);
         w.put(p.actor.vx);
+        w.put(p.actor.vy);
         w.put(p.actor.vz);
+        w.put(p.actor.stepHeight);
+        w.put(p.actor.stepTicks);
         w.put(static_cast<uint8_t>(p.actor.health));
         w.put(p.actor.punchSerial);
     }
@@ -231,7 +235,7 @@ void Receive(Player &p, const uint8_t *data, int size)
             input.z = r.get<float>();
             input.yaw = r.get<float>();
             input.flags = r.get<uint8_t>();
-            if (!duel::Valid(input) || (n > 0 && input.sequence != batch[n - 1].sequence + 1))
+            if (!duel::Valid(input, &p == players.data()) || (n > 0 && input.sequence != batch[n - 1].sequence + 1))
             {
                 throw std::runtime_error("Input range/order");
             }
@@ -342,7 +346,7 @@ int main(int argc, char **argv)
             {
                 throw std::runtime_error("Cannot open trace");
             }
-            trace << std::setprecision(9) << "tick,id,lastInput,x,z,yaw\n";
+            trace << std::setprecision(9) << "tick,id,lastInput,x,y,z,yaw\n";
         }
         if (!JD_Init() || !JD_Listen(bind.c_str(), port))
         {
@@ -444,12 +448,16 @@ int main(int argc, char **argv)
                 for (auto &p : players)
                 {
                     p.actor.vx = p.actor.vz = 0;
-                    if (phase == duel::Fighting && p.ready && !p.queue.empty())
+                    if (phase == duel::Fighting && p.ready)
                     {
-                        auto input = p.queue.front();
-                        p.queue.pop_front();
-                        duel::Move(p.actor, input);
-                        if (input.flags & 1)
+                        duel::Input input{0, 0, 0, p.actor.yaw, 0};
+                        if (!p.queue.empty())
+                        {
+                            input = p.queue.front();
+                            p.queue.pop_front();
+                        }
+                        duel::Move(p.actor, input, &p == players.data());
+                        if (input.flags & duel::PunchFlag)
                         {
                             duel::StartPunch(p.actor, tick);
                         }
@@ -494,7 +502,7 @@ int main(int argc, char **argv)
                         if (trace)
                         {
                             trace << tick << ',' << id + 1 << ',' << p.actor.lastInput << ',' << p.actor.x << ','
-                                  << p.actor.z << ',' << p.actor.yaw << '\n';
+                                  << p.actor.y << ',' << p.actor.z << ',' << p.actor.yaw << '\n';
                         }
                     }
                 }

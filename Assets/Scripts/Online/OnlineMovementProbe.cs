@@ -14,10 +14,12 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
     sealed class Record
     {
         public bool completed, passed, connected, twoPlayers, charactersVisible, released, reversed, boundary, peerRemoved;
+        public bool airVerified, airReached, airHover, airFell, airLanded;
         public int playerId, snapshots, errors;
         public int latencyMs, maxPending, interpolatedFrames, predictedFrames;
         public bool interpolation, prediction, latencyVerified;
         public float maxRuleError, rttMs, maxOwnDisplayGap, maxRemoteDisplayGap, maxCorrectionMeters;
+        public float maxY;
         public string failure;
     }
     OnlineDuelClient client;
@@ -26,6 +28,7 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
     OnlineActorState predicted;
     bool seeded, captured;
     bool verifyLatency;
+    bool verifyAir, sentStep;
     uint startTick;
     double started;
     float previousAxis;
@@ -58,8 +61,12 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
                 capture = arg.Substring(17);
             if (arg == "--online-verify-latency")
                 verifyLatency = true;
+            if (arg == "--online-verify-air")
+                verifyAir = true;
         }
         client.ProbeIntent = Intent;
+        if (verifyAir)
+            client.ProbeAirFlags = AirFlags;
         client.InputGenerated += Generated;
         client.SnapshotReceived += Snapshot;
         Application.logMessageReceived += Log;
@@ -92,6 +99,21 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
             return new Vector3(axis, t >= 3.5f && t < 4.5f ? 1 : 0, t < 2.5f ? 90 : -90);
         return new Vector3(t >= 3.5f && t < 4.5f ? -1 : 0, -axis, t < 2.5f ? -180 : 0);
     }
+    byte AirFlags()
+    {
+        if (startTick == 0)
+            return 0;
+        float t = Elapsed;
+        if (client.PlayerId == 1)
+            return t >= 4.5f && t < 5.6f ? MoveInput.Ascend :
+                   t >= 6.6f && t < 8f ? MoveInput.Descend : (byte)0;
+        if (!sentStep && t >= 4.5f)
+        {
+            sentStep = true;
+            return MoveInput.Step;
+        }
+        return 0;
+    }
     void Snapshot(uint tick, OnlineActorState[] states)
     {
         record.connected = true;
@@ -111,8 +133,8 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
             {
                 if (actor.LastInput != 0 && expected.TryGetValue(actor.LastInput, out var e))
                 {
-                    float error = Mathf.Max(Mathf.Abs(actor.X - e.X), Mathf.Abs(actor.Z - e.Z),
-                                            Mathf.Abs(OnlineRules.Wrap(actor.Yaw - e.Yaw)));
+                    float error = Mathf.Max(Mathf.Abs(actor.X - e.X), Mathf.Abs(actor.Y - e.Y),
+                                            Mathf.Abs(actor.Z - e.Z), Mathf.Abs(OnlineRules.Wrap(actor.Yaw - e.Yaw)));
                     record.maxRuleError = Mathf.Max(record.maxRuleError, error);
                 }
                 float t = Elapsed, axis = client.PlayerId == 1 ? actor.X : -actor.Z;
@@ -122,6 +144,17 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
                     record.reversed = true;
                 if (Mathf.Abs(actor.X) >= OnlineRules.Limit - .001f || Mathf.Abs(actor.Z) >= OnlineRules.Limit - .001f)
                     record.boundary = true;
+                if (verifyAir)
+                {
+                    record.maxY = Mathf.Max(record.maxY, actor.Y);
+                    record.airReached |= client.PlayerId == 1 ? actor.Y >= OnlineRules.AirCeiling - .1f
+                                                              : actor.Y >= OnlineRules.AirStepHeight - .1f;
+                    record.airHover |= client.PlayerId == 1 && t > 5.8f && t < 6.5f &&
+                                       actor.Y >= OnlineRules.AirCeiling - .1f && Mathf.Abs(actor.Vy) < .01f;
+                    record.airFell |= client.PlayerId == 2 && t > 6f && t < 7.5f &&
+                                      actor.Y > .1f && actor.Y < record.maxY - .1f && actor.Vy < 0;
+                    record.airLanded |= t > 8f && actor.Y < .01f;
+                }
                 previousAxis = axis;
             }
         if (client.PlayerId == 1 && Elapsed > 18.2f && !client.HasActor(1))
@@ -179,9 +212,12 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
                                 : record.maxOwnDisplayGap < .001f && record.predictedFrames == 0) &&
              (record.interpolation ? record.maxRemoteDisplayGap > .03f && record.interpolatedFrames > 100
                                    : record.maxRemoteDisplayGap < .001f && record.interpolatedFrames == 0));
+        record.airVerified = !verifyAir ||
+            (record.airReached && record.airLanded &&
+             (record.playerId == 1 ? record.airHover : record.airFell));
         record.passed = record.connected && record.twoPlayers && record.charactersVisible && record.snapshots > 100 && record.released &&
                         record.reversed && record.boundary && record.maxRuleError < .005f && record.errors == 0 &&
-                        (record.playerId == 2 || record.peerRemoved) && record.latencyVerified &&
+                        (record.playerId == 2 || record.peerRemoved) && record.latencyVerified && record.airVerified &&
                         string.IsNullOrEmpty(record.failure);
         File.WriteAllText(output, JsonUtility.ToJson(record, true));
         Debug.Log("ONLINE_PROBE " + JsonUtility.ToJson(record));

@@ -2,14 +2,16 @@ param([ValidateRange(1024,65535)][int]$Port=27889,
       [string]$ServerAddress='127.0.0.1',
       [ValidateSet(0,100,200)][int]$LatencyMs=0,
       [switch]$Raw,
-      [switch]$VerifyLatency)
+      [switch]$VerifyLatency,
+      [switch]$VerifyAir,
+      [switch]$Hidden)
 $ErrorActionPreference='Stop'
 $taskRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $taskRecord=Get-Content -LiteralPath (Join-Path $taskRoot 'Logs/OnlinePhase12/build.json') -Raw | ConvertFrom-Json
 if($taskRecord.result -ne 'Succeeded' -or $taskRecord.errors -ne 0){throw 'A successful current client build is required.'}
 $taskExe=[IO.Path]::GetFullPath($taskRecord.executable)
 if(-not $taskExe.StartsWith((Join-Path $taskRoot 'Build')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Client executable must be in this project Build folder.'}
-$taskEvidenceGroup=if($VerifyLatency){'OnlinePhase3'}else{'OnlinePhase12'}
+$taskEvidenceGroup=if($VerifyAir){'OnlinePhase5Air'}elseif($VerifyLatency){'OnlinePhase3'}else{'OnlinePhase12'}
 $taskFolder=Join-Path $taskRoot ("Logs/$taskEvidenceGroup/Run-"+[DateTime]::Now.ToString('yyyyMMdd-HHmmss'))
 if(Test-Path -LiteralPath $taskFolder){throw 'Use a fresh evidence folder.'}
 New-Item -ItemType Directory -Path $taskFolder -Force | Out-Null
@@ -18,10 +20,13 @@ try {
     $taskServer=Start-Process -FilePath (Join-Path $taskRoot 'Server/build/Release/JujutsuServer.exe') -ArgumentList @('--bind',$ServerAddress,'--port',$Port,'--seconds','40','--trace',('"'+(Join-Path $taskFolder 'server.csv')+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskFolder 'server.log') -RedirectStandardError (Join-Path $taskFolder 'server-errors.log')
     Start-Sleep -Milliseconds 300
     for($taskIndex=1;$taskIndex -le 2;++$taskIndex){
-        $taskArgs=@('--online','--online-connect',"--online-address=$ServerAddress","--online-port=$Port",('"--online-probe='+(Join-Path $taskFolder "p$taskIndex.json")+'"'),('"--online-trace='+(Join-Path $taskFolder "p$taskIndex.csv")+'"'),('"--online-capture='+(Join-Path $taskFolder "p$taskIndex.png")+'"'),'-screen-fullscreen','0','-screen-width','960','-screen-height','600','-logFile',('"'+(Join-Path $taskFolder "p$taskIndex.log")+'"'))
+        $taskArgs=@('--online','--online-connect',"--online-address=$ServerAddress","--online-port=$Port",('"--online-probe='+(Join-Path $taskFolder "p$taskIndex.json")+'"'),('"--online-trace='+(Join-Path $taskFolder "p$taskIndex.csv")+'"'),'-screen-fullscreen','0','-screen-width','960','-screen-height','600','-logFile',('"'+(Join-Path $taskFolder "p$taskIndex.log")+'"'))
+        if(-not $Hidden){$taskArgs+=('"--online-capture='+(Join-Path $taskFolder "p$taskIndex.png")+'"')}
         if($VerifyLatency){$taskArgs+=@('--online-verify-latency',"--online-latency=$LatencyMs")}
+        if($VerifyAir){$taskArgs+='--online-verify-air'}
         if($Raw){$taskArgs+=@('--online-no-interpolation','--online-no-prediction')}
-        $taskPlayers+=Start-Process -FilePath $taskExe -WorkingDirectory ([IO.Path]::GetDirectoryName($taskExe)) -ArgumentList $taskArgs -WindowStyle Normal -PassThru
+        $taskWindowStyle=if($Hidden){'Hidden'}else{'Normal'}
+        $taskPlayers+=Start-Process -FilePath $taskExe -WorkingDirectory ([IO.Path]::GetDirectoryName($taskExe)) -ArgumentList $taskArgs -WindowStyle $taskWindowStyle -PassThru
         Start-Sleep -Milliseconds 500
     }
     $taskDeadline=[DateTime]::UtcNow.AddSeconds(60)

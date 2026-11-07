@@ -4,6 +4,11 @@
 namespace duel
 {
 constexpr float Speed = 5.5f;
+constexpr float AirCeiling = 5.0f;
+constexpr float VerticalSpeed = 5.0f;
+constexpr float AirStepHeight = 1.6f;
+constexpr int AirStepTicks = 72;
+constexpr float Gravity = -25.0f;
 constexpr float Radius = 0.45f;
 constexpr float ArenaHalf = 60.0f;
 constexpr float TurnSpeed = 1080.0f;

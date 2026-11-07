@@ -1,4 +1,4 @@
-param([ValidateRange(1024,65535)][int]$Port=27894)
+param([ValidateRange(1024,65535)][int]$Port=27894,[switch]$Hidden)
 $ErrorActionPreference='Stop'
 $taskRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $taskRecord=Get-Content -LiteralPath (Join-Path $taskRoot 'Logs/OnlinePhase12/build.json') -Raw | ConvertFrom-Json
@@ -16,7 +16,7 @@ try {
     Start-Sleep -Milliseconds 300
     for($taskIndex=1;$taskIndex -le 2;++$taskIndex){
         $taskArgs=@('--online','--online-connect',"--online-port=$Port",('"--online-combat-probe='+(Join-Path $taskFolder "p$taskIndex.json")+'"'),('"--online-trace='+(Join-Path $taskFolder "p$taskIndex.csv")+'"'),'-screen-fullscreen','0','-screen-width','960','-screen-height','600','-logFile',('"'+(Join-Path $taskFolder "p$taskIndex.log")+'"'))
-        $taskPlayers+=Start-Process -FilePath $taskExe -WorkingDirectory ([IO.Path]::GetDirectoryName($taskExe)) -ArgumentList $taskArgs -WindowStyle Normal -PassThru
+        $taskPlayers+=Start-Process -FilePath $taskExe -WorkingDirectory ([IO.Path]::GetDirectoryName($taskExe)) -ArgumentList $taskArgs -WindowStyle $(if($Hidden){'Hidden'}else{'Normal'}) -PassThru
         Start-Sleep -Milliseconds 500
     }
     $taskDeadline=[DateTime]::UtcNow.AddSeconds(40)

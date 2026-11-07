@@ -153,6 +153,8 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
             {
                 syntheticDevices.TestKeyboard.MakeCurrent();
                 InputSystem.QueueStateEvent(syntheticDevices.TestKeyboard, new KeyboardState());
+                syntheticDevices.TestMouse.MakeCurrent();
+                InputSystem.QueueStateEvent(syntheticDevices.TestMouse, new MouseState());
                 releaseKeyAfterFrame = -1;
             }
             return;
@@ -163,7 +165,7 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
             client.GetActor(0).X >= 2.1f && Time.realtimeSinceStartupAsDouble >= nextPunchAt)
         {
             nextPunchAt = Time.realtimeSinceStartupAsDouble + .55;
-            SendSyntheticKey(Key.Space);
+            SendSyntheticClick();
         }
         else if (client.RoundPhase == 2 && !requestedRestart)
         {
@@ -176,6 +178,15 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
     {
         syntheticDevices.TestKeyboard.MakeCurrent();
         InputSystem.QueueStateEvent(syntheticDevices.TestKeyboard, new KeyboardState(key));
+        releaseKeyAfterFrame = Time.frameCount;
+        report.keyEvents++;
+    }
+    void SendSyntheticClick()
+    {
+        syntheticDevices.TestMouse.MakeCurrent();
+        InputSystem.QueueStateEvent(syntheticDevices.TestMouse,
+            new MouseState { position = new Vector2(Screen.width * .5f, Screen.height * .5f) }
+                .WithButton(MouseButton.Left));
         releaseKeyAfterFrame = Time.frameCount;
         report.keyEvents++;
     }

@@ -1,5 +1,10 @@
 {
   "Speed": 5.5,
+  "AirCeiling": 5.0,
+  "VerticalSpeed": 5.0,
+  "AirStepHeight": 1.6,
+  "AirStepTicks": 72,
+  "Gravity": -25.0,
   "Radius": 0.45,
   "ArenaHalf": 60.0,
   "TurnSpeed": 1080.0,

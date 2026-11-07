@@ -12,7 +12,15 @@ $taskSame=0;$taskMaxError=0.0;$taskFailures=@()
 foreach($taskKey in $taskOne.Keys) {
     if(-not $taskTwo.ContainsKey($taskKey) -or -not $taskServer.ContainsKey($taskKey)) { continue }
     $taskSame++
-    foreach($taskField in @('lastInput','x','z','yaw')) {
+    $taskFields=@('lastInput','x','z','yaw')
+    if($taskServer[$taskKey].PSObject.Properties['y']) {
+        if(-not $taskOne[$taskKey].PSObject.Properties['y'] -or -not $taskTwo[$taskKey].PSObject.Properties['y']) {
+            $taskFailures+="$taskKey / missing y"
+            continue
+        }
+        $taskFields+='y'
+    }
+    foreach($taskField in $taskFields) {
         $taskA=[double]::Parse($taskOne[$taskKey].$taskField,[Globalization.CultureInfo]::InvariantCulture)
         $taskB=[double]::Parse($taskTwo[$taskKey].$taskField,[Globalization.CultureInfo]::InvariantCulture)
         $taskS=[double]::Parse($taskServer[$taskKey].$taskField,[Globalization.CultureInfo]::InvariantCulture)
