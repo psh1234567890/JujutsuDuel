@@ -166,6 +166,8 @@ duel::Writer State()
         w.put(static_cast<uint16_t>(p.actor.energy));
         w.put(p.actor.defense);
         w.put(p.actor.punchSerial);
+        w.put(p.actor.cleaveSerial);
+        w.put(p.actor.cleaveHitSerial);
     }
     return w;
 }
@@ -348,7 +350,8 @@ int main(int argc, char **argv)
             {
                 throw std::runtime_error("Cannot open trace");
             }
-            trace << std::setprecision(9) << "tick,id,lastInput,x,y,z,yaw\n";
+            trace << std::setprecision(9)
+                  << "tick,id,lastInput,x,y,z,yaw,health,energy,defense,punchSerial,cleaveSerial,cleaveHitSerial\n";
         }
         if (!JD_Init() || !JD_Listen(bind.c_str(), port))
         {
@@ -460,7 +463,11 @@ int main(int argc, char **argv)
                         }
                         duel::Move(p.actor, input, &p == players.data());
                         duel::TickDefense(p.actor, input.flags, &p == players.data(), tick);
-                        if (input.flags & duel::PunchFlag)
+                        if (&p == players.data() + 1 && (input.flags & duel::CleaveFlag))
+                        {
+                            duel::StartCleave(p.actor, tick);
+                        }
+                        if ((input.flags & duel::PunchFlag) && (input.flags & duel::CleaveFlag) == 0)
                         {
                             duel::StartPunch(p.actor, tick);
                         }
@@ -469,6 +476,7 @@ int main(int argc, char **argv)
                 if (phase == duel::Fighting)
                 {
                     bool hit[2]{};
+                    bool cleaveHit[2]{};
                     for (size_t id = 0; id < 2; ++id)
                     {
                         auto &attacker = players[id].actor;
@@ -476,6 +484,13 @@ int main(int argc, char **argv)
                         {
                             attacker.impactTick = 0;
                             hit[id] = duel::PunchInRange(attacker, players[1 - id].actor);
+                        }
+                        if (attacker.cleaveImpactTick == tick)
+                        {
+                            attacker.cleaveImpactTick = 0;
+                            const auto &target = players[1 - id].actor;
+                            cleaveHit[id] =
+                                duel::CleaveInRange(attacker, target) && (target.defense & duel::InfinityActive) == 0;
                         }
                     }
                     for (size_t id = 0; id < 2; ++id)
@@ -487,6 +502,13 @@ int main(int argc, char **argv)
                                 players[1 - id].actor.health =
                                     std::max(0, players[1 - id].actor.health - duel::PunchDamage);
                             }
+                        }
+                        if (cleaveHit[id])
+                        {
+                            auto &attacker = players[id].actor;
+                            attacker.cleaveHitSerial = attacker.cleaveSerial;
+                            players[1 - id].actor.health =
+                                std::max(0, players[1 - id].actor.health - duel::CleaveDamage);
                         }
                     }
                     if (players[0].actor.health == 0 || players[1].actor.health == 0)
@@ -508,7 +530,10 @@ int main(int argc, char **argv)
                         if (trace)
                         {
                             trace << tick << ',' << id + 1 << ',' << p.actor.lastInput << ',' << p.actor.x << ','
-                                  << p.actor.y << ',' << p.actor.z << ',' << p.actor.yaw << '\n';
+                                  << p.actor.y << ',' << p.actor.z << ',' << p.actor.yaw << ',' << p.actor.health << ','
+                                  << p.actor.energy << ',' << static_cast<int>(p.actor.defense) << ','
+                                  << p.actor.punchSerial << ',' << p.actor.cleaveSerial << ','
+                                  << p.actor.cleaveHitSerial << '\n';
                         }
                     }
                 }

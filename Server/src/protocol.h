@@ -10,7 +10,7 @@
 namespace duel
 {
 constexpr uint32_t Magic = 0x314e444a; // JDN1, little endian, Windows x64 wire format.
-constexpr uint16_t Version = 4;
+constexpr uint16_t Version = 5;
 constexpr float Limit = ArenaHalf - Radius;
 constexpr float Step = 1.f / TickRate;
 constexpr int MaxBatch = 8, MaxQueue = 32, MaxMessagesPerSecond = 180;
@@ -19,9 +19,15 @@ constexpr uint32_t PunchWindupTicks = 7, PunchCooldownTicks = 27;
 constexpr float PunchRange = 2.1f, PunchArcCosine = .5f;
 constexpr uint8_t PunchFlag = 1, AscendFlag = 2, StepFlag = 4, DescendFlag = 8;
 constexpr uint8_t DefenseFlag = 16, InfinityActive = 1, AmplificationActive = 2;
+constexpr uint8_t CleaveFlag = 32;
 constexpr int MaxEnergy = 1000, InfinityCost = 10, AmplificationCost = 2;
 constexpr uint32_t InfinityCooldownTicks = 300, AmplificationDrainTicks = 12;
 constexpr float AmplificationContactRange = 1.8f;
+constexpr int CleaveCost = 25, CleaveDamage = 55;
+constexpr uint32_t CleaveWindupTicks = 11, CleaveBusyTicks = 38, CleaveCooldownTicks = 60;
+constexpr float CleaveCenterDistance = 1.2f, CleaveCenterHeight = 1.1f;
+constexpr float CleaveSphereRadius = .6f, CleaveMaximumReach = 1.8f;
+constexpr float ActorCapsuleRadius = .45f, ActorCapsuleHeight = 2.f;
 constexpr uint8_t Waiting = 0, Fighting = 1, Finished = 2;
 
 enum Type : uint8_t
@@ -49,6 +55,7 @@ struct Actor
     float stepHeight = 0;
     uint8_t stepTicks = 0;
     uint32_t lastInput = 0, punchSerial = 0, impactTick = 0, nextPunchTick = 0;
+    uint32_t cleaveSerial = 0, cleaveHitSerial = 0, cleaveImpactTick = 0, cleaveBusyUntilTick = 0, nextCleaveTick = 0;
     int health = MaxHealth;
     int energy = MaxEnergy;
     uint8_t defense = 0;
@@ -64,8 +71,8 @@ inline bool Valid(const Input &i, bool gojo)
 {
     return i.sequence > 0 && std::isfinite(i.x) && std::isfinite(i.z) && std::isfinite(i.yaw) && std::abs(i.x) <= 1.f &&
            std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f &&
-           (i.flags & ~uint8_t(PunchFlag | AscendFlag | StepFlag | DescendFlag | DefenseFlag)) == 0 &&
-           (gojo ? (i.flags & StepFlag) == 0 : (i.flags & AscendFlag) == 0);
+           (i.flags & ~uint8_t(PunchFlag | AscendFlag | StepFlag | DescendFlag | DefenseFlag | CleaveFlag)) == 0 &&
+           (gojo ? (i.flags & (StepFlag | CleaveFlag)) == 0 : (i.flags & AscendFlag) == 0);
 }
 
 inline void TickDefense(Actor &a, uint8_t flags, bool gojo, uint32_t tick)
@@ -82,7 +89,8 @@ inline void TickDefense(Actor &a, uint8_t flags, bool gojo, uint32_t tick)
         {
             a.defense = 0;
         }
-        else if (gojo ? tick >= a.nextDefenseTick && a.energy >= InfinityCost : a.energy >= AmplificationCost)
+        else if (gojo ? tick >= a.nextDefenseTick && a.energy >= InfinityCost
+                      : tick >= a.cleaveBusyUntilTick && a.energy >= AmplificationCost)
         {
             a.defense = active;
             a.energy -= gojo ? InfinityCost : AmplificationCost;
@@ -119,7 +127,7 @@ inline bool BlocksPunch(const Actor &attacker, const Actor &target)
 
 inline bool StartPunch(Actor &a, uint32_t tick)
 {
-    if (a.health <= 0 || tick < a.nextPunchTick)
+    if (a.health <= 0 || tick < a.nextPunchTick || tick < a.cleaveBusyUntilTick)
     {
         return false;
     }
@@ -127,6 +135,51 @@ inline bool StartPunch(Actor &a, uint32_t tick)
     a.nextPunchTick = tick + PunchCooldownTicks;
     ++a.punchSerial;
     return true;
+}
+
+inline bool StartCleave(Actor &a, uint32_t tick)
+{
+    if (a.health <= 0 || a.energy < CleaveCost || (a.defense & AmplificationActive) != 0 || tick < a.nextCleaveTick ||
+        tick < a.cleaveBusyUntilTick || tick < a.nextPunchTick)
+    {
+        return false;
+    }
+    a.energy -= CleaveCost;
+    a.cleaveImpactTick = tick + CleaveWindupTicks;
+    a.cleaveBusyUntilTick = tick + CleaveBusyTicks;
+    a.nextCleaveTick = tick + CleaveCooldownTicks;
+    ++a.cleaveSerial;
+    return true;
+}
+
+inline bool CleaveInRange(const Actor &attacker, const Actor &target)
+{
+    if (attacker.health <= 0 || target.health <= 0)
+    {
+        return false;
+    }
+    const float radians = attacker.yaw * .017453292519943295f;
+    const float forwardX = std::sin(radians), forwardZ = std::cos(radians);
+    const float centerX = attacker.x + forwardX * CleaveCenterDistance;
+    const float centerY = attacker.y + CleaveCenterHeight;
+    const float centerZ = attacker.z + forwardZ * CleaveCenterDistance;
+    const float horizontalX = centerX - target.x, horizontalZ = centerZ - target.z;
+    const float horizontalDistance = std::sqrt(horizontalX * horizontalX + horizontalZ * horizontalZ);
+    const float bodyY =
+        std::clamp(centerY, target.y + ActorCapsuleRadius, target.y + ActorCapsuleHeight - ActorCapsuleRadius);
+    const float contactScale = horizontalDistance > ActorCapsuleRadius ? ActorCapsuleRadius / horizontalDistance : 1.f;
+    const float contactX = target.x + horizontalX * contactScale;
+    const float contactZ = target.z + horizontalZ * contactScale;
+    const float sphereX = centerX - contactX, sphereY = centerY - bodyY, sphereZ = centerZ - contactZ;
+    if (sphereX * sphereX + sphereY * sphereY + sphereZ * sphereZ > CleaveSphereRadius * CleaveSphereRadius)
+    {
+        return false;
+    }
+    const float reachX = contactX - attacker.x, reachY = bodyY - centerY, reachZ = contactZ - attacker.z;
+    const float reachSquared = reachX * reachX + reachY * reachY + reachZ * reachZ;
+    const float forwardDistance = std::sqrt(reachX * reachX + reachZ * reachZ);
+    return reachSquared <= CleaveMaximumReach * CleaveMaximumReach && forwardDistance > .001f &&
+           (forwardX * reachX + forwardZ * reachZ) / forwardDistance >= PunchArcCosine;
 }
 
 inline bool PunchInRange(const Actor &attacker, const Actor &target)

@@ -34,8 +34,12 @@ public sealed class OnlineDuelClient : MonoBehaviour
     readonly OnlineActorState[] actors = new OnlineActorState[2];
     readonly ushort[] energies = new ushort[2];
     readonly byte[] defenses = new byte[2];
+    readonly uint[] cleaveSerials = new uint[2];
+    readonly uint[] cleaveHitSerials = new uint[2];
     readonly bool[] present = new bool[2];
     readonly uint[] shownPunches = new uint[2];
+    readonly uint[] shownCleaves = new uint[2];
+    readonly uint[] shownCleaveHits = new uint[2];
     readonly JujutsuDuel.Prototype.GojoMotionPresenter[] motions = new JujutsuDuel.Prototype.GojoMotionPresenter[2];
     readonly OnlinePresentation presentation = new OnlinePresentation();
     readonly Queue<DelayedSnapshot> delayedSnapshots = new Queue<DelayedSnapshot>();
@@ -46,7 +50,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
     }
     uint connection, nextSequence, resendSequence = 1, lastTick, pingNonce, roundId;
     byte ownId, phase, winner, readyMask;
-    bool initialized, welcomed, haveTick, previousRunInBackground, restartRequested, punchQueued, stepQueued, defenseQueued;
+    bool initialized, welcomed, haveTick, previousRunInBackground, restartRequested, punchQueued, stepQueued, defenseQueued, cleaveQueued;
     double connectedAt, lastPacketAt, nextSendAt, nextPingAt, pingAt;
     float lastAim;
     string connectionStatus = "서버 주소와 포트를 입력한 뒤 접속하세요";
@@ -70,6 +74,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
     public OnlineActorState GetActor(int index) => actors[index];
     public ushort GetEnergy(int index) => energies[index];
     public byte GetDefense(int index) => defenses[index];
+    public uint GetCleaveSerial(int index) => cleaveSerials[index];
+    public uint GetCleaveHitSerial(int index) => cleaveHitSerials[index];
     public bool HasActor(int index) => present[index];
     public event Action<uint, OnlineActorState[]> SnapshotReceived;
     // Development probe supplies the same intent that keyboard/aim collection uses.
@@ -77,6 +83,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
     internal Func<Vector3> ProbeIntent;
     internal Func<bool> ProbePunch;
     internal Func<bool> ProbeDefense;
+    internal Func<bool> ProbeCleave;
     internal Func<byte> ProbeAirFlags;
     internal event Action<MoveInput> InputGenerated;
     static double Now => Time.realtimeSinceStartupAsDouble;
@@ -112,7 +119,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
             if (arg.StartsWith("--online-trace=", StringComparison.Ordinal))
             {
                 trace = new StreamWriter(arg.Substring(15));
-                trace.WriteLine("tick,id,lastInput,x,y,z,yaw");
+                trace.WriteLine("tick,id,lastInput,x,y,z,yaw,health,energy,defense,punchSerial,cleaveSerial,cleaveHitSerial");
                 trace.AutoFlush = true;
             }
 #endif
@@ -177,7 +184,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
         ownId = 0;
         nextSequence = lastTick = roundId = 0;
         phase = winner = readyMask = 0;
-        restartRequested = punchQueued = stepQueued = defenseQueued = false;
+        restartRequested = punchQueued = stepQueued = defenseQueued = cleaveQueued = false;
         resendSequence = 1;
         pending.Clear();
         Array.Clear(shownPunches, 0, shownPunches.Length);
@@ -186,6 +193,10 @@ public sealed class OnlineDuelClient : MonoBehaviour
         Array.Clear(present, 0, present.Length);
         Array.Clear(energies, 0, energies.Length);
         Array.Clear(defenses, 0, defenses.Length);
+        Array.Clear(cleaveSerials, 0, cleaveSerials.Length);
+        Array.Clear(cleaveHitSerials, 0, cleaveHitSerials.Length);
+        Array.Clear(shownCleaves, 0, shownCleaves.Length);
+        Array.Clear(shownCleaveHits, 0, shownCleaveHits.Length);
         if (gojo != null)
             gojo.gameObject.SetActive(false);
         if (sukuna != null)
@@ -209,6 +220,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     stepQueued = true;
                 if (welcomed && phase == 1 && keyboard.cKey.wasPressedThisFrame)
                     defenseQueued = true;
+                if (welcomed && phase == 1 && ownId == 2 && keyboard.eKey.wasPressedThisFrame)
+                    cleaveQueued = true;
                 if (welcomed && phase == 2 && !restartRequested && keyboard.rKey.wasPressedThisFrame)
                     RequestRestart();
             }
@@ -236,7 +249,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
             welcomed ? $"온라인 / P{ownId} {(ownId==1?"고죠":"스쿠나")} / RTT {rttMs:F0}ms / {RoundStatus()}"
                      : connectionStatus;
         playersLabel.text =
-            $"P1 고죠: {(present[0]?Position(0):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(1):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · Space 상승/발판 · Alt 하강 · C 무하한/영역전연 · 왼쪽 클릭 펀치 · 결과 뒤 양쪽 R";
+            $"P1 고죠: {(present[0]?Position(0):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(1):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · Space 상승/발판 · Alt 하강 · C 방어 · P2 E 팔 · 왼쪽 클릭 펀치 · 결과 뒤 양쪽 R";
     }
     string RoundStatus() => phase == 0 ? "상대 접속 대기" : phase == 1 ? $"대전 중 / tick {lastTick}" :
         $"{(winner==0?"무승부":winner==ownId?"승리":"패배")} / 재시작 준비 {((readyMask&1)!=0?1:0)+((readyMask&2)!=0?1:0)}/2";
@@ -255,7 +268,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
         roundId = nextRound;
         phase = 1;
         winner = readyMask = 0;
-        restartRequested = haveTick = punchQueued = stepQueued = defenseQueued = false;
+        restartRequested = haveTick = punchQueued = stepQueued = defenseQueued = cleaveQueued = false;
         nextSequence = lastTick = 0;
         resendSequence = 1;
         pending.Clear();
@@ -264,6 +277,10 @@ public sealed class OnlineDuelClient : MonoBehaviour
         Array.Clear(present, 0, present.Length);
         Array.Clear(energies, 0, energies.Length);
         Array.Clear(defenses, 0, defenses.Length);
+        Array.Clear(cleaveSerials, 0, cleaveSerials.Length);
+        Array.Clear(cleaveHitSerials, 0, cleaveHitSerials.Length);
+        Array.Clear(shownCleaves, 0, shownCleaves.Length);
+        Array.Clear(shownCleaveHits, 0, shownCleaveHits.Length);
         gojo.gameObject.SetActive(false);
         sukuna.gameObject.SetActive(false);
         Array.Clear(shownPunches, 0, shownPunches.Length);
@@ -326,6 +343,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
             bool punch = ReadPunch();
             byte airFlags = ReadAirFlags();
             byte defenseFlags = ReadDefenseFlags();
+            byte cleaveFlags = ReadCleaveFlags();
             int samples = 0;
             while (Now >= nextSendAt && samples++ < 4)
             {
@@ -335,8 +353,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     return;
                 }
                 var input = new MoveInput { Sequence = ++nextSequence, X = intent.x, Z = intent.y, Yaw = intent.z,
-                                            Flags = (byte)((punch && samples == 1 ? MoveInput.Punch : 0) |
-                                                           (samples == 1 ? (airFlags | defenseFlags) : (airFlags & ~MoveInput.Step))) };
+                                            Flags = (byte)((punch && cleaveFlags == 0 && samples == 1 ? MoveInput.Punch : 0) |
+                                                           (samples == 1 ? (airFlags | defenseFlags | cleaveFlags) : (airFlags & ~MoveInput.Step))) };
                 pending.Add(input);
                 presentation.Predict(input);
                 InputGenerated?.Invoke(input);
@@ -459,6 +477,16 @@ public sealed class OnlineDuelClient : MonoBehaviour
 #endif
         return queued ? MoveInput.Defense : (byte)0;
     }
+    byte ReadCleaveFlags()
+    {
+        bool queued = cleaveQueued;
+        cleaveQueued = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (ProbeCleave != null)
+            return (queued | ProbeCleave()) ? MoveInput.Cleave : (byte)0;
+#endif
+        return queued ? MoveInput.Cleave : (byte)0;
+    }
     void Receive(BinaryReader r)
     {
         var type = OnlineProtocol.Header(r);
@@ -535,6 +563,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
             var snapshot = new OnlineActorState[count];
             var snapshotEnergy = new ushort[count];
             var snapshotDefense = new byte[count];
+            var snapshotCleave = new uint[count];
+            var snapshotCleaveHit = new uint[count];
             int mask = 0;
             for (int i = 0; i < count; ++i)
             {
@@ -546,6 +576,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 ushort energy = r.ReadUInt16();
                 byte defense = r.ReadByte();
                 a.PunchSerial = r.ReadUInt32();
+                uint cleaveSerial = r.ReadUInt32();
+                uint cleaveHitSerial = r.ReadUInt32();
                 if (a.Id < 1 || a.Id > 2 || (mask & (1 << a.Id)) != 0 || !OnlineRules.Finite(a.X) ||
                     !OnlineRules.Finite(a.Y) || !OnlineRules.Finite(a.Z) || !OnlineRules.Finite(a.Yaw) ||
                     !OnlineRules.Finite(a.Vx) || !OnlineRules.Finite(a.Vy) || !OnlineRules.Finite(a.Vz) ||
@@ -554,12 +586,15 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     Math.Abs(a.Z) > OnlineRules.Limit + .001f || a.StepHeight < 0 ||
                     a.StepHeight > OnlineRules.AirCeiling + .001f || a.StepTicks > OnlineRules.AirStepTicks ||
                     a.Health > 100 || energy > 1000 ||
-                    (a.Id == 1 ? defense > 1 : defense != 0 && defense != 2))
+                    (a.Id == 1 ? defense > 1 || cleaveSerial != 0 || cleaveHitSerial != 0
+                               : defense != 0 && defense != 2) || cleaveHitSerial > cleaveSerial)
                     throw new InvalidDataException();
                 mask |= 1 << a.Id;
                 snapshot[i] = a;
                 snapshotEnergy[i] = energy;
                 snapshotDefense[i] = defense;
+                snapshotCleave[i] = cleaveSerial;
+                snapshotCleaveHit[i] = cleaveHitSerial;
             }
             OnlineProtocol.End(r);
             if (snapshotRound != roundId)
@@ -589,6 +624,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 actors[a.Id - 1] = a;
                 energies[a.Id - 1] = snapshotEnergy[snapshotIndex];
                 defenses[a.Id - 1] = snapshotDefense[snapshotIndex];
+                cleaveSerials[a.Id - 1] = snapshotCleave[snapshotIndex];
+                cleaveHitSerials[a.Id - 1] = snapshotCleaveHit[snapshotIndex];
                 present[a.Id - 1] = true;
                 Transform root = a.Id == 1 ? gojo : sukuna;
                 root.gameObject.SetActive(true);
@@ -600,8 +637,21 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     shownPunches[index] = a.PunchSerial;
                     motions[index]?.PlayOnlinePunch();
                 }
-                trace?.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R},{6:R}",
-                                               tick, a.Id, a.LastInput, a.X, a.Y, a.Z, a.Yaw));
+                if (a.Id == 2 && cleaveSerials[index] > shownCleaves[index])
+                {
+                    shownCleaves[index] = cleaveSerials[index];
+                    OnlineCleaveVisual.ShowCast(sukuna);
+                }
+                if (a.Id == 2 && cleaveHitSerials[index] > shownCleaveHits[index])
+                {
+                    shownCleaveHits[index] = cleaveHitSerials[index];
+                    OnlineCleaveVisual.ShowHit(gojo, sukuna);
+                }
+                trace?.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                                               "{0},{1},{2},{3:R},{4:R},{5:R},{6:R},{7},{8},{9},{10},{11},{12}",
+                                               tick, a.Id, a.LastInput, a.X, a.Y, a.Z, a.Yaw, a.Health,
+                                               energies[index], defenses[index], a.PunchSerial,
+                                               cleaveSerials[index], cleaveHitSerials[index]));
             }
             gojo.gameObject.SetActive(present[0]);
             sukuna.gameObject.SetActive(present[1]);

@@ -20,6 +20,15 @@ foreach($taskKey in $taskOne.Keys) {
         }
         $taskFields+='y'
     }
+    foreach($taskOptional in @('health','energy','defense','punchSerial','cleaveSerial','cleaveHitSerial')) {
+        if($taskServer[$taskKey].PSObject.Properties[$taskOptional]) {
+            if(-not $taskOne[$taskKey].PSObject.Properties[$taskOptional] -or -not $taskTwo[$taskKey].PSObject.Properties[$taskOptional]) {
+                $taskFailures+="$taskKey / missing $taskOptional"
+                continue
+            }
+            $taskFields+=$taskOptional
+        }
+    }
     foreach($taskField in $taskFields) {
         $taskA=[double]::Parse($taskOne[$taskKey].$taskField,[Globalization.CultureInfo]::InvariantCulture)
         $taskB=[double]::Parse($taskTwo[$taskKey].$taskField,[Globalization.CultureInfo]::InvariantCulture)

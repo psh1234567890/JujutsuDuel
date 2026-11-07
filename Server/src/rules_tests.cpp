@@ -38,11 +38,13 @@ int main()
         Require(!duel::Valid({1, std::numeric_limits<float>::quiet_NaN(), 0, 0}, true), "NaN rejected");
         Require(!duel::Valid({1, 2, 0, 0}, true), "Overspeed input rejected");
         Require(!duel::Valid({0, 0, 0, 0}, true), "Zero sequence rejected");
-        Require(!duel::Valid({1, 0, 0, 0, 32}, true), "Unknown combat flag rejected");
+        Require(!duel::Valid({1, 0, 0, 0, 64}, true), "Unknown combat flag rejected");
         Require(!duel::Valid({1, 0, 0, 0, duel::StepFlag}, true), "Gojo cannot request Sukuna step");
         Require(!duel::Valid({1, 0, 0, 0, duel::AscendFlag}, false), "Sukuna cannot request Gojo flight");
         Require(duel::Valid({1, 0, 0, 0, duel::DefenseFlag}, true), "Gojo defense toggle is valid");
         Require(duel::Valid({1, 0, 0, 0, duel::DefenseFlag}, false), "Sukuna defense toggle is valid");
+        Require(!duel::Valid({1, 0, 0, 0, duel::CleaveFlag}, true), "Gojo cannot request Cleave");
+        Require(duel::Valid({1, 0, 0, 0, duel::CleaveFlag}, false), "Sukuna Cleave request is valid");
         duel::Actor flying;
         for (uint32_t n = 1; n <= 120; ++n)
         {
@@ -101,6 +103,30 @@ int main()
         sukuna.energy = 1;
         duel::TickDefense(sukuna, 0, false, 35);
         Require(sukuna.defense == 0, "Amplification ends when energy is exhausted");
+        duel::Actor cleaver, victim;
+        cleaver.yaw = 90;
+        victim.x = 2.f;
+        Require(duel::CleaveInRange(cleaver, victim), "Cleave reaches front capsule");
+        victim.x = 2.3f;
+        Require(!duel::CleaveInRange(cleaver, victim), "Cleave rejects outside reach");
+        victim.x = -2.f;
+        Require(!duel::CleaveInRange(cleaver, victim), "Cleave rejects rear target");
+        victim.x = 2.f;
+        victim.y = 3.f;
+        Require(!duel::CleaveInRange(cleaver, victim), "Cleave rejects vertical miss");
+        Require(duel::StartCleave(cleaver, 100), "Cleave starts");
+        Require(cleaver.energy == 975 && cleaver.cleaveSerial == 1 && cleaver.cleaveImpactTick == 111,
+                "Cleave paid once and scheduled impact");
+        Require(!duel::StartPunch(cleaver, 101), "Cleave prevents overlapping punch");
+        duel::TickDefense(cleaver, duel::DefenseFlag, false, 101);
+        Require(cleaver.defense == 0, "Amplification cannot start during Cleave");
+        Require(!duel::StartCleave(cleaver, 159) && cleaver.energy == 975, "Cleave cooldown rejects repeat");
+        Require(duel::StartCleave(cleaver, 160), "Cleave cooldown permits repeat");
+        cleaver.defense = duel::AmplificationActive;
+        Require(!duel::StartCleave(cleaver, 220), "Amplification prevents Cleave");
+        cleaver.defense = 0;
+        cleaver.energy = 24;
+        Require(!duel::StartCleave(cleaver, 220), "Insufficient energy prevents Cleave");
         Require(duel::StartPunch(attacker, 10), "First punch starts");
         Require(attacker.impactTick == 17 && attacker.punchSerial == 1, "Windup and visual event");
         Require(!duel::StartPunch(attacker, 36), "Cooldown rejects early repeat");
@@ -118,8 +144,8 @@ int main()
             rejected = true;
         }
         Require(rejected, "Truncated header rejected");
-        std::cout
-            << "PASS movement, air, defense, bounds, input validation, punch range/arc/cooldown, truncated header\n";
+        std::cout << "PASS movement, air, defense, Cleave, bounds, input validation, punch range/arc/cooldown, "
+                     "truncated header\n";
         return 0;
     }
     catch (const std::exception &e)
