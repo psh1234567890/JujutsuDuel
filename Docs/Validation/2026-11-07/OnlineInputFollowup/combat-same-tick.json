@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "sameTickActorStates": 138,
+  "maxDifference": 1.0000000028043132E-07,
+  "failed": 0,
+  "note": "Only identical server tick AND player ID are compared. These are snapshot agreement checks, not input-to-screen latency measurements."
+}

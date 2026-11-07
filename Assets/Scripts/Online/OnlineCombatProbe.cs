@@ -1,7 +1,10 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.IO;
+using JujutsuDuel.Diagnostics;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 
 namespace JujutsuDuel.Online
@@ -12,8 +15,8 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
     [Serializable]
     sealed class Report
     {
-        public bool completed, passed, twoPlayers, punchSeen, damageSeen, resultSeen, restarted;
-        public int playerId, errors, lowestP2Health = 100;
+        public bool completed, passed, twoPlayers, punchSeen, damageSeen, resultSeen, restarted, manualKeys, syntheticKeys;
+        public int playerId, errors, lowestP2Health = 100, punchInputs, keyEvents;
         public uint firstRound, restartedRound, maxPunchSerial;
         public byte winner;
         public string failure;
@@ -21,9 +24,11 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
 
     readonly Report report = new Report();
     OnlineDuelClient client;
+    DuelVerificationInput syntheticDevices;
     string output;
     double started, nextPunchAt;
     bool requestedRestart;
+    int releaseKeyAfterFrame = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Install()
@@ -48,11 +53,24 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
         foreach (var arg in Environment.GetCommandLineArgs())
             if (arg.StartsWith("--online-combat-probe=", StringComparison.Ordinal))
                 output = arg.Substring(22);
+        report.manualKeys = Array.Exists(Environment.GetCommandLineArgs(), a => a == "--online-combat-manual-keys");
+        report.syntheticKeys = Array.Exists(Environment.GetCommandLineArgs(), a => a == "--online-combat-synthetic-keys");
+        report.manualKeys |= report.syntheticKeys;
+        if (report.syntheticKeys)
+            syntheticDevices = new DuelVerificationInput();
         started = Time.realtimeSinceStartupAsDouble;
         client.ProbeIntent = Intent;
-        client.ProbePunch = Punch;
+        if (!report.manualKeys)
+            client.ProbePunch = Punch;
+        client.InputGenerated += Input;
         client.SnapshotReceived += Snapshot;
         Application.logMessageReceived += Log;
+    }
+
+    void Input(MoveInput input)
+    {
+        if ((input.Flags & 1) != 0)
+            report.punchInputs++;
     }
 
     Vector3 Intent()
@@ -101,7 +119,9 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
     {
         if (report.completed)
             return;
-        if (Time.realtimeSinceStartupAsDouble - started > 25)
+        if (report.syntheticKeys)
+            DriveSyntheticKeys();
+        if (Time.realtimeSinceStartupAsDouble - started > (report.manualKeys ? 90 : 25))
         {
             report.failure = "Combat round timed out";
             Finish();
@@ -115,7 +135,7 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
             report.winner = client.Winner;
             report.lowestP2Health = Math.Min(report.lowestP2Health, client.GetActor(1).Health);
             report.damageSeen |= client.GetActor(1).Health < 100 && client.GetActor(0).Health == 100;
-            if (!requestedRestart)
+            if (!report.manualKeys && !requestedRestart)
             {
                 requestedRestart = true;
                 client.RequestRestart();
@@ -123,6 +143,41 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
         }
         if (report.restarted)
             Finish();
+    }
+
+    void DriveSyntheticKeys()
+    {
+        if (releaseKeyAfterFrame >= 0)
+        {
+            if (Time.frameCount > releaseKeyAfterFrame)
+            {
+                syntheticDevices.TestKeyboard.MakeCurrent();
+                InputSystem.QueueStateEvent(syntheticDevices.TestKeyboard, new KeyboardState());
+                releaseKeyAfterFrame = -1;
+            }
+            return;
+        }
+        if (!Application.isFocused || !client.IsConnected)
+            return;
+        if (client.RoundPhase == 1 && client.PlayerId == 1 && client.HasActor(0) &&
+            client.GetActor(0).X >= 2.1f && Time.realtimeSinceStartupAsDouble >= nextPunchAt)
+        {
+            nextPunchAt = Time.realtimeSinceStartupAsDouble + .55;
+            SendSyntheticKey(Key.Space);
+        }
+        else if (client.RoundPhase == 2 && !requestedRestart)
+        {
+            requestedRestart = true;
+            SendSyntheticKey(Key.R);
+        }
+    }
+
+    void SendSyntheticKey(Key key)
+    {
+        syntheticDevices.TestKeyboard.MakeCurrent();
+        InputSystem.QueueStateEvent(syntheticDevices.TestKeyboard, new KeyboardState(key));
+        releaseKeyAfterFrame = Time.frameCount;
+        report.keyEvents++;
     }
 
     void Log(string message, string stack, LogType type)
@@ -140,6 +195,8 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
         report.passed = report.twoPlayers && report.punchSeen && report.damageSeen && report.resultSeen &&
             report.winner == 1 && report.lowestP2Health == 0 && report.restarted &&
             report.restartedRound == report.firstRound + 1 && report.errors == 0 &&
+            (!report.manualKeys || report.playerId != 1 || report.punchInputs >= 5) &&
+            (!report.syntheticKeys || report.keyEvents >= (report.playerId == 1 ? 6 : 1)) &&
             string.IsNullOrEmpty(report.failure);
         File.WriteAllText(output, JsonUtility.ToJson(report, true));
         Debug.Log("ONLINE_COMBAT_PROBE " + JsonUtility.ToJson(report));
@@ -151,7 +208,11 @@ internal sealed class OnlineCombatProbe : MonoBehaviour
     {
         Application.logMessageReceived -= Log;
         if (client != null)
+        {
+            client.InputGenerated -= Input;
             client.SnapshotReceived -= Snapshot;
+        }
+        syntheticDevices?.Dispose();
     }
 }
 }
