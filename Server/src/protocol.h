@@ -10,7 +10,7 @@
 namespace duel
 {
 constexpr uint32_t Magic = 0x314e444a; // JDN1, little endian, Windows x64 wire format.
-constexpr uint16_t Version = 5;
+constexpr uint16_t Version = 6;
 constexpr float Limit = ArenaHalf - Radius;
 constexpr float Step = 1.f / TickRate;
 constexpr int MaxBatch = 8, MaxQueue = 32, MaxMessagesPerSecond = 180;
@@ -19,11 +19,15 @@ constexpr uint32_t PunchWindupTicks = 7, PunchCooldownTicks = 27;
 constexpr float PunchRange = 2.1f, PunchArcCosine = .5f;
 constexpr uint8_t PunchFlag = 1, AscendFlag = 2, StepFlag = 4, DescendFlag = 8;
 constexpr uint8_t DefenseFlag = 16, InfinityActive = 1, AmplificationActive = 2;
-constexpr uint8_t CleaveFlag = 32;
+constexpr uint8_t CleaveFlag = 32, AoFlag = 64;
 constexpr int MaxEnergy = 1000, InfinityCost = 10, AmplificationCost = 2;
 constexpr uint32_t InfinityCooldownTicks = 300, AmplificationDrainTicks = 12;
 constexpr float AmplificationContactRange = 1.8f;
 constexpr int CleaveCost = 25, CleaveDamage = 55;
+// Online Ao: immediate server-owned forward burst after windup, not the local persistent pull field.
+constexpr int AoCost = 35, AoDamage = 30;
+constexpr uint32_t AoWindupTicks = 12, AoBusyTicks = 35, AoCooldownTicks = 90;
+constexpr float AoRange = 5.f, AoArcCosine = .7f, AoVerticalRange = 2.f;
 constexpr uint32_t CleaveWindupTicks = 11, CleaveBusyTicks = 38, CleaveCooldownTicks = 60;
 constexpr float CleaveCenterDistance = 1.2f, CleaveCenterHeight = 1.1f;
 constexpr float CleaveSphereRadius = .6f, CleaveMaximumReach = 1.8f;
@@ -56,6 +60,7 @@ struct Actor
     uint8_t stepTicks = 0;
     uint32_t lastInput = 0, punchSerial = 0, impactTick = 0, nextPunchTick = 0;
     uint32_t cleaveSerial = 0, cleaveHitSerial = 0, cleaveImpactTick = 0, cleaveBusyUntilTick = 0, nextCleaveTick = 0;
+    uint32_t aoSerial = 0, aoHitSerial = 0, aoImpactTick = 0, aoBusyUntilTick = 0, nextAoTick = 0;
     int health = MaxHealth;
     int energy = MaxEnergy;
     uint8_t defense = 0;
@@ -71,8 +76,8 @@ inline bool Valid(const Input &i, bool gojo)
 {
     return i.sequence > 0 && std::isfinite(i.x) && std::isfinite(i.z) && std::isfinite(i.yaw) && std::abs(i.x) <= 1.f &&
            std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f &&
-           (i.flags & ~uint8_t(PunchFlag | AscendFlag | StepFlag | DescendFlag | DefenseFlag | CleaveFlag)) == 0 &&
-           (gojo ? (i.flags & (StepFlag | CleaveFlag)) == 0 : (i.flags & AscendFlag) == 0);
+           (i.flags & ~uint8_t(PunchFlag | AscendFlag | StepFlag | DescendFlag | DefenseFlag | CleaveFlag | AoFlag)) == 0 &&
+           (gojo ? (i.flags & (StepFlag | CleaveFlag)) == 0 : (i.flags & (AscendFlag | AoFlag)) == 0);
 }
 
 inline void TickDefense(Actor &a, uint8_t flags, bool gojo, uint32_t tick)
@@ -127,7 +132,7 @@ inline bool BlocksPunch(const Actor &attacker, const Actor &target)
 
 inline bool StartPunch(Actor &a, uint32_t tick)
 {
-    if (a.health <= 0 || tick < a.nextPunchTick || tick < a.cleaveBusyUntilTick)
+    if (a.health <= 0 || tick < a.nextPunchTick || tick < a.cleaveBusyUntilTick || tick < a.aoBusyUntilTick)
     {
         return false;
     }
@@ -150,6 +155,38 @@ inline bool StartCleave(Actor &a, uint32_t tick)
     a.nextCleaveTick = tick + CleaveCooldownTicks;
     ++a.cleaveSerial;
     return true;
+}
+
+inline bool StartAo(Actor &a, uint32_t tick)
+{
+    if (a.health <= 0 || a.energy < AoCost || tick < a.nextAoTick || tick < a.aoBusyUntilTick ||
+        tick < a.nextPunchTick)
+    {
+        return false;
+    }
+    a.energy -= AoCost;
+    a.aoImpactTick = tick + AoWindupTicks;
+    a.aoBusyUntilTick = tick + AoBusyTicks;
+    a.nextAoTick = tick + AoCooldownTicks;
+    ++a.aoSerial;
+    return true;
+}
+
+inline bool AoInRange(const Actor &attacker, const Actor &target)
+{
+    if (attacker.health <= 0 || target.health <= 0)
+    {
+        return false;
+    }
+    const float dx = target.x - attacker.x, dz = target.z - attacker.z;
+    const float horizontalSquared = dx * dx + dz * dz;
+    if (horizontalSquared < .0001f || horizontalSquared > AoRange * AoRange ||
+        std::abs(target.y - attacker.y) > AoVerticalRange)
+    {
+        return false;
+    }
+    const float radians = attacker.yaw * .017453292519943295f;
+    return (std::sin(radians) * dx + std::cos(radians) * dz) / std::sqrt(horizontalSquared) >= AoArcCosine;
 }
 
 inline bool CleaveInRange(const Actor &attacker, const Actor &target)

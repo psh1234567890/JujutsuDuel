@@ -15,7 +15,7 @@ internal enum MessageType : byte
 }
 internal struct MoveInput
 {
-    internal const byte Punch = 1, Ascend = 2, Step = 4, Descend = 8, Defense = 16, Cleave = 32;
+    internal const byte Punch = 1, Ascend = 2, Step = 4, Descend = 8, Defense = 16, Cleave = 32, Ao = 64;
     internal uint Sequence;
     internal float X, Z, Yaw;
     internal byte Flags;
@@ -88,7 +88,7 @@ public static partial class OnlineRules
 internal static class OnlineProtocol
 {
     internal const uint Magic = 0x314e444a;
-    internal const ushort Version = 5;
+    internal const ushort Version = 6;
     internal const int MaxBatch = 8;
     internal static byte[] Write(MessageType type, Action<BinaryWriter> body = null)
     {

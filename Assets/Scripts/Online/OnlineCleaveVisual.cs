@@ -33,7 +33,23 @@ internal sealed class OnlineCleaveVisual : MonoBehaviour
                Quaternion.LookRotation(towardCaster), 1.15f, true);
     }
 
-    static void Create(Transform parent, Vector3 position, Quaternion rotation, float size, bool isHit)
+    // Blue is a brief snapshot-triggered cue, independent of local Ao orb/pull components.
+    internal static void ShowAoCast(Transform caster)
+    {
+        if (caster == null)
+            return;
+        Create(caster, caster.position + caster.forward * 2.5f + Vector3.up,
+               Quaternion.LookRotation(-caster.forward), 1.5f, false, true);
+    }
+
+    internal static void ShowAoHit(Transform target)
+    {
+        if (target == null)
+            return;
+        Create(target, target.position + Vector3.up, Quaternion.identity, 1.3f, true, true);
+    }
+
+    static void Create(Transform parent, Vector3 position, Quaternion rotation, float size, bool isHit, bool blue = false)
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null)
@@ -46,7 +62,8 @@ internal sealed class OnlineCleaveVisual : MonoBehaviour
         effect.startedAt = Time.time;
         effect.size = size;
         effect.IsHit = isHit;
-        effect.material = new Material(shader) { name = "Online Cleave red", color = new Color(1f, .12f, .08f) };
+        effect.material = new Material(shader) { name = blue ? "Online Ao blue" : "Online Cleave red",
+                                                color = blue ? new Color(.12f, .55f, 1f) : new Color(1f, .12f, .08f) };
         if (effect.material.HasProperty("_BaseColor"))
             effect.material.SetColor("_BaseColor", effect.material.color);
         if (effect.material.HasProperty("_Cull"))

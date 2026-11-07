@@ -168,6 +168,8 @@ duel::Writer State()
         w.put(p.actor.punchSerial);
         w.put(p.actor.cleaveSerial);
         w.put(p.actor.cleaveHitSerial);
+        w.put(p.actor.aoSerial);
+        w.put(p.actor.aoHitSerial);
     }
     return w;
 }
@@ -463,11 +465,15 @@ int main(int argc, char **argv)
                         }
                         duel::Move(p.actor, input, &p == players.data());
                         duel::TickDefense(p.actor, input.flags, &p == players.data(), tick);
+                        if (&p == players.data() && (input.flags & duel::AoFlag))
+                        {
+                            duel::StartAo(p.actor, tick);
+                        }
                         if (&p == players.data() + 1 && (input.flags & duel::CleaveFlag))
                         {
                             duel::StartCleave(p.actor, tick);
                         }
-                        if ((input.flags & duel::PunchFlag) && (input.flags & duel::CleaveFlag) == 0)
+                        if ((input.flags & duel::PunchFlag) && (input.flags & (duel::CleaveFlag | duel::AoFlag)) == 0)
                         {
                             duel::StartPunch(p.actor, tick);
                         }
@@ -477,6 +483,7 @@ int main(int argc, char **argv)
                 {
                     bool hit[2]{};
                     bool cleaveHit[2]{};
+                    bool aoHit[2]{};
                     for (size_t id = 0; id < 2; ++id)
                     {
                         auto &attacker = players[id].actor;
@@ -484,6 +491,13 @@ int main(int argc, char **argv)
                         {
                             attacker.impactTick = 0;
                             hit[id] = duel::PunchInRange(attacker, players[1 - id].actor);
+                        }
+                        if (attacker.aoImpactTick == tick)
+                        {
+                            attacker.aoImpactTick = 0;
+                            const auto &target = players[1 - id].actor;
+                            aoHit[id] = duel::AoInRange(attacker, target) &&
+                                        (target.defense & duel::AmplificationActive) == 0;
                         }
                         if (attacker.cleaveImpactTick == tick)
                         {
@@ -502,6 +516,13 @@ int main(int argc, char **argv)
                                 players[1 - id].actor.health =
                                     std::max(0, players[1 - id].actor.health - duel::PunchDamage);
                             }
+                        }
+                        if (aoHit[id])
+                        {
+                            auto &attacker = players[id].actor;
+                            attacker.aoHitSerial = attacker.aoSerial;
+                            players[1 - id].actor.health =
+                                std::max(0, players[1 - id].actor.health - duel::AoDamage);
                         }
                         if (cleaveHit[id])
                         {

@@ -38,13 +38,15 @@ int main()
         Require(!duel::Valid({1, std::numeric_limits<float>::quiet_NaN(), 0, 0}, true), "NaN rejected");
         Require(!duel::Valid({1, 2, 0, 0}, true), "Overspeed input rejected");
         Require(!duel::Valid({0, 0, 0, 0}, true), "Zero sequence rejected");
-        Require(!duel::Valid({1, 0, 0, 0, 64}, true), "Unknown combat flag rejected");
+        Require(!duel::Valid({1, 0, 0, 0, 128}, true), "Unknown combat flag rejected");
         Require(!duel::Valid({1, 0, 0, 0, duel::StepFlag}, true), "Gojo cannot request Sukuna step");
         Require(!duel::Valid({1, 0, 0, 0, duel::AscendFlag}, false), "Sukuna cannot request Gojo flight");
         Require(duel::Valid({1, 0, 0, 0, duel::DefenseFlag}, true), "Gojo defense toggle is valid");
         Require(duel::Valid({1, 0, 0, 0, duel::DefenseFlag}, false), "Sukuna defense toggle is valid");
         Require(!duel::Valid({1, 0, 0, 0, duel::CleaveFlag}, true), "Gojo cannot request Cleave");
         Require(duel::Valid({1, 0, 0, 0, duel::CleaveFlag}, false), "Sukuna Cleave request is valid");
+        Require(duel::Valid({1, 0, 0, 0, duel::AoFlag}, true), "Gojo Ao request is valid");
+        Require(!duel::Valid({1, 0, 0, 0, duel::AoFlag}, false), "Sukuna cannot request Ao");
         duel::Actor flying;
         for (uint32_t n = 1; n <= 120; ++n)
         {
@@ -103,6 +105,29 @@ int main()
         sukuna.energy = 1;
         duel::TickDefense(sukuna, 0, false, 35);
         Require(sukuna.defense == 0, "Amplification ends when energy is exhausted");
+        duel::Actor blue, blueTarget;
+        blue.yaw = 90.f;
+        blueTarget.x = 4.8f;
+        Require(duel::AoInRange(blue, blueTarget), "Ao reaches within forward range");
+        blueTarget.x = 5.1f;
+        Require(!duel::AoInRange(blue, blueTarget), "Ao rejects distant target");
+        blueTarget.x = -3.f;
+        Require(!duel::AoInRange(blue, blueTarget), "Ao rejects rear target");
+        blueTarget.x = 3.f;
+        blueTarget.y = 2.1f;
+        Require(!duel::AoInRange(blue, blueTarget), "Ao rejects vertical miss");
+        blueTarget.y = 0;
+        Require(duel::StartAo(blue, 100), "Ao cast starts");
+        Require(blue.energy == 965 && blue.aoSerial == 1 && blue.aoImpactTick == 112,
+                "Ao charges once and schedules windup");
+        Require(!duel::StartPunch(blue, 101), "Ao busy blocks punch");
+        Require(!duel::StartAo(blue, 189) && blue.energy == 965, "Ao cooldown rejects repeat");
+        Require(duel::StartAo(blue, 190), "Ao cooldown permits repeat");
+        blue.energy = 34;
+        Require(!duel::StartAo(blue, 280), "Ao rejects insufficient energy");
+        blue.health = 0;
+        blue.energy = 100;
+        Require(!duel::StartAo(blue, 280), "Ao rejects defeated caster");
         duel::Actor cleaver, victim;
         cleaver.yaw = 90;
         victim.x = 2.f;
