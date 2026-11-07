@@ -78,4 +78,4 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 `Tools/VerifyOnlineMovement.ps1 -ServerAddress <서버 PC의 사설 IPv4>`는 지정한 주소에 서버를 바인딩해 **이 PC에서 클라이언트 두 개**를 실행한다. 주소 설정과 이 PC의 인터페이스 접속 확인용이며 실제 두 PC 검사는 별도다. 개발 빌드의 `--online-combat-synthetic-keys` 옵션은 `--online-combat-probe=<결과 JSON 경로>`와 함께 사용할 때 포커스된 창의 Unity Input System에 Space·R 상태 이벤트를 넣는다. `--online-combat-manual-keys`는 같은 검사에서 자동 펀치·재시작을 끄고 사람이 두 창에서 키를 누를 때까지 기다린다. 일반 실행에는 적용되지 않는다.
 
-[1~2단계 검증](Validation/2026-11-07/OnlinePhase12/README.md) · [3단계 지연 처리 검증](Validation/2026-11-07/OnlinePhase3/README.md) · [4단계 최소 전투 검증](Validation/2026-11-07/OnlinePhase4/README.md) · [입력·사설 주소 후속 검사](Validation/2026-11-07/OnlineInputFollowup/README.md)
+[1~2단계 검증](Validation/2026-11-07/OnlinePhase12/README.md) · [3단계 지연 처리 검증](Validation/2026-11-07/OnlinePhase3/README.md) · [4단계 최소 전투 검증](Validation/2026-11-07/OnlinePhase4/README.md) · [입력·사설 주소 후속 검사](Validation/2026-11-07/OnlineInputFollowup/README.md) · [실제 두 PC LAN 검증](Validation/2026-11-07/OnlineLan/README.md)

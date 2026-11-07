@@ -1,0 +1,8 @@
+LISTEN 172.30.1.54:27888 tick=60 snapshot=20 capacity=2
+READY id=1
+READY id=2
+START round=1
+RESULT round=1 winner=1
+START round=2
+DISCONNECTED id=2
+RESULT round=2 winner=1
