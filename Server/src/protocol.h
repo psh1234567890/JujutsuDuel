@@ -10,7 +10,7 @@
 namespace duel
 {
 constexpr uint32_t Magic = 0x314e444a; // JDN1, little endian, Windows x64 wire format.
-constexpr uint16_t Version = 7;
+constexpr uint16_t Version = 8;
 constexpr float Limit = ArenaHalf - Radius;
 constexpr float Step = 1.f / TickRate;
 constexpr int MaxBatch = 8, MaxQueue = 32, MaxMessagesPerSecond = 180;
@@ -53,6 +53,7 @@ struct Input
     uint32_t sequence;
     float x, z, yaw;
     uint8_t flags = 0;
+    int8_t rangeSteps = 0;
 };
 
 struct Actor
@@ -65,6 +66,7 @@ struct Actor
     uint32_t aoSerial = 0, aoHitSerial = 0, aoLaunchSerial = 0, aoExpireTick = 0;
     uint8_t aoPhase = AoEmpty;
     float aoX = 0, aoY = 0, aoZ = 0, aoDx = 0, aoDz = 0, aoRemaining = 0;
+    float aoSelectedRange = AoDistance;
     bool aoPressed = false;
     int health = MaxHealth;
     int energy = MaxEnergy;
@@ -82,7 +84,9 @@ inline bool Valid(const Input &i, bool gojo)
     return i.sequence > 0 && std::isfinite(i.x) && std::isfinite(i.z) && std::isfinite(i.yaw) && std::abs(i.x) <= 1.f &&
            std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f &&
            (i.flags & ~uint8_t(PunchFlag | AscendFlag | StepFlag | DescendFlag | DefenseFlag | CleaveFlag | AoFlag)) == 0 &&
-           (gojo ? (i.flags & (StepFlag | CleaveFlag)) == 0 : (i.flags & (AscendFlag | AoFlag)) == 0);
+           i.rangeSteps >= -3 && i.rangeSteps <= 3 &&
+           (gojo ? (i.flags & (StepFlag | CleaveFlag)) == 0
+                 : (i.flags & (AscendFlag | AoFlag)) == 0 && i.rangeSteps == 0);
 }
 
 inline void TickDefense(Actor &a, uint8_t flags, bool gojo, uint32_t tick)
@@ -170,6 +174,16 @@ inline void PositionHeldAo(Actor &a)
     a.aoZ = a.z + std::cos(radians) * .7f;
 }
 
+inline void AdjustAoRange(Actor &a, int8_t rangeSteps)
+{
+    if (a.aoPhase != AoHeld || a.health <= 0)
+    {
+        return;
+    }
+    a.aoSelectedRange = std::clamp(a.aoSelectedRange + static_cast<float>(rangeSteps) * 2.f, 4.f, 20.f);
+    a.aoRemaining = a.aoSelectedRange;
+}
+
 // Call only on a fresh Q press. Local HeldSpell.TryToggle has no cast cooldown.
 inline bool StartAo(Actor &a, uint32_t tick)
 {
@@ -182,7 +196,7 @@ inline bool StartAo(Actor &a, uint32_t tick)
         const float radians = a.yaw * .017453292519943295f;
         a.aoDx = std::sin(radians);
         a.aoDz = std::cos(radians);
-        a.aoRemaining = AoDistance;
+        a.aoRemaining = a.aoSelectedRange;
         a.aoPhase = AoFlying;
         ++a.aoLaunchSerial;
         return true;
@@ -193,7 +207,7 @@ inline bool StartAo(Actor &a, uint32_t tick)
     }
     a.energy -= AoCost;
     a.aoPhase = AoHeld;
-    a.aoRemaining = AoDistance;
+    a.aoRemaining = a.aoSelectedRange;
     PositionHeldAo(a);
     ++a.aoSerial;
     return true;

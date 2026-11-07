@@ -6,7 +6,7 @@ if($taskRecord.result -ne 'Succeeded' -or $taskRecord.errors -ne 0){throw 'Build
 $taskRecordedExe=[IO.Path]::GetFullPath($taskRecord.executable)
 $taskExe=Join-Path $taskRoot (Join-Path (Join-Path 'Build' ([IO.Path]::GetFileName([IO.Path]::GetDirectoryName($taskRecordedExe)))) ([IO.Path]::GetFileName($taskRecordedExe)))
 if(-not $taskExe.StartsWith((Join-Path $taskRoot 'Build')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Client executable must be in this project Build folder.'}
-if(-not (Test-Path -LiteralPath $taskExe -PathType Leaf)){throw 'The recorded Unity executable is missing. Build the v7 client.'}
+if(-not (Test-Path -LiteralPath $taskExe -PathType Leaf)){throw 'The recorded Unity executable is missing. Build the v8 client.'}
 $taskSources=@('Assets/Scripts/Online/OnlineAoProbe.cs','Assets/Scripts/Online/OnlineAoVisual.cs','Assets/Scripts/Online/OnlineDuelClient.cs','Assets/Scripts/Online/OnlineProtocol.cs')
 foreach($taskSource in $taskSources){
     if((Get-Item -LiteralPath $taskExe).LastWriteTimeUtc -lt (Get-Item -LiteralPath (Join-Path $taskRoot $taskSource)).LastWriteTimeUtc){
@@ -15,20 +15,20 @@ foreach($taskSource in $taskSources){
 }
 if([string]::IsNullOrWhiteSpace($ServerExe)){$ServerExe=Join-Path $taskRoot 'Server/build/Release/JujutsuServer.exe'}
 $taskServerExe=[IO.Path]::GetFullPath($ServerExe)
-if(-not (Test-Path -LiteralPath $taskServerExe -PathType Leaf)){throw 'The selected v7 server executable is missing.'}
+if(-not (Test-Path -LiteralPath $taskServerExe -PathType Leaf)){throw 'The selected v8 server executable is missing.'}
 foreach($taskSource in @('Server/src/protocol.h','Server/src/server.cpp')){
     if((Get-Item -LiteralPath $taskServerExe).LastWriteTimeUtc -lt (Get-Item -LiteralPath (Join-Path $taskRoot $taskSource)).LastWriteTimeUtc){
         throw "Server executable predates $taskSource. Rebuild the server after closing the live LAN process."
     }
 }
-$taskFolder=Join-Path $taskRoot ('Logs/OnlinePhase7Ao/Run-'+[DateTime]::Now.ToString('yyyyMMdd-HHmmss'))
+$taskFolder=Join-Path $taskRoot ('Logs/OnlinePhase8AoRange/Run-'+[DateTime]::Now.ToString('yyyyMMdd-HHmmss'))
 if(Test-Path -LiteralPath $taskFolder){throw 'Use a fresh evidence folder.'}
 New-Item -ItemType Directory -Path $taskFolder -Force | Out-Null
 $taskServer=$null;$taskPlayers=@()
 try {
-    # 45-second server lifetime permits a full 20-second initial handshake window and
+    # 55-second server lifetime permits a full 20-second initial handshake window and
     # both Ao fields (each 3 seconds) to be seen by each client before either exits.
-    $taskServer=Start-Process -FilePath $taskServerExe -ArgumentList @('--bind','127.0.0.1','--port',$Port,'--seconds','45','--trace',('"'+(Join-Path $taskFolder 'server.csv')+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskFolder 'server.log') -RedirectStandardError (Join-Path $taskFolder 'server-errors.log')
+    $taskServer=Start-Process -FilePath $taskServerExe -ArgumentList @('--bind','127.0.0.1','--port',$Port,'--seconds','55','--trace',('"'+(Join-Path $taskFolder 'server.csv')+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskFolder 'server.log') -RedirectStandardError (Join-Path $taskFolder 'server-errors.log')
     Start-Sleep -Milliseconds 350
     for($taskIndex=1;$taskIndex -le 2;++$taskIndex){
         $taskArgs=@('--online','--online-connect',"--online-port=$Port",('"--online-ao-probe='+(Join-Path $taskFolder "p$taskIndex.json")+'"'),('"--online-trace='+(Join-Path $taskFolder "p$taskIndex.csv")+'"'),'-screen-fullscreen','0','-screen-width','960','-screen-height','600','-logFile',('"'+(Join-Path $taskFolder "p$taskIndex.log")+'"'))
@@ -37,7 +37,7 @@ try {
         $taskPlayers+=Start-Process -FilePath $taskExe -WorkingDirectory ([IO.Path]::GetDirectoryName($taskExe)) -ArgumentList $taskArgs -WindowStyle $taskPlayerWindow -PassThru
         Start-Sleep -Milliseconds 500
     }
-    $taskDeadline=[DateTime]::UtcNow.AddSeconds(75)
+    $taskDeadline=[DateTime]::UtcNow.AddSeconds(90)
     $taskSetupDeadline=[DateTime]::UtcNow.AddSeconds(20)
     while([DateTime]::UtcNow -lt $taskSetupDeadline){
         if($taskServer.HasExited){throw 'Ao server terminated during the initial setup window.'}
@@ -62,8 +62,11 @@ try {
                   $taskResult.heldTwo -and $taskResult.flyingTwo -and $taskResult.fieldTwo -and $taskResult.expiredTwo -and
                   $taskResult.firstHit -and $taskResult.secondHit -and $taskResult.pullObserved -and
                   $taskResult.amplificationDidNotBlock -and $taskResult.heldOrbVisual -and
-                  $taskResult.flightOrbVisual -and $taskResult.fieldRingVisual -and $taskResult.noBlueSlash)){
-            throw "Player $taskIndex missed a required v7 Ao phase, combat result, or sphere visual."
+                  $taskResult.flightOrbVisual -and $taskResult.fieldRingVisual -and $taskResult.noBlueSlash -and
+                  $taskResult.rangePlusThree -and $taskResult.rangeMinusTwo -and
+                  $taskResult.firstLaunchRange14 -and $taskResult.secondHeldRange14 -and
+                  $taskResult.secondLaunchRange14 -and $taskResult.sukunaRangeZero)){
+            throw "Player $taskIndex missed a required v8 Ao range/phase, combat result, or sphere visual."
         }
         $taskIds+=$taskResult.playerId
         $taskReports+=$taskResult

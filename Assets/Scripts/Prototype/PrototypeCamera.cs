@@ -36,6 +36,8 @@ namespace JujutsuDuel.Prototype
         public Vector3 CurrentFocus => currentFocus;
         public float CurrentDistance => currentDistance;
         public bool IsFirstPerson { get; private set; }
+        // Opt-in for online Ao range selection. Local cameras retain their current zoom behavior.
+        public bool SuppressZoom { get; set; }
 
         private void Start()
         {
@@ -115,7 +117,7 @@ namespace JujutsuDuel.Prototype
 
         private void ReadZoom()
         {
-            if (PracticeSessionControls.BlocksInput(this)
+            if (PracticeSessionControls.BlocksInput(this) || SuppressZoom
                 || (playerInput != null && playerInput.ConsumesRangeScroll)) return;
             Mouse mouse = Mouse.current;
             if (!allowZoom || mouse == null || viewCamera == null

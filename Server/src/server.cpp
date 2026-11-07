@@ -250,6 +250,7 @@ void Receive(Player &p, const uint8_t *data, int size)
             input.z = r.get<float>();
             input.yaw = r.get<float>();
             input.flags = r.get<uint8_t>();
+            input.rangeSteps = r.get<int8_t>();
             if (!duel::Valid(input, &p == players.data()) || (n > 0 && input.sequence != batch[n - 1].sequence + 1))
             {
                 throw std::runtime_error("Input range/order");
@@ -476,6 +477,7 @@ int main(int argc, char **argv)
                         duel::TickDefense(p.actor, input.flags, &p == players.data(), tick);
                         if (&p == players.data())
                         {
+                            duel::AdjustAoRange(p.actor, input.rangeSteps);
                             const bool pressed = (input.flags & duel::AoFlag) != 0;
                             if (pressed && !p.actor.aoPressed)
                             {

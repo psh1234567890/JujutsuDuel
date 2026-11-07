@@ -49,9 +49,19 @@ authoritative server; it does not by itself claim that every rule has been porte
 ## Explicit limitations requiring separate verification
 
 - Map collider sweep, occlusion, contact-height geometry, camera-driven
-  directional targeting, Shift+wheel range selection, X-to-orb movement,
+  directional targeting, X-to-orb movement,
   and Ao/Aka fusion need verification or dedicated porting. An implementation
   that omits any of these is a staged subset, **not complete local parity**.
 - Existing two-PC v6 sessions are not v7 evidence. The server and all
   clients must run the same incremented protocol version; do not hot-swap
   the native DLL or server executable under an active LAN session.
+
+## Phase 8 update (2026-11-08)
+
+The original missing Shift+wheel held-Ao range selection has now been implemented
+and automatically tested under **protocol v8**: 2 m step, 4..20 m clamp,
+12 m default, server-owned selection that persists between Ao shots. See
+[Phase 8 range implementation and verification](Validation/2026-11-08/OnlinePhase8AoRange/README.md).
+This update does **not** resolve 3D camera targeting, collider/LOS handling,
+X movement toward Ao, or Ao/Aka fusion. Older two-PC v7 verification does not
+demonstrate two-physical-PC v8 range control.

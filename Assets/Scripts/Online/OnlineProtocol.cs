@@ -19,6 +19,7 @@ internal struct MoveInput
     internal uint Sequence;
     internal float X, Z, Yaw;
     internal byte Flags;
+    internal sbyte RangeSteps;
 }
 [Serializable]
 public struct OnlineActorState
@@ -88,7 +89,7 @@ public static partial class OnlineRules
 internal static class OnlineProtocol
 {
     internal const uint Magic = 0x314e444a;
-    internal const ushort Version = 7;
+    internal const ushort Version = 8;
     internal const int MaxBatch = 8;
     internal static byte[] Write(MessageType type, Action<BinaryWriter> body = null)
     {

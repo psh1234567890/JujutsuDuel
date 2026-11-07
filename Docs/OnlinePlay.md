@@ -1,4 +1,4 @@
-# C++ 서버 온라인 대전 — 1~7단계 진행 중
+# C++ 서버 온라인 대전 — 1~8단계 진행 중
 
 기존 JujutsuDuel 프로젝트 안의 별도 `Assets/Scenes/OnlineDuel.unity`를 사용한다. 로컬 선택/AI 대전 씬과 모델·FBX·모션 원본은 유지한다.
 
@@ -41,7 +41,10 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 스쿠나의 **E**는 근접 술식 **팔**이다. 서버가 주력 25를 한 번 쓰고 11틱 뒤 전방의 상대 몸과 닿는지 계산해 명중 시 55 피해를 준다. 재사용 대기는 60틱이며 준비·후딜레이 중 펀치와 영역전연 시작을 제한한다. 무하한은 팔을 막고, 영역전연 중에는 팔을 사용할 수 없다. 온라인 판정은 캐릭터의 0.45m 반지름·2m 높이 캡슐과 근접 타격 구를 사용한다. 현재 온라인 맵에는 사이를 가리는 동적 장애물이 없으므로 로컬 `Physics` 판정의 모든 지형 상황을 재현하지는 않는다. 양쪽 클라이언트는 서버의 시전·명중 번호로 붉은 참격선을 표시한다. 로컬 전용 시전 모션은 아직 온라인에 연결하지 않았다.
 
-고죠의 **Q**는 로컬과 같은 두 단계 아오다. 첫 입력에서 주력 25를 소모하고 푸른 구체를 손에 생성하며, 두 번째 입력에서 추가 비용 없이 발사한다. 온라인 서버는 구체를 초속 15m로 기본 사거리 12m까지 이동시키고, 스쿠나와 충돌하면 피해 40을 한 번 적용한다. 충돌 또는 사거리 종료 지점에는 3초간 지속하는 인력장이 생겨 반경 3m 안의 상대를 최대 초속 3m로 끌어당긴다. 스쿠나의 영역전연은 아오를 무조건 막지 않는다. 두 화면은 서버가 보내는 구체 위치와 상태를 바탕으로 구체와 인력장을 표시한다. 단, 로컬의 Shift+휠 사거리 조절, 카메라 기반 입체 조준, 지형 충돌·시야 차폐, X 이동 연계, 아오·아카 융합은 아직 온라인에 이식되지 않았다.
+고죠의 **Q**는 로컬과 같은 두 단계 아오다. 첫 입력에서 주력 25를 소모하고 푸른 구체를 손에 생성하며, 두 번째 입력에서 추가 비용 없이 발사한다. 온라인 서버는 구체를 초속 15m로 기본 사거리 12m까지 이동시키고, 스쿠나와 충돌하면 피해 40을 한 번 적용한다. 충돌 또는 사거리 종료 지점에는 3초간 지속하는 인력장이 생겨 반경 3m 안의 상대를 최대 초속 3m로 끌어당긴다. 스쿠나의 영역전연은 아오를 무조건 막지 않는다. 두 화면은 서버가 보내는 구체 위치와 상태를 바탕으로 구체와 인력장을 표시한다. 단, 로컬의 카메라 기반 입체 조준, 지형 충돌·시야 차폐, X 이동 연계, 아오·아카 융합은 아직 온라인에 이식되지 않았다.
+
+**Shift+휠 사거리 조절(v8)**: 고죠가 아오 구체를 손에 들고 있을 때만 사거리를 2m씩 바꿀 수 있다. 기본 12m, 최소 4m, 최대 20m이다. 선택한 거리는 구체 발사에 적용되고, 다음 아오 생성에도 유지된다. Shift+휠 중에는 온라인 카메라 줌을 억제한다. 스쿠나는 사거리를 변경할 수 없다. 이 기능은 서버의 검증된 입력값으로 처리한다.
+
 
 **F6**은 상대 움직임 보간, **F7**은 내 이동 예측과 서버 재조정을 켜거나 끈다. **F8**은 추가 수신 지연을 0 → 100 → 200 → 0ms 순서로 바꾼다. 각 게임 창에서 따로 설정한다. 현재 설정과 마지막 위치 보정량은 화면 왼쪽 아래에 표시된다. 인공 지연은 이 클라이언트가 받은 **상태 메시지**의 처리만 늦춘다. 입력 전송과 RTT용 Ping/Pong은 늦추지 않으므로, 표시된 RTT는 인공 지연이나 화면 반응 시간을 포함하지 않는다. 커맨드라인에서는 `--online-latency=200`, `--online-no-interpolation`, `--online-no-prediction`으로 시작 상태를 지정할 수 있다.
 
@@ -57,7 +60,7 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 각 PC의 클라이언트에서 같은 주소/포트로 접속한다. 클라이언트 배포는 생성된 exe, Data, DLL 등 **빌드 폴더 전체**를 복사한다. 서버를 실행하지 않는 PC에는 C++ 빌드 도구나 서버 의존성 설치가 필요 없다.
 
-서버와 두 PC 클라이언트는 같은 온라인 프로토콜 버전으로 빌드해야 한다. 구체형 아오를 이식한 현재 프로토콜 버전은 7이므로 이전에 노트북으로 옮긴 v5 또는 v6 클라이언트 빌드는 새 서버와 연결되지 않는다.
+서버와 두 PC 클라이언트는 같은 온라인 프로토콜 버전으로 빌드해야 한다. 사거리 변경 기능을 포함한 현재 프로토콜 버전은 8이므로 이전에 노트북으로 옮긴 v5, v6 또는 v7 클라이언트 빌드는 새 서버와 연결되지 않는다.
 
 기본 바인딩은 127.0.0.1이다. 프로그램은 loopback/사설 IPv4만 허용하며 방화벽·공용 네트워크 허용·공유기 포트 설정을 자동 변경하지 않는다. LAN에서 차단되면 해당 서버 프로그램의 지정 UDP 포트와 사설 네트워크 규칙을 사람이 검토해야 한다. 공개 인터넷, 계정 인증, 매치메이킹, 클라우드 운영을 위한 서버가 아니다. 같은 PC 성공이 두 PC 성공을 의미하지 않는다.
 
@@ -101,7 +104,13 @@ Both clients render the sphere and field ring from authoritative state.
 
 This port is a **verified staged parity subset**, NOT a complete recreation
 of local physics: scene collision and line-of-sight, 3D camera aim,
-Shift+wheel range selection, X-to-orb movement, and fusion with Aka are
-not yet implemented online. Do not mix old v6 laptop builds with v7.
+wall occlusion, X-to-orb movement, and fusion with Aka are
+not yet implemented online. Do not mix protocol v7 or earlier clients with v8.
 
 See [v7 Ao implementation and actual test evidence](Validation/2026-11-08/OnlinePhase7Ao/README.md).
+
+## Online Gojo Ao range selection -- protocol v8
+
+Local `HeldSpell.TryAdjustRange` behavior has been implemented online. Shift+wheel while holding an Ao orb adjusts selected travel range by 2m per notch, clamped to 4..20m (default 12m), and the selected value persists across Ao shots until actor reset. Only P1 Gojo can issue range steps. A signed int8 `rangeSteps` byte is appended to every version-8 input command after `flags`; Gojo only accepts -3..+3 steps per input, while Sukuna must send 0. Server authoritative snapshots reuse `aoRemaining` during held phase to display the selected range to the Gojo HUD. The client suppresses camera zoom only during valid online Ao range selection; local camera behavior remains unchanged.
+
+This is not local camera-aim or world-occlusion parity. Version 7 clients cannot connect to version 8 servers, even though the Ao snapshot record remains unchanged. See [online v8 range validation](Validation/2026-11-08/OnlinePhase8AoRange/README.md).

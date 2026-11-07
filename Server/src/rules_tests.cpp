@@ -47,6 +47,52 @@ int main()
         Require(duel::Valid({1, 0, 0, 0, duel::CleaveFlag}, false), "Sukuna Cleave request is valid");
         Require(duel::Valid({1, 0, 0, 0, duel::AoFlag}, true), "Gojo Ao request is valid");
         Require(!duel::Valid({1, 0, 0, 0, duel::AoFlag}, false), "Sukuna cannot request Ao");
+        Require(duel::Valid({1, 0, 0, 0, 0, -3}, true), "Gojo negative range accepted");
+        Require(duel::Valid({1, 0, 0, 0, 0, 3}, true), "Gojo positive range accepted");
+        Require(!duel::Valid({1, 0, 0, 0, 0, -4}, true), "Range less than -3 rejected");
+        Require(!duel::Valid({1, 0, 0, 0, 0, 4}, true), "Range greater than 3 rejected");
+        Require(!duel::Valid({1, 0, 0, 0, 0, 1}, false), "Sukuna range change rejected");
+        Require(duel::Valid({1, 0, 0, 0, 0, 0}, false), "Sukuna zero range accepted");
+        duel::Actor selected;
+        Require(selected.aoSelectedRange == 12.f, "Ao starts at default 12m range");
+        duel::AdjustAoRange(selected, 3);
+        Require(selected.aoSelectedRange == 12.f, "Scroll ignored before held Ao");
+        Require(duel::StartAo(selected, 1), "Create held Ao for range selection");
+        Require(selected.aoRemaining == 12.f && selected.energy == 975, "Initial Ao held range/cost");
+        duel::AdjustAoRange(selected, -3);
+        Require(selected.aoSelectedRange == 6.f && selected.aoRemaining == 6.f, "Held Ao reduces range by 6m");
+        duel::AdjustAoRange(selected, -3);
+        Require(selected.aoSelectedRange == 4.f && selected.aoRemaining == 4.f, "Ao minimum range clamps to 4m");
+        duel::AdjustAoRange(selected, 3);
+        duel::AdjustAoRange(selected, 3);
+        duel::AdjustAoRange(selected, 3);
+        Require(selected.aoSelectedRange == 20.f && selected.aoRemaining == 20.f, "Ao maximum range clamps to 20m");
+        const int energyBeforeLaunch = selected.energy;
+        Require(duel::StartAo(selected, 3), "Selected range Ao launches");
+        Require(selected.aoRemaining == 20.f && selected.energy == energyBeforeLaunch,
+                "Selected flight range and no duplicate launch charge");
+        duel::AdjustAoRange(selected, -3);
+        Require(selected.aoSelectedRange == 20.f && selected.aoRemaining == 20.f,
+                "Range adjustment ignored during flight");
+        duel::Actor farAway;
+        farAway.x = 40.f;
+        for (uint32_t frame = 4; frame < 130 && selected.aoPhase == duel::AoFlying; ++frame)
+        {
+            Require(!duel::TickAo(selected, farAway, frame), "Long range Ao no contact");
+        }
+        Require(selected.aoPhase == duel::AoField && selected.aoRemaining == 0.f,
+                "Selected range Ao becomes field at endpoint");
+        Require(std::abs(selected.aoZ - (0.7f + 20.f)) < 0.001f, "20m endpoint reached");
+        duel::AdjustAoRange(selected, -3);
+        Require(selected.aoSelectedRange == 20.f, "Range adjustment ignored during field");
+        duel::TickAo(selected, farAway, selected.aoExpireTick);
+        Require(selected.aoPhase == duel::AoEmpty, "Ao cycle expired");
+        Require(duel::StartAo(selected, selected.aoExpireTick + 1), "Ao can be recreated with persisted range");
+        Require(selected.aoSelectedRange == 20.f && selected.aoRemaining == 20.f && selected.energy == 950,
+                "Range persists across Ao cycles and each creation costs 25");
+        duel::AdjustAoRange(selected, -3);
+        Require(selected.aoSelectedRange == 14.f && selected.aoRemaining == 14.f,
+                "Range selection remains editable in next held cycle");
         duel::Actor flying;
         for (uint32_t n = 1; n <= 120; ++n)
         {

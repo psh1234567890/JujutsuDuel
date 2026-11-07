@@ -61,6 +61,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
     bool initialized, welcomed, haveTick, previousRunInBackground, restartRequested, punchQueued, stepQueued, defenseQueued, cleaveQueued, aoQueued;
     double connectedAt, lastPacketAt, nextSendAt, nextPingAt, pingAt;
     float lastAim;
+    int queuedAoRangeSteps;
     string connectionStatus = "서버 주소와 포트를 입력한 뒤 접속하세요";
     float rttMs;
     int artificialLatencyMs;
@@ -98,6 +99,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
     internal Func<bool> ProbeDefense;
     internal Func<bool> ProbeCleave;
     internal Func<bool> ProbeAo;
+    internal Func<sbyte> ProbeAoRangeSteps;
     internal Func<byte> ProbeAirFlags;
     internal event Action<MoveInput> InputGenerated;
     static double Now => Time.realtimeSinceStartupAsDouble;
@@ -199,6 +201,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
         nextSequence = lastTick = roundId = 0;
         phase = winner = readyMask = 0;
         restartRequested = punchQueued = stepQueued = defenseQueued = cleaveQueued = aoQueued = false;
+        queuedAoRangeSteps = 0;
+        if (gojoCamera != null) gojoCamera.SuppressZoom = false;
         resendSequence = 1;
         pending.Clear();
         Array.Clear(shownPunches, 0, shownPunches.Length);
@@ -249,6 +253,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 if (welcomed && phase == 2 && !restartRequested && keyboard.rKey.wasPressedThisFrame)
                     RequestRestart();
             }
+            UpdateAoZoomSuppression();
+            CaptureAoRangeScroll();
             if (welcomed && phase == 1 && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 punchQueued = true;
         }
@@ -272,6 +278,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
         statusLabel.text =
             welcomed ? $"온라인 / P{ownId} {(ownId==1?"고죠":"스쿠나")} / RTT {rttMs:F0}ms / {RoundStatus()}"
                      : connectionStatus;
+        if (welcomed && ownId == 1 && aoPhases[0] == 1)
+            statusLabel.text += $" | Ao {aoRemaining[0]:F0}m (Shift+wheel)";
         playersLabel.text =
             $"P1 고죠: {(present[0]?Position(0):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(1):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · Space 상승/발판 · Alt 하강 · C 방어 · P1 Q 아오 생성/발사 · P2 E 팔 · 왼쪽 클릭 펀치 · 결과 뒤 양쪽 R";
     }
@@ -294,6 +302,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
         winner = readyMask = 0;
         restartRequested = haveTick = punchQueued = stepQueued = defenseQueued = cleaveQueued = aoQueued = false;
         nextSequence = lastTick = 0;
+        queuedAoRangeSteps = 0;
+        if (gojoCamera != null) gojoCamera.SuppressZoom = false;
         resendSequence = 1;
         pending.Clear();
         delayedSnapshots.Clear();
@@ -377,6 +387,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
             byte defenseFlags = ReadDefenseFlags();
             byte cleaveFlags = ReadCleaveFlags();
             byte aoFlags = ReadAoFlags();
+            sbyte rangeSteps = ReadAoRangeSteps();
             int samples = 0;
             while (Now >= nextSendAt && samples++ < 4)
             {
@@ -387,7 +398,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 }
                 var input = new MoveInput { Sequence = ++nextSequence, X = intent.x, Z = intent.y, Yaw = intent.z,
                                             Flags = (byte)((punch && cleaveFlags == 0 && aoFlags == 0 && samples == 1 ? MoveInput.Punch : 0) |
-                                                           (samples == 1 ? (airFlags | defenseFlags | cleaveFlags | aoFlags) : (airFlags & ~MoveInput.Step))) };
+                                                           (samples == 1 ? (airFlags | defenseFlags | cleaveFlags | aoFlags) : (airFlags & ~MoveInput.Step))),
+                                            RangeSteps = samples == 1 ? rangeSteps : (sbyte)0 };
                 pending.Add(input);
                 presentation.Predict(input);
                 InputGenerated?.Invoke(input);
@@ -412,6 +424,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
                                                                            w.Write(p.Z);
                                                                            w.Write(p.Yaw);
                                                                            w.Write(p.Flags);
+                                                                           w.Write(p.RangeSteps);
                                                                        }
                                                                    });
             NativeTransport.Send(connection, data);
@@ -529,6 +542,51 @@ public sealed class OnlineDuelClient : MonoBehaviour
             return (queued | ProbeAo()) ? MoveInput.Ao : (byte)0;
 #endif
         return queued ? MoveInput.Ao : (byte)0;
+    }
+    void UpdateAoZoomSuppression()
+    {
+        if (gojoCamera == null)
+            return;
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+        gojoCamera.SuppressZoom = welcomed && phase == 1 && ownId == 1 &&
+            aoPhases[0] == 1 && Application.isFocused && viewCamera != null &&
+            keyboard != null && mouse != null &&
+            (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed) &&
+            viewCamera.pixelRect.Contains(mouse.position.ReadValue()) &&
+            (UnityEngine.EventSystems.EventSystem.current == null ||
+             !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject());
+    }
+    void CaptureAoRangeScroll()
+    {
+        if (!welcomed || phase != 1 || ownId != 1 || aoPhases[0] != 1 ||
+            viewCamera == null || !Application.isFocused)
+            return;
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+        if (keyboard == null || mouse == null ||
+            !(keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed) ||
+            !viewCamera.pixelRect.Contains(mouse.position.ReadValue()) ||
+            (UnityEngine.EventSystems.EventSystem.current != null &&
+             UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()))
+            return;
+        float scroll = mouse.scroll.ReadValue().y;
+        if (!OnlineRules.Finite(scroll) || scroll == 0f)
+            return;
+        float normalized = Mathf.Abs(scroll) > 10f ? scroll / 120f : scroll;
+        int steps = Mathf.Clamp(Mathf.RoundToInt(normalized), -3, 3);
+        queuedAoRangeSteps = Mathf.Clamp(queuedAoRangeSteps + steps, -3, 3);
+    }
+
+    sbyte ReadAoRangeSteps()
+    {
+        int steps = queuedAoRangeSteps;
+        queuedAoRangeSteps = 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (ProbeAoRangeSteps != null)
+            steps = Mathf.Clamp(steps + ProbeAoRangeSteps(), -3, 3);
+#endif
+        return (sbyte)(ownId == 1 && aoPhases[0] == 1 ? steps : 0);
     }
     void Receive(BinaryReader r)
     {

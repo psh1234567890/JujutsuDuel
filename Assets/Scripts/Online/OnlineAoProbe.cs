@@ -15,12 +15,15 @@ namespace JujutsuDuel.Online
             public bool completed, passed, twoPlayers, heldOne, flyingOne, fieldOne, expiredOne,
                         heldTwo, flyingTwo, fieldTwo, expiredTwo, creationCost, noSecondCost,
                         firstHit, secondHit, pullObserved, amplificationSeen, amplificationDidNotBlock,
-                        heldOrbVisual, flightOrbVisual, fieldRingVisual, noBlueSlash = true;
+                        heldOrbVisual, flightOrbVisual, fieldRingVisual, noBlueSlash = true,
+                        rangePlusThree, rangeMinusTwo, firstLaunchRange14, secondHeldRange14,
+                        secondLaunchRange14, sukunaRangeZero = true;
             public int playerId, errors, aoRequests, sukunaHealth = 100, gojoEnergy;
             public uint firstCastTick, firstLaunchTick, firstFieldTick, firstExpiredTick,
                         secondCastTick, secondLaunchTick, secondFieldTick, secondExpiredTick,
                         maxAoSerial, maxAoHitSerial;
             public float pullDistance, firstFieldRemaining, secondFieldRemaining;
+            public int requestedRangeSteps;
             public string failure;
         }
 
@@ -32,7 +35,8 @@ namespace JujutsuDuel.Online
         string output, capturePath;
         bool captured;
         double started;
-        bool firstCreateSent, firstLaunchSent, secondCreateSent, secondLaunchSent, amplificationSent;
+        bool firstCreateSent, firstLaunchSent, secondCreateSent, secondLaunchSent, amplificationSent,
+             plusThreeSent, minusTwoSent;
         float pullStartX;
         uint firstFieldStartTick;
         bool fieldPullReference;
@@ -73,6 +77,8 @@ namespace JujutsuDuel.Online
             client.ProbeIntent = Intent;
             client.ProbeDefense = Defense;
             client.ProbeAo = Ao;
+            client.ProbeAoRangeSteps = RangeSteps;
+            client.InputGenerated += Input;
             client.SnapshotReceived += Snapshot;
             Application.logMessageReceived += Log;
         }
@@ -104,7 +110,7 @@ namespace JujutsuDuel.Online
                 return true;
             }
             if (firstCreateSent && !firstLaunchSent && phase == 1 && report.firstCastTick != 0 &&
-                tick >= report.firstCastTick + 9)
+                tick >= report.firstCastTick + 21)
             {
                 firstLaunchSent = true;
                 report.aoRequests++;
@@ -127,6 +133,33 @@ namespace JujutsuDuel.Online
             return false;
         }
 
+        sbyte RangeSteps()
+        {
+            if (client.PlayerId != 1 || client.RoundPhase != 1 ||
+                client.GetAoPhase(0) != 1 || report.firstCastTick == 0)
+                return 0;
+            uint tick = client.ServerTick;
+            if (!plusThreeSent && tick >= report.firstCastTick + 3)
+            {
+                plusThreeSent = true;
+                report.requestedRangeSteps += 3;
+                return 3;
+            }
+            if (plusThreeSent && report.rangePlusThree && !minusTwoSent &&
+                tick >= report.firstCastTick + 10)
+            {
+                minusTwoSent = true;
+                report.requestedRangeSteps -= 2;
+                return -2;
+            }
+            return 0;
+        }
+
+        void Input(MoveInput command)
+        {
+            if (client.PlayerId == 2 && command.RangeSteps != 0)
+                report.sukunaRangeZero = false;
+        }
         void Snapshot(uint tick, OnlineActorState[] states)
         {
             report.playerId = client.PlayerId;
@@ -147,12 +180,15 @@ namespace JujutsuDuel.Online
                 report.heldOne = true;
                 if (report.firstCastTick == 0) report.firstCastTick = tick;
                 report.creationCost |= energy == 975;
+                report.rangePlusThree |= Mathf.Abs(distanceOrSeconds - 18f) < .05f;
+                report.rangeMinusTwo |= Mathf.Abs(distanceOrSeconds - 14f) < .05f;
             }
             if (casts == 1 && phase == 2)
             {
                 report.flyingOne = true;
                 if (report.firstLaunchTick == 0) report.firstLaunchTick = tick;
                 report.noSecondCost |= energy == 975;
+                report.firstLaunchRange14 |= distanceOrSeconds > 0f && distanceOrSeconds <= 14f;
             }
             if (casts == 1 && phase == 3)
             {
@@ -185,12 +221,14 @@ namespace JujutsuDuel.Online
                 report.heldTwo = true;
                 if (report.secondCastTick == 0) report.secondCastTick = tick;
                 report.creationCost &= energy == 950;
+                report.secondHeldRange14 |= Mathf.Abs(distanceOrSeconds - 14f) < .05f;
             }
             if (casts == 2 && phase == 2)
             {
                 report.flyingTwo = true;
                 if (report.secondLaunchTick == 0) report.secondLaunchTick = tick;
                 report.noSecondCost &= energy == 950;
+                report.secondLaunchRange14 |= distanceOrSeconds > 0f && distanceOrSeconds <= 14f;
             }
             if (casts == 2 && phase == 3)
             {
@@ -281,7 +319,11 @@ namespace JujutsuDuel.Online
                 report.firstHit && report.secondHit && report.pullObserved &&
                 report.amplificationSeen && report.amplificationDidNotBlock &&
                 report.heldOrbVisual && report.flightOrbVisual && report.fieldRingVisual &&
-                report.noBlueSlash && report.maxAoSerial == 2 && report.maxAoHitSerial == 2 &&
+                report.noBlueSlash && report.rangePlusThree && report.rangeMinusTwo &&
+                report.firstLaunchRange14 && report.secondHeldRange14 &&
+                report.secondLaunchRange14 && report.sukunaRangeZero &&
+                report.requestedRangeSteps == (client.PlayerId == 1 ? 1 : 0) &&
+                report.maxAoSerial == 2 && report.maxAoHitSerial == 2 &&
                 report.firstFieldRemaining > 0f && report.secondFieldRemaining > 0f &&
                 report.sukunaHealth == 20 && report.gojoEnergy == 950 && report.errors == 0 &&
                 string.IsNullOrEmpty(report.failure) && (client.PlayerId != 1 || report.aoRequests == 4);
@@ -308,6 +350,8 @@ namespace JujutsuDuel.Online
                 client.ProbeIntent = null;
                 client.ProbeDefense = null;
                 client.ProbeAo = null;
+                client.ProbeAoRangeSteps = null;
+                client.InputGenerated -= Input;
             }
         }
     }
