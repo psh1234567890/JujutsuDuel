@@ -1,8 +1,8 @@
-# C++ 서버 온라인 대전 — 1~5단계 진행 중
+# C++ 서버 온라인 대전 — 1~6단계 진행 중
 
 기존 JujutsuDuel 프로젝트 안의 별도 `Assets/Scenes/OnlineDuel.unity`를 사용한다. 로컬 선택/AI 대전 씬과 모델·FBX·모션 원본은 유지한다.
 
-현재 범위는 서버 한 개와 클라이언트 두 개의 접속, 서로 다른 ID와 캐릭터, 서버 권한 지상·공중 이동·조준·지연 처리, 기본 펀치·체력·승패·재시작, 무하한과 영역전연의 기본 서버 판정, 스쿠나의 근접 술식 팔이다. 첫 접속은 P1 고죠, 두 번째 접속은 P2 스쿠나다. 고죠의 아오·아카·무라사키, 스쿠나의 해, 간이영역·영역전개·마허라는 아직 온라인에 연결하지 않는다.
+현재 범위는 서버 한 개와 클라이언트 두 개의 접속, 서로 다른 ID와 캐릭터, 서버 권한 지상·공중 이동·조준·지연 처리, 기본 펀치·체력·승패·재시작, 무하한과 영역전연의 기본 서버 판정, 스쿠나의 근접 술식 팔이다. 첫 접속은 P1 고죠, 두 번째 접속은 P2 스쿠나다. 고죠의 아오는 제한적인 서버 권한 단발 술식으로 연결되어 있다. 고죠의 아카·무라사키, 스쿠나의 해, 간이영역·영역전개·마허라는 아직 온라인에 연결하지 않는다.
 
 ## 준비와 실행
 
@@ -41,6 +41,8 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 스쿠나의 **E**는 근접 술식 **팔**이다. 서버가 주력 25를 한 번 쓰고 11틱 뒤 전방의 상대 몸과 닿는지 계산해 명중 시 55 피해를 준다. 재사용 대기는 60틱이며 준비·후딜레이 중 펀치와 영역전연 시작을 제한한다. 무하한은 팔을 막고, 영역전연 중에는 팔을 사용할 수 없다. 온라인 판정은 캐릭터의 0.45m 반지름·2m 높이 캡슐과 근접 타격 구를 사용한다. 현재 온라인 맵에는 사이를 가리는 동적 장애물이 없으므로 로컬 `Physics` 판정의 모든 지형 상황을 재현하지는 않는다. 양쪽 클라이언트는 서버의 시전·명중 번호로 붉은 참격선을 표시한다. 로컬 전용 시전 모션은 아직 온라인에 연결하지 않았다.
 
+고죠의 **Q**는 단발 **아오** 요청이다. 서버는 주력 35를 소모하고 12틱 뒤 전방 5m·높이 차 2m 내의 스쿠나에게 30 피해를 준다. 시전 중 35틱 행동 제한과 90틱 재사용 대기가 있으며, 명중 순간 스쿠나의 영역전연이 켜져 있으면 피해를 주지 않는다. 서버의 시전/명중 번호로 양쪽 화면에 짧은 파란 시각 효과를 표시한다. 로컬 모드의 구체 이동·끌어당김·지속 장판·융합 효과는 온라인에 아직 구현하지 않았다.
+
 **F6**은 상대 움직임 보간, **F7**은 내 이동 예측과 서버 재조정을 켜거나 끈다. **F8**은 추가 수신 지연을 0 → 100 → 200 → 0ms 순서로 바꾼다. 각 게임 창에서 따로 설정한다. 현재 설정과 마지막 위치 보정량은 화면 왼쪽 아래에 표시된다. 인공 지연은 이 클라이언트가 받은 **상태 메시지**의 처리만 늦춘다. 입력 전송과 RTT용 Ping/Pong은 늦추지 않으므로, 표시된 RTT는 인공 지연이나 화면 반응 시간을 포함하지 않는다. 커맨드라인에서는 `--online-latency=200`, `--online-no-interpolation`, `--online-no-prediction`으로 시작 상태를 지정할 수 있다.
 
 두 창은 각자 포커스를 가진 동안에만 실제 키보드 입력을 보낸다. 포커스를 잃으면 이동 입력을 0으로 보낸다. 배경에서도 네트워크와 화면 갱신을 유지하며, 로컬 모드로 돌아갈 때 기존 배경 실행 설정을 복구한다. 서버를 멈추려면 해당 서버 터미널에서 Ctrl+C를 누른다.
@@ -55,7 +57,7 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 각 PC의 클라이언트에서 같은 주소/포트로 접속한다. 클라이언트 배포는 생성된 exe, Data, DLL 등 **빌드 폴더 전체**를 복사한다. 서버를 실행하지 않는 PC에는 C++ 빌드 도구나 서버 의존성 설치가 필요 없다.
 
-서버와 두 PC 클라이언트는 같은 온라인 프로토콜 버전으로 빌드해야 한다. 팔을 추가한 현재 버전은 5이므로 이전에 노트북으로 옮긴 클라이언트 빌드는 새 서버와 연결되지 않는다.
+서버와 두 PC 클라이언트는 같은 온라인 프로토콜 버전으로 빌드해야 한다. 아오를 추가한 현재 프로토콜 버전은 6이므로 이전에 노트북으로 옮긴 v5 클라이언트 빌드는 새 서버와 연결되지 않는다.
 
 기본 바인딩은 127.0.0.1이다. 프로그램은 loopback/사설 IPv4만 허용하며 방화벽·공용 네트워크 허용·공유기 포트 설정을 자동 변경하지 않는다. LAN에서 차단되면 해당 서버 프로그램의 지정 UDP 포트와 사설 네트워크 규칙을 사람이 검토해야 한다. 공개 인터넷, 계정 인증, 매치메이킹, 클라우드 운영을 위한 서버가 아니다. 같은 PC 성공이 두 PC 성공을 의미하지 않는다.
 
@@ -78,13 +80,13 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 ## 검증 자료
 
-`Logs/OnlinePhase12`의 빌드 기록, `Logs/OnlinePhase3`의 지연 처리 검사 기록, `Logs/OnlinePhase4`의 기본 전투 검사 기록, `Logs/OnlinePhase5Air`의 공중 이동 검사 기록, `Logs/OnlinePhase5Defense`의 방어 판정 검사 기록, `Logs/OnlinePhase5Cleave`의 팔 검사 기록, 각 플레이어 검사 JSON, 필요한 경우 서버/클라이언트 CSV를 사용한다. `--online-probe`, `--online-trace`, `--online-capture`, `--online-verify-latency`, `--online-verify-air`, `--online-combat-probe`, `--online-defense-probe`, `--online-cleave-probe`는 개발 빌드의 명시적 검사 옵션이며 일반 실행에는 입력 주입·자동 종료·좌표 파일 기록을 하지 않는다.
+`Logs/OnlinePhase12`의 빌드 기록, `Logs/OnlinePhase3`의 지연 처리 검사 기록, `Logs/OnlinePhase4`의 기본 전투 검사 기록, `Logs/OnlinePhase5Air`의 공중 이동 검사 기록, `Logs/OnlinePhase5Defense`의 방어 판정 검사 기록, `Logs/OnlinePhase5Cleave`의 팔 검사 기록, `Logs/OnlinePhase6Ao`의 아오 검사 기록, 각 플레이어 검사 JSON, 필요한 경우 서버/클라이언트 CSV를 사용한다. `--online-probe`, `--online-trace`, `--online-capture`, `--online-verify-latency`, `--online-verify-air`, `--online-combat-probe`, `--online-defense-probe`, `--online-cleave-probe`, `--online-ao-probe`는 개발 빌드의 명시적 검사 옵션이며 일반 실행에는 입력 주입·자동 종료·좌표 파일 기록을 하지 않는다.
 
 `Tools/CheckOnlineTraces.ps1`은 **같은 서버 틱과 플레이어 ID**가 존재하는 행만 비교한다. 이 값은 전달된 서버 상태의 일치 여부다. RTT는 왕복 메시지 시간이며 화면 반응 시간이나 실측 두 PC 성능을 뜻하지 않는다. 실제 수행 결과는 별도 검증 기록에서 확인한다.
 
 `Tools/VerifyOnlineMovement.ps1 -ServerAddress <서버 PC의 사설 IPv4>`는 지정한 주소에 서버를 바인딩해 **이 PC에서 클라이언트 두 개**를 실행한다. `-VerifyAir`는 공중 이동까지 검사하고 `-Hidden`은 검사 창을 숨긴다. 주소 설정과 이 PC의 인터페이스 접속 확인용이며 실제 두 PC 검사는 별도다. 개발 빌드의 `--online-combat-synthetic-keys` 옵션은 `--online-combat-probe=<결과 JSON 경로>`와 함께 사용할 때 포커스된 창의 Unity Input System에 왼쪽 클릭·R 상태 이벤트를 넣는다. `--online-combat-manual-keys`는 같은 검사에서 자동 펀치·재시작을 끄고 사람이 두 창에서 입력할 때까지 기다린다. 일반 실행에는 적용되지 않는다.
 
-[1~2단계 검증](Validation/2026-11-07/OnlinePhase12/README.md) · [3단계 지연 처리 검증](Validation/2026-11-07/OnlinePhase3/README.md) · [4단계 최소 전투 검증](Validation/2026-11-07/OnlinePhase4/README.md) · [5단계 공중 이동](Validation/2026-11-07/OnlinePhase5Air/README.md) · [5단계 방어](Validation/2026-11-07/OnlinePhase5Defense/README.md) · [5단계 팔](Validation/2026-11-07/OnlinePhase5Cleave/README.md) · [입력·사설 주소 후속 검사](Validation/2026-11-07/OnlineInputFollowup/README.md) · [실제 두 PC LAN 검증](Validation/2026-11-07/OnlineLan/README.md)
+[1~2단계 검증](Validation/2026-11-07/OnlinePhase12/README.md) · [3단계 지연 처리 검증](Validation/2026-11-07/OnlinePhase3/README.md) · [4단계 최소 전투 검증](Validation/2026-11-07/OnlinePhase4/README.md) · [5단계 공중 이동](Validation/2026-11-07/OnlinePhase5Air/README.md) · [5단계 방어](Validation/2026-11-07/OnlinePhase5Defense/README.md) · [5단계 팔](Validation/2026-11-07/OnlinePhase5Cleave/README.md) · [6단계 아오](Validation/2026-11-07/OnlinePhase6Ao/README.md) · [입력·사설 주소 후속 검사](Validation/2026-11-07/OnlineInputFollowup/README.md) · [실제 두 PC LAN 검증](Validation/2026-11-07/OnlineLan/README.md)
 
 
 ## Online Gojo Ao (Blue) vertical slice ? protocol v6

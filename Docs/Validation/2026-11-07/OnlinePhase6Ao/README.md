@@ -1,0 +1,9 @@
+# Online Ao v6 — two local Unity clients
+
+Verification uses `Tools/VerifyOnlineAo.ps1` with the protocol-v6 C++ server and the current Windows development client. The opt-in `--online-ao-probe=<json>` flag creates the probe only in `OnlineDuel.unity`; regular gameplay is unchanged.
+
+The Gojo process sends a first Ao, an early cooldown retry, then a second Ao after Sukuna enables Domain Amplification. Both clients observe two casts, one hit, Sukuna HP 70, Gojo energy 930, a first cast/hit visual, and no Unity error/exception/assert logs. Gojo reports 3 requests with `cooldownRejected=true`; both report `passed=true` and `maxAoSerial=2`, `maxAoHitSerial=1`. The `CheckOnlineTraces.ps1` step compares matching `(server tick, actor ID)` rows from the server and both clients, including health, energy, defense and pose, with 0 failures (the first complete run produced 136 matching actor states and maximum numeric difference approximately 1.1e-7).
+
+Evidence is stored in `Logs/OnlinePhase6Ao/Run-*/` (`p1.json`, `p2.json`, `p1.csv`, `p2.csv`, `server.csv`, `same-tick.json` and process logs). Run with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/VerifyOnlineAo.ps1 -Port 27931` if local script execution policy blocks `.ps1`. The test starts its own localhost server and exactly two client processes; port must be unused. A fresh v6 Unity build is required after changing the probe; `Logs/OnlinePhase12/build.json` identifies the executable.
+
+This is a short server-authoritative forward burst. It does **not** test a persistent pull field, projectile, fusion, map occlusion or a second physical PC/LAN. The existing state trace does not include Ao serial columns; those are checked in each player's snapshot-driven probe report. Server process exit status may be unavailable through PowerShell `Start-Process -PassThru`; the verifier checks a nonzero status if present and always requires the server's `STOPPED` marker and an empty stderr log.
