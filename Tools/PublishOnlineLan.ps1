@@ -23,7 +23,14 @@ if(-not ($taskOctets[0] -eq 10 -or
 }
 
 function Invoke-Checked([string]$Program, [string[]]$Arguments, [string]$Description) {
-    & $Program @Arguments
+    # String-array splatting to a PowerShell script does not reinterpret
+    # '-VerifyAir' as a named switch. Invoke scripts through PowerShell.exe
+    # so that the child process parses the intended named arguments.
+    if($Program.EndsWith('.ps1',[StringComparison]::OrdinalIgnoreCase)){
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Program @Arguments
+    } else {
+        & $Program @Arguments
+    }
     if ($LASTEXITCODE -ne 0) { throw "$Description failed (exit $LASTEXITCODE)." }
 }
 
