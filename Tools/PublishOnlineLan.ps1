@@ -90,9 +90,12 @@ try {
         if ($LASTEXITCODE -ne 0 -or $taskVisibility -ne 'PRIVATE') { throw 'Release is allowed only for the expected private repository.' }
         $taskReleaseList = & gh release list --repo $taskRepo --limit 100 --json tagName
         if($LASTEXITCODE -ne 0){throw 'Cannot inspect existing releases.'}
-        $taskReleaseTags = @($taskReleaseList | ConvertFrom-Json)
-        if(@($taskReleaseTags | Where-Object { $_.tagName -eq $taskTag }).Count -gt 0){
-            throw "Release already exists: $taskTag"
+        $taskReleaseTags = ConvertFrom-Json -InputObject ([string]($taskReleaseList -join [Environment]::NewLine))
+        foreach($taskExistingRelease in @($taskReleaseTags)){
+            if($null -ne $taskExistingRelease -and $taskExistingRelease.PSObject.Properties['tagName'] -and
+               [string]$taskExistingRelease.tagName -eq $taskTag){
+                throw "Release already exists: $taskTag"
+            }
         }
     }
 
