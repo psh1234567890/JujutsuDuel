@@ -151,7 +151,8 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
                                                               : actor.Y >= OnlineRules.AirStepHeight - .1f;
                     record.airHover |= client.PlayerId == 1 && t > 5.8f && t < 6.5f &&
                                        actor.Y >= OnlineRules.AirCeiling - .1f && Mathf.Abs(actor.Vy) < .01f;
-                    record.airFell |= client.PlayerId == 2 && t > 6f && t < 7.5f &&
+                    // Sukuna's 1.2 s air step begins near t=4.5; falling can finish by t=6.05.
+                    record.airFell |= client.PlayerId == 2 && t > 5.65f && t < 7.5f &&
                                       actor.Y > .1f && actor.Y < record.maxY - .1f && actor.Vy < 0;
                     record.airLanded |= t > 8f && actor.Y < .01f;
                 }

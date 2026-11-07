@@ -7,7 +7,7 @@ param([ValidateRange(1024,65535)][int]$Port=27889,
       [switch]$Hidden)
 $ErrorActionPreference='Stop'
 $taskRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$taskRecord=Get-Content -LiteralPath (Join-Path $taskRoot 'Logs/OnlinePhase12/build.json') -Raw | ConvertFrom-Json
+$taskRecord=Get-Content -LiteralPath (Join-Path $taskRoot 'Logs/OnlinePhase12/build.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if($taskRecord.result -ne 'Succeeded' -or $taskRecord.errors -ne 0){throw 'A successful current client build is required.'}
 $taskExe=[IO.Path]::GetFullPath($taskRecord.executable)
 if(-not $taskExe.StartsWith((Join-Path $taskRoot 'Build')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Client executable must be in this project Build folder.'}
@@ -36,12 +36,17 @@ try {
     }
     foreach($taskPlayer in $taskPlayers){$taskPlayer.WaitForExit();if($taskPlayer.ExitCode -ne 0){throw 'An online client check failed; inspect p1/p2 JSON and logs.'}}
     foreach($taskIndex in 1,2){
-        $taskResult=Get-Content -LiteralPath (Join-Path $taskFolder "p$taskIndex.json") -Raw | ConvertFrom-Json
+        $taskResult=Get-Content -LiteralPath (Join-Path $taskFolder "p$taskIndex.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         if(-not $taskResult.completed -or -not $taskResult.passed){throw "Player $taskIndex checks failed."}
         $taskResult | ConvertTo-Json
     }
     # Let the owned bounded server exit normally so its trace is fully flushed.
     while(-not $taskServer.HasExited){if([DateTime]::UtcNow -gt $taskDeadline){throw 'Owned server timed out.'};Start-Sleep -Milliseconds 250}
+    $taskServer.WaitForExit()
+    $taskServer.Refresh()
+    if($null -ne $taskServer.ExitCode -and $taskServer.ExitCode -ne 0){throw 'Online server exited with a nonzero code.'}
+    if(-not (Select-String -LiteralPath (Join-Path $taskFolder 'server.log') -Pattern '^STOPPED$' -Quiet)){throw 'Online server did not stop cleanly.'}
+    if((Get-Item -LiteralPath (Join-Path $taskFolder 'server-errors.log')).Length -ne 0){throw 'Online server reported errors.'}
     & (Join-Path $PSScriptRoot 'CheckOnlineTraces.ps1') -ServerTrace (Join-Path $taskFolder 'server.csv') -ClientOneTrace (Join-Path $taskFolder 'p1.csv') -ClientTwoTrace (Join-Path $taskFolder 'p2.csv') -Output (Join-Path $taskFolder 'same-tick.json')
     Write-Output "Evidence: $taskFolder"
 } finally {

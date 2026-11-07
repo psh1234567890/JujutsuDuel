@@ -1,7 +1,7 @@
 param([ValidateRange(1024,65535)][int]$Port=27896)
 $ErrorActionPreference='Stop'
 $taskRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$taskRecord=Get-Content -LiteralPath (Join-Path $taskRoot 'Logs/OnlinePhase12/build.json') -Raw | ConvertFrom-Json
+$taskRecord=Get-Content -LiteralPath (Join-Path $taskRoot 'Logs/OnlinePhase12/build.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if($taskRecord.result -ne 'Succeeded' -or $taskRecord.errors -ne 0){throw 'Build the current Windows online client first.'}
 $taskRecordedExe=[IO.Path]::GetFullPath($taskRecord.executable)
 $taskExe=Join-Path $taskRoot (Join-Path (Join-Path 'Build' ([IO.Path]::GetFileName([IO.Path]::GetDirectoryName($taskRecordedExe)))) ([IO.Path]::GetFileName($taskRecordedExe)))
@@ -29,7 +29,7 @@ try {
     foreach($taskIndex in 1,2){
         $taskPlayer=$taskPlayers[$taskIndex-1]
         $taskPlayer.WaitForExit()
-        $taskResult=Get-Content -LiteralPath (Join-Path $taskFolder "p$taskIndex.json") -Raw | ConvertFrom-Json
+        $taskResult=Get-Content -LiteralPath (Join-Path $taskFolder "p$taskIndex.json") -Raw -Encoding UTF8 | ConvertFrom-Json
         if($taskPlayer.ExitCode -ne 0 -or -not $taskResult.completed -or -not $taskResult.passed){throw "Player $taskIndex Ao checks failed; inspect $taskFolder."}
         $taskIds+=$taskResult.playerId
         $taskResult | ConvertTo-Json
