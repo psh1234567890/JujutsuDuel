@@ -10,7 +10,7 @@
 namespace duel
 {
 constexpr uint32_t Magic = 0x314e444a; // JDN1, little endian, Windows x64 wire format.
-constexpr uint16_t Version = 6;
+constexpr uint16_t Version = 7;
 constexpr float Limit = ArenaHalf - Radius;
 constexpr float Step = 1.f / TickRate;
 constexpr int MaxBatch = 8, MaxQueue = 32, MaxMessagesPerSecond = 180;
@@ -24,10 +24,12 @@ constexpr int MaxEnergy = 1000, InfinityCost = 10, AmplificationCost = 2;
 constexpr uint32_t InfinityCooldownTicks = 300, AmplificationDrainTicks = 12;
 constexpr float AmplificationContactRange = 1.8f;
 constexpr int CleaveCost = 25, CleaveDamage = 55;
-// Online Ao: immediate server-owned forward burst after windup, not the local persistent pull field.
-constexpr int AoCost = 35, AoDamage = 30;
-constexpr uint32_t AoWindupTicks = 12, AoBusyTicks = 35, AoCooldownTicks = 90;
-constexpr float AoRange = 5.f, AoArcCosine = .7f, AoVerticalRange = 2.f;
+// AoOrb.prefab / HeldSpell.cs: paid creation, held orb, 15m/s flight, 3s attraction field.
+constexpr int AoCost = 25, AoDamage = 40;
+constexpr float AoSpeed = 15.f, AoDistance = 12.f, AoOrbRadius = .24f;
+constexpr float AoPullRadius = 3.f, AoPullSpeed = 3.f;
+constexpr uint32_t AoPersistentTicks = 3 * TickRate;
+constexpr uint8_t AoEmpty = 0, AoHeld = 1, AoFlying = 2, AoField = 3;
 constexpr uint32_t CleaveWindupTicks = 11, CleaveBusyTicks = 38, CleaveCooldownTicks = 60;
 constexpr float CleaveCenterDistance = 1.2f, CleaveCenterHeight = 1.1f;
 constexpr float CleaveSphereRadius = .6f, CleaveMaximumReach = 1.8f;
@@ -60,7 +62,10 @@ struct Actor
     uint8_t stepTicks = 0;
     uint32_t lastInput = 0, punchSerial = 0, impactTick = 0, nextPunchTick = 0;
     uint32_t cleaveSerial = 0, cleaveHitSerial = 0, cleaveImpactTick = 0, cleaveBusyUntilTick = 0, nextCleaveTick = 0;
-    uint32_t aoSerial = 0, aoHitSerial = 0, aoImpactTick = 0, aoBusyUntilTick = 0, nextAoTick = 0;
+    uint32_t aoSerial = 0, aoHitSerial = 0, aoLaunchSerial = 0, aoExpireTick = 0;
+    uint8_t aoPhase = AoEmpty;
+    float aoX = 0, aoY = 0, aoZ = 0, aoDx = 0, aoDz = 0, aoRemaining = 0;
+    bool aoPressed = false;
     int health = MaxHealth;
     int energy = MaxEnergy;
     uint8_t defense = 0;
@@ -132,7 +137,7 @@ inline bool BlocksPunch(const Actor &attacker, const Actor &target)
 
 inline bool StartPunch(Actor &a, uint32_t tick)
 {
-    if (a.health <= 0 || tick < a.nextPunchTick || tick < a.cleaveBusyUntilTick || tick < a.aoBusyUntilTick)
+    if (a.health <= 0 || tick < a.nextPunchTick || tick < a.cleaveBusyUntilTick || a.aoPhase == AoHeld)
     {
         return false;
     }
@@ -157,36 +162,124 @@ inline bool StartCleave(Actor &a, uint32_t tick)
     return true;
 }
 
+inline void PositionHeldAo(Actor &a)
+{
+    const float radians = a.yaw * .017453292519943295f;
+    a.aoX = a.x + std::sin(radians) * .7f;
+    a.aoY = a.y + 1.2f;
+    a.aoZ = a.z + std::cos(radians) * .7f;
+}
+
+// Call only on a fresh Q press. Local HeldSpell.TryToggle has no cast cooldown.
 inline bool StartAo(Actor &a, uint32_t tick)
 {
-    if (a.health <= 0 || a.energy < AoCost || tick < a.nextAoTick || tick < a.aoBusyUntilTick ||
-        tick < a.nextPunchTick)
+    if (a.health <= 0 || tick < a.nextPunchTick || tick < a.cleaveBusyUntilTick)
+    {
+        return false;
+    }
+    if (a.aoPhase == AoHeld)
+    {
+        const float radians = a.yaw * .017453292519943295f;
+        a.aoDx = std::sin(radians);
+        a.aoDz = std::cos(radians);
+        a.aoRemaining = AoDistance;
+        a.aoPhase = AoFlying;
+        ++a.aoLaunchSerial;
+        return true;
+    }
+    if (a.aoPhase != AoEmpty || a.energy < AoCost)
     {
         return false;
     }
     a.energy -= AoCost;
-    a.aoImpactTick = tick + AoWindupTicks;
-    a.aoBusyUntilTick = tick + AoBusyTicks;
-    a.nextAoTick = tick + AoCooldownTicks;
+    a.aoPhase = AoHeld;
+    a.aoRemaining = AoDistance;
+    PositionHeldAo(a);
     ++a.aoSerial;
     return true;
 }
 
-inline bool AoInRange(const Actor &attacker, const Actor &target)
+// Deterministic server simulation of the horizontal projectile and target capsule.
+// No arena wall geometry is currently represented in native rules.
+inline bool TickAo(Actor &caster, const Actor &target, uint32_t tick)
 {
-    if (attacker.health <= 0 || target.health <= 0)
+    if (caster.health <= 0)
+    {
+        caster.aoPhase = AoEmpty;
+        return false;
+    }
+    if (caster.aoPhase == AoHeld)
+    {
+        PositionHeldAo(caster);
+        return false;
+    }
+    if (caster.aoPhase == AoField)
+    {
+        if (tick >= caster.aoExpireTick)
+        {
+            caster.aoPhase = AoEmpty;
+        }
+        return false;
+    }
+    if (caster.aoPhase != AoFlying)
     {
         return false;
     }
-    const float dx = target.x - attacker.x, dz = target.z - attacker.z;
-    const float horizontalSquared = dx * dx + dz * dz;
-    if (horizontalSquared < .0001f || horizontalSquared > AoRange * AoRange ||
-        std::abs(target.y - attacker.y) > AoVerticalRange)
+    const float distance = std::min(AoSpeed * Step, caster.aoRemaining);
+    const float fromX = caster.aoX, fromZ = caster.aoZ;
+    caster.aoX += caster.aoDx * distance;
+    caster.aoZ += caster.aoDz * distance;
+    caster.aoRemaining -= distance;
+
+    // Swept horizontal segment versus a capsule, with the projectile sphere radius included.
+    const float offsetX = target.x - fromX, offsetZ = target.z - fromZ;
+    const float along = std::clamp(offsetX * caster.aoDx + offsetZ * caster.aoDz, 0.f, distance);
+    const float closestX = fromX + caster.aoDx * along, closestZ = fromZ + caster.aoDz * along;
+    const float dx = target.x - closestX, dz = target.z - closestZ;
+    const float bodyY = std::clamp(caster.aoY, target.y + ActorCapsuleRadius,
+                                  target.y + ActorCapsuleHeight - ActorCapsuleRadius);
+    const float dy = caster.aoY - bodyY;
+    const bool contact = target.health > 0 &&
+        dx * dx + dz * dz + dy * dy <=
+            (ActorCapsuleRadius + AoOrbRadius) * (ActorCapsuleRadius + AoOrbRadius);
+    if (contact)
     {
-        return false;
+        caster.aoX = closestX;
+        caster.aoZ = closestZ;
     }
-    const float radians = attacker.yaw * .017453292519943295f;
-    return (std::sin(radians) * dx + std::cos(radians) * dz) / std::sqrt(horizontalSquared) >= AoArcCosine;
+    if (contact || caster.aoRemaining <= .0001f)
+    {
+        caster.aoPhase = AoField;
+        caster.aoRemaining = 0.f;
+        caster.aoExpireTick = tick + AoPersistentTicks;
+    }
+    if (contact)
+    {
+        caster.aoHitSerial = caster.aoLaunchSerial;
+    }
+    return contact;
+}
+
+inline void PullByAoField(const Actor &caster, Actor &target)
+{
+    if (caster.aoPhase != AoField || caster.health <= 0 || target.health <= 0)
+    {
+        return;
+    }
+    // Local pull targets the character controller's center and moves only horizontally.
+    const float dx = caster.aoX - target.x, dz = caster.aoZ - target.z;
+    const float distance = std::sqrt(dx * dx + dz * dz);
+    if (distance <= .001f || distance > AoPullRadius ||
+        std::abs(caster.aoY - (target.y + 1.f)) > AoPullRadius)
+    {
+        return;
+    }
+    const float move = std::min(distance, AoPullSpeed * Step);
+    const float oldX = target.x, oldZ = target.z;
+    target.x = std::clamp(target.x + dx / distance * move, -Limit, Limit);
+    target.z = std::clamp(target.z + dz / distance * move, -Limit, Limit);
+    target.vx += (target.x - oldX) / Step;
+    target.vz += (target.z - oldZ) / Step;
 }
 
 inline bool CleaveInRange(const Actor &attacker, const Actor &target)

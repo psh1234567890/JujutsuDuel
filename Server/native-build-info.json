@@ -1,8 +1,8 @@
-{
-  "abi": 1,
-  "gameNetworkingSockets": "1.6.1",
-  "vcpkgBaseline": "b8dfe957ec8b5c0ef5c4b31eea594b8486af744f",
-  "visualStudio": "18.9.12120.119",
-  "architecture": "Windows x64",
-  "sha256": "038DD97101331F94EC4BB8CD8749F01FB0E713717F55B61DC51456F17B83D739"
+﻿{
+    "abi":  1,
+    "gameNetworkingSockets":  "1.6.1",
+    "vcpkgBaseline":  "b8dfe957ec8b5c0ef5c4b31eea594b8486af744f",
+    "visualStudio":  "18.9.12120.119",
+    "architecture":  "Windows x64",
+    "sha256":  "F057C699962B80F68AF02D9567196DFA3CC1D7B6FC4A0D61C4BE3C32E05653BB"
 }

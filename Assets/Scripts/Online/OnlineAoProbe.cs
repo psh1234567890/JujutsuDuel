@@ -6,203 +6,310 @@ using UnityEngine.SceneManagement;
 
 namespace JujutsuDuel.Online
 {
-internal sealed class OnlineAoProbe : MonoBehaviour
-{
-    [Serializable]
-    sealed class Report
+    // Two-player, opt-in v7 authoritative Ao lifecycle verification.
+    internal sealed class OnlineAoProbe : MonoBehaviour
     {
-        public bool completed, passed, twoPlayers, firstHit, cooldownRejected,
-                    amplificationSeen, secondBlocked, castVisual, hitVisual;
-        public int playerId, errors, aoRequests, sukunaHealth = 100, gojoEnergy;
-        public uint firstCastTick, secondCastTick, maxAoSerial, maxAoHitSerial;
-        public string failure;
-    }
-
-    const string Prefix = "--online-ao-probe=";
-    readonly Report report = new Report();
-    OnlineDuelClient client;
-    string output;
-    double started;
-    uint cooldownAttemptTick;
-    bool firstSent, cooldownSent, secondSent, defenseSent;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    static void Install()
-    {
-        if (Array.Exists(Environment.GetCommandLineArgs(), a => a.StartsWith(Prefix, StringComparison.Ordinal)))
+        [Serializable]
+        sealed class Report
         {
-            SceneManager.sceneLoaded -= Loaded;
-            SceneManager.sceneLoaded += Loaded;
+            public bool completed, passed, twoPlayers, heldOne, flyingOne, fieldOne, expiredOne,
+                        heldTwo, flyingTwo, fieldTwo, expiredTwo, creationCost, noSecondCost,
+                        firstHit, secondHit, pullObserved, amplificationSeen, amplificationDidNotBlock,
+                        heldOrbVisual, flightOrbVisual, fieldRingVisual, noBlueSlash = true;
+            public int playerId, errors, aoRequests, sukunaHealth = 100, gojoEnergy;
+            public uint firstCastTick, firstLaunchTick, firstFieldTick, firstExpiredTick,
+                        secondCastTick, secondLaunchTick, secondFieldTick, secondExpiredTick,
+                        maxAoSerial, maxAoHitSerial;
+            public float pullDistance, firstFieldRemaining, secondFieldRemaining;
+            public string failure;
         }
-    }
 
-    static void Loaded(Scene scene, LoadSceneMode mode)
-    {
-        if (scene.path == OnlineDuelClient.ScenePath && FindAnyObjectByType<OnlineAoProbe>() == null)
-            new GameObject("Opt-in online Ao check").AddComponent<OnlineAoProbe>();
-    }
+        const string Prefix = "--online-ao-probe=";
+        const double MinimumElapsedSeconds = 25.0;
+        const double MaxElapsedSeconds = 57.0;
+        readonly Report report = new Report();
+        OnlineDuelClient client;
+        string output, capturePath;
+        bool captured;
+        double started;
+        bool firstCreateSent, firstLaunchSent, secondCreateSent, secondLaunchSent, amplificationSent;
+        float pullStartX;
+        uint firstFieldStartTick;
+        bool fieldPullReference;
 
-    void Start()
-    {
-        client = FindAnyObjectByType<OnlineDuelClient>();
-        foreach (string arg in Environment.GetCommandLineArgs())
-            if (arg.StartsWith(Prefix, StringComparison.Ordinal))
-                output = arg.Substring(Prefix.Length);
-        started = Time.realtimeSinceStartupAsDouble;
-        if (client == null || string.IsNullOrEmpty(output))
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Install()
         {
-            Debug.LogError("Online Ao probe requires client and output path.");
-            enabled = false;
-            return;
+            if (Array.Exists(Environment.GetCommandLineArgs(), a => a.StartsWith(Prefix, StringComparison.Ordinal)))
+            {
+                SceneManager.sceneLoaded -= Loaded;
+                SceneManager.sceneLoaded += Loaded;
+            }
         }
-        client.ProbeIntent = Intent;
-        client.ProbeDefense = Defense;
-        client.ProbeAo = Ao;
-        client.SnapshotReceived += Snapshot;
-        Application.logMessageReceived += Log;
-    }
 
-    Vector3 Intent()
-    {
-        if (client.PlayerId == 2 && client.RoundPhase == 1 && client.HasActor(1) &&
-            client.GetActor(1).X > -1.95f)
-            return new Vector3(-1, 0, -90);
-        return new Vector3(0, 0, client.PlayerId == 1 ? 90 : -90);
-    }
-
-    bool Defense()
-    {
-        if (client.PlayerId == 2 && client.RoundPhase == 1 && report.firstHit && !defenseSent)
+        static void Loaded(Scene scene, LoadSceneMode mode)
         {
-            defenseSent = true;
-            return true;
+            if (scene.path == OnlineDuelClient.ScenePath && FindAnyObjectByType<OnlineAoProbe>() == null)
+                new GameObject("Opt-in online Ao lifecycle check").AddComponent<OnlineAoProbe>();
         }
-        return false;
-    }
 
-    bool Ao()
-    {
-        if (client.PlayerId != 1 || client.RoundPhase != 1 ||
-            !client.HasActor(0) || !client.HasActor(1))
+        void Start()
+        {
+            client = FindAnyObjectByType<OnlineDuelClient>();
+            foreach (string arg in Environment.GetCommandLineArgs())
+            {
+                if (arg.StartsWith(Prefix, StringComparison.Ordinal))
+                    output = arg.Substring(Prefix.Length);
+                if (arg.StartsWith("--online-ao-capture=", StringComparison.Ordinal))
+                    capturePath = arg.Substring("--online-ao-capture=".Length);
+            }
+            started = Time.realtimeSinceStartupAsDouble;
+            if (client == null || string.IsNullOrEmpty(output))
+            {
+                Debug.LogError("Online Ao probe requires client and output path.");
+                enabled = false;
+                return;
+            }
+            client.ProbeIntent = Intent;
+            client.ProbeDefense = Defense;
+            client.ProbeAo = Ao;
+            client.SnapshotReceived += Snapshot;
+            Application.logMessageReceived += Log;
+        }
+
+        // Stand at the server's initial x=-4/+4, z=0. Gojo aims along +X toward Sukuna.
+        // Keep the defender stationary so sphere contact and 3m field pull can be measured.
+        Vector3 Intent() => new Vector3(0f, 0f, client.PlayerId == 1 ? 90f : -90f);
+
+        bool Defense()
+        {
+            if (client.PlayerId == 2 && report.firstHit && !amplificationSent && client.RoundPhase == 1)
+            {
+                amplificationSent = true;
+                return true;
+            }
             return false;
-        if (!firstSent && client.GetActor(1).X <= -1.95f && client.GetDefense(1) == 0)
-        {
-            firstSent = true;
-            report.aoRequests++;
-            return true;
         }
-        if (!cooldownSent && report.firstCastTick > 0 && client.ServerTick >= report.firstCastTick + 20)
-        {
-            cooldownSent = true;
-            cooldownAttemptTick = client.ServerTick;
-            report.aoRequests++;
-            return true;
-        }
-        if (!secondSent && report.cooldownRejected && client.GetDefense(1) == 2 &&
-            client.ServerTick >= report.firstCastTick + 95)
-        {
-            secondSent = true;
-            report.aoRequests++;
-            return true;
-        }
-        return false;
-    }
 
-    void Snapshot(uint tick, OnlineActorState[] states)
-    {
-        report.playerId = client.PlayerId;
-        report.twoPlayers |= client.HasActor(0) && client.HasActor(1);
-        if (!report.twoPlayers || client.RoundPhase != 1)
-            return;
-        var sukuna = client.GetActor(1);
-        uint casts = client.GetAoSerial(0), hits = client.GetAoHitSerial(0);
-        report.maxAoSerial = Math.Max(report.maxAoSerial, casts);
-        report.maxAoHitSerial = Math.Max(report.maxAoHitSerial, hits);
-        if (casts >= 1 && report.firstCastTick == 0)
-            report.firstCastTick = tick;
-        report.firstHit |= casts == 1 && hits == 1 && sukuna.Health == 70 &&
-                           client.GetEnergy(0) == 965;
-        report.amplificationSeen |= report.firstHit && client.GetDefense(1) == 2;
-        if (client.PlayerId == 1 && cooldownAttemptTick > 0 &&
-            tick >= cooldownAttemptTick + 12 && casts == 1 && client.GetEnergy(0) == 965)
-            report.cooldownRejected = true;
-        if (casts >= 2 && report.secondCastTick == 0)
-            report.secondCastTick = tick;
-        report.secondBlocked |= report.amplificationSeen && report.secondCastTick > 0 &&
-            tick >= report.secondCastTick + 15 && casts == 2 && hits == 1 &&
-            sukuna.Health == 70 && client.GetEnergy(0) == 930 &&
-            client.GetDefense(1) == 2;
-        report.sukunaHealth = sukuna.Health;
-        report.gojoEnergy = client.GetEnergy(0);
-        foreach (var visual in FindObjectsByType<OnlineCleaveVisual>(FindObjectsInactive.Exclude))
+        bool Ao()
         {
-            if (visual.name != "Online Cleave visual")
-                continue;
-            // Ao visuals are blue. Cleave (red) is never requested in this probe.
-            report.castVisual |= !visual.IsHit;
-            report.hitVisual |= visual.IsHit;
+            if (client.PlayerId != 1 || client.RoundPhase != 1 || !client.HasActor(0) || !client.HasActor(1))
+                return false;
+            byte phase = client.GetAoPhase(0);
+            uint tick = client.ServerTick;
+            if (!firstCreateSent && client.GetAoSerial(0) == 0)
+            {
+                firstCreateSent = true;
+                report.aoRequests++;
+                return true;
+            }
+            if (firstCreateSent && !firstLaunchSent && phase == 1 && report.firstCastTick != 0 &&
+                tick >= report.firstCastTick + 9)
+            {
+                firstLaunchSent = true;
+                report.aoRequests++;
+                return true;
+            }
+            if (!secondCreateSent && report.expiredOne && report.firstHit &&
+                client.GetDefense(1) == 2 && phase == 0 && tick >= report.firstExpiredTick + 9)
+            {
+                secondCreateSent = true;
+                report.aoRequests++;
+                return true;
+            }
+            if (secondCreateSent && !secondLaunchSent && phase == 1 && report.secondCastTick != 0 &&
+                tick >= report.secondCastTick + 9)
+            {
+                secondLaunchSent = true;
+                report.aoRequests++;
+                return true;
+            }
+            return false;
         }
-    }
 
-    void Update()
-    {
-        if (report.completed || client == null)
-            return;
-        // The defender exits after observing the blocked cast; the caster then checks the round end.
-        bool ready = client.PlayerId == 1 ? report.secondBlocked && report.cooldownRejected && client.RoundPhase == 2 :
-                                                report.secondBlocked && client.ServerTick >= report.secondCastTick + 30;
-        if (ready || Time.realtimeSinceStartupAsDouble - started > 22)
+        void Snapshot(uint tick, OnlineActorState[] states)
         {
-            if (!ready)
-                report.failure = "Ao round timed out";
-            Finish();
-        }
-    }
+            report.playerId = client.PlayerId;
+            report.twoPlayers |= client.HasActor(0) && client.HasActor(1);
+            if (!report.twoPlayers || client.RoundPhase != 1)
+                return;
+            byte phase = client.GetAoPhase(0);
+            float distanceOrSeconds = client.GetAoRemaining(0);
+            Vector3 orb = client.GetAoPosition(0);
+            var target = client.GetActor(1);
+            uint casts = client.GetAoSerial(0), hits = client.GetAoHitSerial(0);
+            int energy = client.GetEnergy(0);
+            report.maxAoSerial = Math.Max(report.maxAoSerial, casts);
+            report.maxAoHitSerial = Math.Max(report.maxAoHitSerial, hits);
 
-    void Log(string message, string stack, LogType type)
-    {
-        if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
-        {
-            report.errors++;
-            report.failure = message;
-        }
-    }
+            if (casts == 1 && phase == 1)
+            {
+                report.heldOne = true;
+                if (report.firstCastTick == 0) report.firstCastTick = tick;
+                report.creationCost |= energy == 975;
+            }
+            if (casts == 1 && phase == 2)
+            {
+                report.flyingOne = true;
+                if (report.firstLaunchTick == 0) report.firstLaunchTick = tick;
+                report.noSecondCost |= energy == 975;
+            }
+            if (casts == 1 && phase == 3)
+            {
+                report.fieldOne = true;
+                if (report.firstFieldTick == 0)
+                {
+                    report.firstFieldTick = tick;
+                    firstFieldStartTick = tick;
+                    pullStartX = target.X;
+                    fieldPullReference = true;
+                }
+                report.firstFieldRemaining = Math.Max(report.firstFieldRemaining, distanceOrSeconds);
+                report.firstHit |= hits == 1 && target.Health == 60 && energy == 975;
+                if (fieldPullReference && tick > firstFieldStartTick)
+                {
+                    report.pullDistance = Math.Max(report.pullDistance, Mathf.Abs(target.X - pullStartX));
+                    report.pullObserved |= report.pullDistance > .10f;
+                }
+            }
+            if (casts == 1 && phase == 0 && report.fieldOne && report.firstExpiredTick == 0)
+            {
+                report.expiredOne = true;
+                report.firstExpiredTick = tick;
+            }
+            if (report.firstHit && client.GetDefense(1) == 2)
+                report.amplificationSeen = true;
 
-    void Finish()
-    {
-        report.completed = true;
-        report.passed = report.twoPlayers && report.firstHit && report.amplificationSeen &&
-            report.secondBlocked && report.castVisual && report.hitVisual &&
-            report.maxAoSerial == 2 && report.maxAoHitSerial == 1 &&
-            report.sukunaHealth == 70 && report.gojoEnergy == 930 &&
-            report.errors == 0 && (client.PlayerId != 1 ||
-                report.cooldownRejected && report.aoRequests == 3) &&
-            string.IsNullOrEmpty(report.failure);
-        try
-        {
-            File.WriteAllText(output, JsonUtility.ToJson(report, true));
+            if (casts == 2 && phase == 1)
+            {
+                report.heldTwo = true;
+                if (report.secondCastTick == 0) report.secondCastTick = tick;
+                report.creationCost &= energy == 950;
+            }
+            if (casts == 2 && phase == 2)
+            {
+                report.flyingTwo = true;
+                if (report.secondLaunchTick == 0) report.secondLaunchTick = tick;
+                report.noSecondCost &= energy == 950;
+            }
+            if (casts == 2 && phase == 3)
+            {
+                report.fieldTwo = true;
+                if (report.secondFieldTick == 0) report.secondFieldTick = tick;
+                report.secondFieldRemaining = Math.Max(report.secondFieldRemaining, distanceOrSeconds);
+                report.secondHit |= hits == 2 && target.Health == 20 && energy == 950;
+                report.amplificationDidNotBlock |= report.amplificationSeen &&
+                    client.GetDefense(1) == 2 && hits == 2 && target.Health == 20;
+            }
+            if (casts == 2 && phase == 0 && report.fieldTwo && report.secondExpiredTick == 0)
+            {
+                report.expiredTwo = true;
+                report.secondExpiredTick = tick;
+            }
+            // Ao center must be finite, and the server's field lifetime must remain bounded.
+            if (!OnlineRules.Finite(orb.x) || !OnlineRules.Finite(orb.y) || !OnlineRules.Finite(orb.z) ||
+                !OnlineRules.Finite(distanceOrSeconds) || distanceOrSeconds < 0f || distanceOrSeconds > 20.01f)
+            {
+                report.failure = "Invalid authoritative Ao phase/position/remaining";
+            }
+            report.sukunaHealth = target.Health;
+            report.gojoEnergy = energy;
         }
-        catch (Exception exception)
-        {
-            Debug.LogError("Online Ao report write failed: " + exception);
-            report.passed = false;
-        }
-        Debug.Log("ONLINE_AO_PROBE " + JsonUtility.ToJson(report));
-        client.Disconnect("Ao probe completed");
-        Application.Quit(report.passed ? 0 : 1);
-    }
 
-    void OnDestroy()
-    {
-        Application.logMessageReceived -= Log;
-        if (client != null)
+        void Update()
         {
-            client.SnapshotReceived -= Snapshot;
-            client.ProbeIntent = null;
-            client.ProbeDefense = null;
-            client.ProbeAo = null;
+            if (report.completed || client == null)
+                return;
+            var visual = FindAnyObjectByType<OnlineAoVisual>();
+            if (visual != null)
+            {
+                bool orb = GameObject.Find("Online Ao orb (snapshot)") != null;
+                report.heldOrbVisual |= report.heldOne && visual.Phase == 1 && orb;
+                report.flightOrbVisual |= report.flyingOne && visual.Phase == 2 && orb;
+                if (visual.Phase == 3 && orb)
+                {
+                    foreach (LineRenderer line in FindObjectsByType<LineRenderer>(FindObjectsInactive.Exclude,
+                                 FindObjectsSortMode.None))
+                    {
+                        if (line.name == "Ao pull radius" && line.enabled && line.positionCount == 64)
+                        {
+                            report.fieldRingVisual = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!captured && visual != null && visual.Phase == 3 && report.fieldRingVisual
+                && !string.IsNullOrEmpty(capturePath))
+            {
+                captured = true;
+                ScreenCapture.CaptureScreenshot(capturePath);
+            }
+            // The former blue three-slash effect must never be created by Ao.
+            foreach (OnlineCleaveVisual line in FindObjectsByType<OnlineCleaveVisual>(FindObjectsSortMode.None))
+                if (line != null && line.name == "Online Cleave visual")
+                    report.noBlueSlash = false;
+
+            double elapsed = Time.realtimeSinceStartupAsDouble - started;
+            bool complete = report.twoPlayers && report.expiredTwo && report.secondHit &&
+                client.ServerTick >= report.secondExpiredTick + 30 &&
+                elapsed >= MinimumElapsedSeconds;
+            if (complete || elapsed >= MaxElapsedSeconds)
+            {
+                if (!complete && string.IsNullOrEmpty(report.failure))
+                    report.failure = "Ao lifecycle timed out: phase=" + client.GetAoPhase(0) +
+                                     " tick=" + client.ServerTick;
+                Finish();
+            }
+        }
+
+        void Log(string message, string stack, LogType type)
+        {
+            if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
+            {
+                report.errors++;
+                report.failure = message;
+            }
+        }
+
+        void Finish()
+        {
+            report.completed = true;
+            report.passed = report.twoPlayers && report.heldOne && report.flyingOne &&
+                report.fieldOne && report.expiredOne && report.heldTwo && report.flyingTwo &&
+                report.fieldTwo && report.expiredTwo && report.creationCost && report.noSecondCost &&
+                report.firstHit && report.secondHit && report.pullObserved &&
+                report.amplificationSeen && report.amplificationDidNotBlock &&
+                report.heldOrbVisual && report.flightOrbVisual && report.fieldRingVisual &&
+                report.noBlueSlash && report.maxAoSerial == 2 && report.maxAoHitSerial == 2 &&
+                report.firstFieldRemaining > 0f && report.secondFieldRemaining > 0f &&
+                report.sukunaHealth == 20 && report.gojoEnergy == 950 && report.errors == 0 &&
+                string.IsNullOrEmpty(report.failure) && (client.PlayerId != 1 || report.aoRequests == 4);
+            try
+            {
+                File.WriteAllText(output, JsonUtility.ToJson(report, true));
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("Online Ao probe report write failed: " + exception);
+                report.passed = false;
+            }
+            Debug.Log("ONLINE_AO_PROBE " + JsonUtility.ToJson(report));
+            client.Disconnect("Ao lifecycle probe completed");
+            Application.Quit(report.passed ? 0 : 1);
+        }
+
+        void OnDestroy()
+        {
+            Application.logMessageReceived -= Log;
+            if (client != null)
+            {
+                client.SnapshotReceived -= Snapshot;
+                client.ProbeIntent = null;
+                client.ProbeDefense = null;
+                client.ProbeAo = null;
+            }
         }
     }
-}
 }
 #endif

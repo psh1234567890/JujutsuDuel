@@ -170,6 +170,15 @@ duel::Writer State()
         w.put(p.actor.cleaveHitSerial);
         w.put(p.actor.aoSerial);
         w.put(p.actor.aoHitSerial);
+        w.put(p.actor.aoPhase);
+        w.put(p.actor.aoX);
+        w.put(p.actor.aoY);
+        w.put(p.actor.aoZ);
+        // Phase-dependent final scalar: held/flying travel distance (m);
+        // persistent field lifetime (s) for clients' visible pull ring.
+        w.put(p.actor.aoPhase == duel::AoField
+                  ? (p.actor.aoExpireTick > tick ? (p.actor.aoExpireTick - tick) * duel::Step : 0.f)
+                  : p.actor.aoRemaining);
     }
     return w;
 }
@@ -465,9 +474,14 @@ int main(int argc, char **argv)
                         }
                         duel::Move(p.actor, input, &p == players.data());
                         duel::TickDefense(p.actor, input.flags, &p == players.data(), tick);
-                        if (&p == players.data() && (input.flags & duel::AoFlag))
+                        if (&p == players.data())
                         {
-                            duel::StartAo(p.actor, tick);
+                            const bool pressed = (input.flags & duel::AoFlag) != 0;
+                            if (pressed && !p.actor.aoPressed)
+                            {
+                                duel::StartAo(p.actor, tick);
+                            }
+                            p.actor.aoPressed = pressed;
                         }
                         if (&p == players.data() + 1 && (input.flags & duel::CleaveFlag))
                         {
@@ -492,12 +506,9 @@ int main(int argc, char **argv)
                             attacker.impactTick = 0;
                             hit[id] = duel::PunchInRange(attacker, players[1 - id].actor);
                         }
-                        if (attacker.aoImpactTick == tick)
+                        if (id == 0)
                         {
-                            attacker.aoImpactTick = 0;
-                            const auto &target = players[1 - id].actor;
-                            aoHit[id] = duel::AoInRange(attacker, target) &&
-                                        (target.defense & duel::AmplificationActive) == 0;
+                            aoHit[id] = duel::TickAo(attacker, players[1].actor, tick);
                         }
                         if (attacker.cleaveImpactTick == tick)
                         {
@@ -519,8 +530,6 @@ int main(int argc, char **argv)
                         }
                         if (aoHit[id])
                         {
-                            auto &attacker = players[id].actor;
-                            attacker.aoHitSerial = attacker.aoSerial;
                             players[1 - id].actor.health =
                                 std::max(0, players[1 - id].actor.health - duel::AoDamage);
                         }
@@ -532,6 +541,7 @@ int main(int argc, char **argv)
                                 std::max(0, players[1 - id].actor.health - duel::CleaveDamage);
                         }
                     }
+                    duel::PullByAoField(players[0].actor, players[1].actor);
                     if (players[0].actor.health == 0 || players[1].actor.health == 0)
                     {
                         FinishRound(players[0].actor.health > 0 ? 1 : players[1].actor.health > 0 ? 2 : 0);

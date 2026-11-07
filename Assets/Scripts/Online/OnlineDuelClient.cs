@@ -38,6 +38,10 @@ public sealed class OnlineDuelClient : MonoBehaviour
     readonly uint[] cleaveHitSerials = new uint[2];
     readonly uint[] aoSerials = new uint[2];
     readonly uint[] aoHitSerials = new uint[2];
+    OnlineAoVisual aoVisual;
+    readonly byte[] aoPhases = new byte[2];
+    readonly Vector3[] aoPositions = new Vector3[2];
+    readonly float[] aoRemaining = new float[2];
     readonly bool[] present = new bool[2];
     readonly uint[] shownPunches = new uint[2];
     readonly uint[] shownCleaves = new uint[2];
@@ -82,6 +86,9 @@ public sealed class OnlineDuelClient : MonoBehaviour
     public uint GetCleaveHitSerial(int index) => cleaveHitSerials[index];
     public uint GetAoSerial(int index) => aoSerials[index];
     public uint GetAoHitSerial(int index) => aoHitSerials[index];
+    internal byte GetAoPhase(int index) => aoPhases[index];
+    internal Vector3 GetAoPosition(int index) => aoPositions[index];
+    internal float GetAoRemaining(int index) => aoRemaining[index];
     public bool HasActor(int index) => present[index];
     public event Action<uint, OnlineActorState[]> SnapshotReceived;
     // Development probe supplies the same intent that keyboard/aim collection uses.
@@ -204,8 +211,12 @@ public sealed class OnlineDuelClient : MonoBehaviour
         Array.Clear(cleaveHitSerials, 0, cleaveHitSerials.Length);
         Array.Clear(aoSerials, 0, aoSerials.Length);
         Array.Clear(aoHitSerials, 0, aoHitSerials.Length);
+        Array.Clear(aoPhases, 0, aoPhases.Length);
+        Array.Clear(aoPositions, 0, aoPositions.Length);
+        Array.Clear(aoRemaining, 0, aoRemaining.Length);
         Array.Clear(shownAo, 0, shownAo.Length);
         Array.Clear(shownAoHits, 0, shownAoHits.Length);
+        if (aoVisual != null) aoVisual.Clear();
         Array.Clear(shownCleaves, 0, shownCleaves.Length);
         Array.Clear(shownCleaveHits, 0, shownCleaveHits.Length);
         if (gojo != null)
@@ -262,7 +273,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
             welcomed ? $"온라인 / P{ownId} {(ownId==1?"고죠":"스쿠나")} / RTT {rttMs:F0}ms / {RoundStatus()}"
                      : connectionStatus;
         playersLabel.text =
-            $"P1 고죠: {(present[0]?Position(0):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(1):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · Space 상승/발판 · Alt 하강 · C 방어 · P2 E 팔 · 왼쪽 클릭 펀치 · 결과 뒤 양쪽 R";
+            $"P1 고죠: {(present[0]?Position(0):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(1):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · Space 상승/발판 · Alt 하강 · C 방어 · P1 Q 아오 생성/발사 · P2 E 팔 · 왼쪽 클릭 펀치 · 결과 뒤 양쪽 R";
     }
     string RoundStatus() => phase == 0 ? "상대 접속 대기" : phase == 1 ? $"대전 중 / tick {lastTick}" :
         $"{(winner==0?"무승부":winner==ownId?"승리":"패배")} / 재시작 준비 {((readyMask&1)!=0?1:0)+((readyMask&2)!=0?1:0)}/2";
@@ -294,8 +305,12 @@ public sealed class OnlineDuelClient : MonoBehaviour
         Array.Clear(cleaveHitSerials, 0, cleaveHitSerials.Length);
         Array.Clear(aoSerials, 0, aoSerials.Length);
         Array.Clear(aoHitSerials, 0, aoHitSerials.Length);
+        Array.Clear(aoPhases, 0, aoPhases.Length);
+        Array.Clear(aoPositions, 0, aoPositions.Length);
+        Array.Clear(aoRemaining, 0, aoRemaining.Length);
         Array.Clear(shownAo, 0, shownAo.Length);
         Array.Clear(shownAoHits, 0, shownAoHits.Length);
+        if (aoVisual != null) aoVisual.Clear();
         Array.Clear(shownCleaves, 0, shownCleaves.Length);
         Array.Clear(shownCleaveHits, 0, shownCleaveHits.Length);
         gojo.gameObject.SetActive(false);
@@ -595,6 +610,9 @@ public sealed class OnlineDuelClient : MonoBehaviour
             var snapshotCleaveHit = new uint[count];
             var snapshotAo = new uint[count];
             var snapshotAoHit = new uint[count];
+            var snapshotAoPhase = new byte[count];
+            var snapshotAoPosition = new Vector3[count];
+            var snapshotAoRemaining = new float[count];
             int mask = 0;
             for (int i = 0; i < count; ++i)
             {
@@ -610,6 +628,9 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 uint cleaveHitSerial = r.ReadUInt32();
                 uint aoSerial = r.ReadUInt32();
                 uint aoHitSerial = r.ReadUInt32();
+                byte aoPhase = r.ReadByte();
+                Vector3 aoPosition = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                float aoRemaining = r.ReadSingle();
                 if (a.Id < 1 || a.Id > 2 || (mask & (1 << a.Id)) != 0 || !OnlineRules.Finite(a.X) ||
                     !OnlineRules.Finite(a.Y) || !OnlineRules.Finite(a.Z) || !OnlineRules.Finite(a.Yaw) ||
                     !OnlineRules.Finite(a.Vx) || !OnlineRules.Finite(a.Vy) || !OnlineRules.Finite(a.Vz) ||
@@ -619,7 +640,11 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     a.StepHeight > OnlineRules.AirCeiling + .001f || a.StepTicks > OnlineRules.AirStepTicks ||
                     a.Health > 100 || energy > 1000 ||
                     (a.Id == 1 ? defense > 1 || cleaveSerial != 0 || cleaveHitSerial != 0 || aoHitSerial > aoSerial
-                               : defense != 0 && defense != 2 || aoSerial != 0 || aoHitSerial != 0) || cleaveHitSerial > cleaveSerial)
+                               : defense != 0 && defense != 2 || aoSerial != 0 || aoHitSerial != 0) || cleaveHitSerial > cleaveSerial ||
+                    aoPhase > 3 || !OnlineRules.Finite(aoPosition.x) ||
+                    !OnlineRules.Finite(aoPosition.y) || !OnlineRules.Finite(aoPosition.z) ||
+                    !OnlineRules.Finite(aoRemaining) || aoRemaining < 0f || aoRemaining > 20.01f ||
+                    (a.Id == 2 && (aoPhase != 0 || aoRemaining != 0f)))
                     throw new InvalidDataException();
                 mask |= 1 << a.Id;
                 snapshot[i] = a;
@@ -629,6 +654,9 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 snapshotCleaveHit[i] = cleaveHitSerial;
                 snapshotAo[i] = aoSerial;
                 snapshotAoHit[i] = aoHitSerial;
+                snapshotAoPhase[i] = aoPhase;
+                snapshotAoPosition[i] = aoPosition;
+                snapshotAoRemaining[i] = aoRemaining;
             }
             OnlineProtocol.End(r);
             if (snapshotRound != roundId)
@@ -662,6 +690,9 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 cleaveHitSerials[a.Id - 1] = snapshotCleaveHit[snapshotIndex];
                 aoSerials[a.Id - 1] = snapshotAo[snapshotIndex];
                 aoHitSerials[a.Id - 1] = snapshotAoHit[snapshotIndex];
+                aoPhases[a.Id - 1] = snapshotAoPhase[snapshotIndex];
+                aoPositions[a.Id - 1] = snapshotAoPosition[snapshotIndex];
+                aoRemaining[a.Id - 1] = snapshotAoRemaining[snapshotIndex];
                 present[a.Id - 1] = true;
                 Transform root = a.Id == 1 ? gojo : sukuna;
                 root.gameObject.SetActive(true);
@@ -673,15 +704,16 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     shownPunches[index] = a.PunchSerial;
                     motions[index]?.PlayOnlinePunch();
                 }
-                if (a.Id == 1 && aoSerials[index] > shownAo[index])
+                if (a.Id == 1)
                 {
                     shownAo[index] = aoSerials[index];
-                    OnlineCleaveVisual.ShowAoCast(gojo);
-                }
-                if (a.Id == 1 && aoHitSerials[index] > shownAoHits[index])
-                {
                     shownAoHits[index] = aoHitSerials[index];
-                    OnlineCleaveVisual.ShowAoHit(sukuna);
+                    if (aoVisual == null) aoVisual = gameObject.AddComponent<OnlineAoVisual>();
+                    float fieldRemaining = snapshotAoPhase[snapshotIndex] == 3
+                        ? (snapshotAoRemaining[snapshotIndex] > 0f ? snapshotAoRemaining[snapshotIndex] : 3f)
+                        : 0f;
+                    aoVisual.SetSnapshot(snapshotAoPhase[snapshotIndex],
+                                         snapshotAoPosition[snapshotIndex], fieldRemaining);
                 }
                 if (a.Id == 2 && cleaveSerials[index] > shownCleaves[index])
                 {

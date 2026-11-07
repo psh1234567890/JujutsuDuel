@@ -88,7 +88,7 @@ public static partial class OnlineRules
 internal static class OnlineProtocol
 {
     internal const uint Magic = 0x314e444a;
-    internal const ushort Version = 6;
+    internal const ushort Version = 7;
     internal const int MaxBatch = 8;
     internal static byte[] Write(MessageType type, Action<BinaryWriter> body = null)
     {

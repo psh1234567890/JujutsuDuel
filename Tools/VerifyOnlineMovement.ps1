@@ -4,7 +4,8 @@ param([ValidateRange(1024,65535)][int]$Port=27889,
       [switch]$Raw,
       [switch]$VerifyLatency,
       [switch]$VerifyAir,
-      [switch]$Hidden)
+      [switch]$Hidden,
+      [string]$ServerExe)
 $ErrorActionPreference='Stop'
 $taskRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $taskRecord=Get-Content -LiteralPath (Join-Path $taskRoot 'Logs/OnlinePhase12/build.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -12,12 +13,15 @@ if($taskRecord.result -ne 'Succeeded' -or $taskRecord.errors -ne 0){throw 'A suc
 $taskExe=[IO.Path]::GetFullPath($taskRecord.executable)
 if(-not $taskExe.StartsWith((Join-Path $taskRoot 'Build')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Client executable must be in this project Build folder.'}
 $taskEvidenceGroup=if($VerifyAir){'OnlinePhase5Air'}elseif($VerifyLatency){'OnlinePhase3'}else{'OnlinePhase12'}
+if([string]::IsNullOrWhiteSpace($ServerExe)){$ServerExe=Join-Path $taskRoot 'Server/build/Release/JujutsuServer.exe'}
+$taskServerExe=[IO.Path]::GetFullPath($ServerExe)
+if(-not(Test-Path -LiteralPath $taskServerExe -PathType Leaf)){throw 'Selected online server executable is missing.'}
 $taskFolder=Join-Path $taskRoot ("Logs/$taskEvidenceGroup/Run-"+[DateTime]::Now.ToString('yyyyMMdd-HHmmss'))
 if(Test-Path -LiteralPath $taskFolder){throw 'Use a fresh evidence folder.'}
 New-Item -ItemType Directory -Path $taskFolder -Force | Out-Null
 $taskServer=$null;$taskPlayers=@()
 try {
-    $taskServer=Start-Process -FilePath (Join-Path $taskRoot 'Server/build/Release/JujutsuServer.exe') -ArgumentList @('--bind',$ServerAddress,'--port',$Port,'--seconds','40','--trace',('"'+(Join-Path $taskFolder 'server.csv')+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskFolder 'server.log') -RedirectStandardError (Join-Path $taskFolder 'server-errors.log')
+    $taskServer=Start-Process -FilePath $taskServerExe -ArgumentList @('--bind',$ServerAddress,'--port',$Port,'--seconds','40','--trace',('"'+(Join-Path $taskFolder 'server.csv')+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskFolder 'server.log') -RedirectStandardError (Join-Path $taskFolder 'server-errors.log')
     Start-Sleep -Milliseconds 300
     for($taskIndex=1;$taskIndex -le 2;++$taskIndex){
         $taskArgs=@('--online','--online-connect',"--online-address=$ServerAddress","--online-port=$Port",('"--online-probe='+(Join-Path $taskFolder "p$taskIndex.json")+'"'),('"--online-trace='+(Join-Path $taskFolder "p$taskIndex.csv")+'"'),'-screen-fullscreen','0','-screen-width','960','-screen-height','600','-logFile',('"'+(Join-Path $taskFolder "p$taskIndex.log")+'"'))

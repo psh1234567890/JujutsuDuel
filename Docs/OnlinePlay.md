@@ -1,8 +1,8 @@
-# C++ 서버 온라인 대전 — 1~6단계 진행 중
+# C++ 서버 온라인 대전 — 1~7단계 진행 중
 
 기존 JujutsuDuel 프로젝트 안의 별도 `Assets/Scenes/OnlineDuel.unity`를 사용한다. 로컬 선택/AI 대전 씬과 모델·FBX·모션 원본은 유지한다.
 
-현재 범위는 서버 한 개와 클라이언트 두 개의 접속, 서로 다른 ID와 캐릭터, 서버 권한 지상·공중 이동·조준·지연 처리, 기본 펀치·체력·승패·재시작, 무하한과 영역전연의 기본 서버 판정, 스쿠나의 근접 술식 팔이다. 첫 접속은 P1 고죠, 두 번째 접속은 P2 스쿠나다. 고죠의 아오는 제한적인 서버 권한 단발 술식으로 연결되어 있다. 고죠의 아카·무라사키, 스쿠나의 해, 간이영역·영역전개·마허라는 아직 온라인에 연결하지 않는다.
+현재 범위는 서버 한 개와 클라이언트 두 개의 접속, 서로 다른 ID와 캐릭터, 서버 권한 지상·공중 이동·조준·지연 처리, 기본 펀치·체력·승패·재시작, 무하한과 영역전연의 기본 서버 판정, 스쿠나의 근접 술식 팔이다. 첫 접속은 P1 고죠, 두 번째 접속은 P2 스쿠나다. 고죠의 아오는 서버 권한의 구체 생성, 발사, 충돌 피해와 지속 인력장으로 연결되어 있다(지형 충돌·입체 조준·사거리 조절 등 로컬 기능 일부는 별도 이식 필요). 고죠의 아카·무라사키, 스쿠나의 해, 간이영역·영역전개·마허라는 아직 온라인에 연결하지 않는다.
 
 ## 준비와 실행
 
@@ -41,7 +41,7 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 스쿠나의 **E**는 근접 술식 **팔**이다. 서버가 주력 25를 한 번 쓰고 11틱 뒤 전방의 상대 몸과 닿는지 계산해 명중 시 55 피해를 준다. 재사용 대기는 60틱이며 준비·후딜레이 중 펀치와 영역전연 시작을 제한한다. 무하한은 팔을 막고, 영역전연 중에는 팔을 사용할 수 없다. 온라인 판정은 캐릭터의 0.45m 반지름·2m 높이 캡슐과 근접 타격 구를 사용한다. 현재 온라인 맵에는 사이를 가리는 동적 장애물이 없으므로 로컬 `Physics` 판정의 모든 지형 상황을 재현하지는 않는다. 양쪽 클라이언트는 서버의 시전·명중 번호로 붉은 참격선을 표시한다. 로컬 전용 시전 모션은 아직 온라인에 연결하지 않았다.
 
-고죠의 **Q**는 단발 **아오** 요청이다. 서버는 주력 35를 소모하고 12틱 뒤 전방 5m·높이 차 2m 내의 스쿠나에게 30 피해를 준다. 시전 중 35틱 행동 제한과 90틱 재사용 대기가 있으며, 명중 순간 스쿠나의 영역전연이 켜져 있으면 피해를 주지 않는다. 서버의 시전/명중 번호로 양쪽 화면에 짧은 파란 시각 효과를 표시한다. 로컬 모드의 구체 이동·끌어당김·지속 장판·융합 효과는 온라인에 아직 구현하지 않았다.
+고죠의 **Q**는 로컬과 같은 두 단계 아오다. 첫 입력에서 주력 25를 소모하고 푸른 구체를 손에 생성하며, 두 번째 입력에서 추가 비용 없이 발사한다. 온라인 서버는 구체를 초속 15m로 기본 사거리 12m까지 이동시키고, 스쿠나와 충돌하면 피해 40을 한 번 적용한다. 충돌 또는 사거리 종료 지점에는 3초간 지속하는 인력장이 생겨 반경 3m 안의 상대를 최대 초속 3m로 끌어당긴다. 스쿠나의 영역전연은 아오를 무조건 막지 않는다. 두 화면은 서버가 보내는 구체 위치와 상태를 바탕으로 구체와 인력장을 표시한다. 단, 로컬의 Shift+휠 사거리 조절, 카메라 기반 입체 조준, 지형 충돌·시야 차폐, X 이동 연계, 아오·아카 융합은 아직 온라인에 이식되지 않았다.
 
 **F6**은 상대 움직임 보간, **F7**은 내 이동 예측과 서버 재조정을 켜거나 끈다. **F8**은 추가 수신 지연을 0 → 100 → 200 → 0ms 순서로 바꾼다. 각 게임 창에서 따로 설정한다. 현재 설정과 마지막 위치 보정량은 화면 왼쪽 아래에 표시된다. 인공 지연은 이 클라이언트가 받은 **상태 메시지**의 처리만 늦춘다. 입력 전송과 RTT용 Ping/Pong은 늦추지 않으므로, 표시된 RTT는 인공 지연이나 화면 반응 시간을 포함하지 않는다. 커맨드라인에서는 `--online-latency=200`, `--online-no-interpolation`, `--online-no-prediction`으로 시작 상태를 지정할 수 있다.
 
@@ -57,7 +57,7 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 각 PC의 클라이언트에서 같은 주소/포트로 접속한다. 클라이언트 배포는 생성된 exe, Data, DLL 등 **빌드 폴더 전체**를 복사한다. 서버를 실행하지 않는 PC에는 C++ 빌드 도구나 서버 의존성 설치가 필요 없다.
 
-서버와 두 PC 클라이언트는 같은 온라인 프로토콜 버전으로 빌드해야 한다. 아오를 추가한 현재 프로토콜 버전은 6이므로 이전에 노트북으로 옮긴 v5 클라이언트 빌드는 새 서버와 연결되지 않는다.
+서버와 두 PC 클라이언트는 같은 온라인 프로토콜 버전으로 빌드해야 한다. 구체형 아오를 이식한 현재 프로토콜 버전은 7이므로 이전에 노트북으로 옮긴 v5 또는 v6 클라이언트 빌드는 새 서버와 연결되지 않는다.
 
 기본 바인딩은 127.0.0.1이다. 프로그램은 loopback/사설 IPv4만 허용하며 방화벽·공용 네트워크 허용·공유기 포트 설정을 자동 변경하지 않는다. LAN에서 차단되면 해당 서버 프로그램의 지정 UDP 포트와 사설 네트워크 규칙을 사람이 검토해야 한다. 공개 인터넷, 계정 인증, 매치메이킹, 클라우드 운영을 위한 서버가 아니다. 같은 PC 성공이 두 PC 성공을 의미하지 않는다.
 
@@ -89,23 +89,19 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 [1~2단계 검증](Validation/2026-11-07/OnlinePhase12/README.md) · [3단계 지연 처리 검증](Validation/2026-11-07/OnlinePhase3/README.md) · [4단계 최소 전투 검증](Validation/2026-11-07/OnlinePhase4/README.md) · [5단계 공중 이동](Validation/2026-11-07/OnlinePhase5Air/README.md) · [5단계 방어](Validation/2026-11-07/OnlinePhase5Defense/README.md) · [5단계 팔](Validation/2026-11-07/OnlinePhase5Cleave/README.md) · [6단계 아오](Validation/2026-11-07/OnlinePhase6Ao/README.md) · [입력·사설 주소 후속 검사](Validation/2026-11-07/OnlineInputFollowup/README.md) · [실제 두 PC LAN 검증](Validation/2026-11-07/OnlineLan/README.md)
 
 
-## Online Gojo Ao (Blue) vertical slice ? protocol v6
+## Online Gojo Ao — protocol v7
 
-Gojo (player 1) presses **Q** to request an Ao burst. The 60 Hz server alone
-authorizes it: cost **35/1000 energy**, **12 ticks windup** (200 ms),
-**35 ticks busy**, and **90 ticks cooldown** (1.5 s). Ao deals **30 HP**
-once if Sukuna is alive, within **5 m horizontal distance**, within
-**2 m vertical offset**, and in the caster's forward cone (cosine >= 0.7)
-at the impact tick. Domain Amplification blocks the impact; no damage is
-dealt through it. The cast spends energy even when it misses.
-Ao and basic punch cannot be started during Ao busy time; input is
-validated for Gojo only. Server aoSerial and aoHitSerial are mirrored
-in version 6 snapshots, which trigger short blue cast/hit cues on clients.
+The local baseline and remaining differences are recorded in
+[Online Ao parity contract](OnlineAoParityContract.md).
+Gojo Q creates a held orb for 25 energy; a second Q launches it for no
+additional energy. The server owns the blue orb's position (15 m/s,
+default 12 m), 40 contact damage, and the 3-second persistent 3 m
+pull field (3 m/s). Domain Amplification is not universal Ao immunity.
+Both clients render the sphere and field ring from authoritative state.
 
-This is deliberately **not** the local Ao orb or persistent pull field:
-there is no projectile travel, pulling, Ao persistence, fusion, or
-environment collision in this network slice. All existing online
-punch/Infinity/Amplification/Cleave flows remain separate. Rebuild both
-server and Unity client together: protocol v5 and v6 cannot interoperate.
-Server tests: cmake --build Server/build --config Release followed by
-ctest --test-dir Server/build -C Release --output-on-failure.
+This port is a **verified staged parity subset**, NOT a complete recreation
+of local physics: scene collision and line-of-sight, 3D camera aim,
+Shift+wheel range selection, X-to-orb movement, and fusion with Aka are
+not yet implemented online. Do not mix old v6 laptop builds with v7.
+
+See [v7 Ao implementation and actual test evidence](Validation/2026-11-08/OnlinePhase7Ao/README.md).

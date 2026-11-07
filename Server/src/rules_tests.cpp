@@ -107,28 +107,89 @@ int main()
         Require(sukuna.defense == 0, "Amplification ends when energy is exhausted");
         duel::Actor blue, blueTarget;
         blue.yaw = 90.f;
-        blueTarget.x = 4.8f;
-        Require(duel::AoInRange(blue, blueTarget), "Ao reaches within forward range");
-        blueTarget.x = 5.1f;
-        Require(!duel::AoInRange(blue, blueTarget), "Ao rejects distant target");
-        blueTarget.x = -3.f;
-        Require(!duel::AoInRange(blue, blueTarget), "Ao rejects rear target");
-        blueTarget.x = 3.f;
-        blueTarget.y = 2.1f;
-        Require(!duel::AoInRange(blue, blueTarget), "Ao rejects vertical miss");
-        blueTarget.y = 0;
-        Require(duel::StartAo(blue, 100), "Ao cast starts");
-        Require(blue.energy == 965 && blue.aoSerial == 1 && blue.aoImpactTick == 112,
-                "Ao charges once and schedules windup");
-        Require(!duel::StartPunch(blue, 101), "Ao busy blocks punch");
-        Require(!duel::StartAo(blue, 189) && blue.energy == 965, "Ao cooldown rejects repeat");
-        Require(duel::StartAo(blue, 190), "Ao cooldown permits repeat");
-        blue.energy = 34;
-        Require(!duel::StartAo(blue, 280), "Ao rejects insufficient energy");
+        blueTarget.x = 10.f;
+        Require(duel::StartAo(blue, 100), "Q creates held Ao");
+        Require(blue.aoPhase == duel::AoHeld && blue.energy == 975 && blue.aoSerial == 1,
+                "Held Ao costs 25 once");
+        Require(!duel::StartPunch(blue, 101), "Held Ao prevents punch");
+        Require(duel::StartAo(blue, 102), "Second Q launches held Ao");
+        Require(blue.aoPhase == duel::AoFlying && blue.aoLaunchSerial == 1 && blue.energy == 975,
+                "Ao launches without a second charge");
+        Require(!duel::StartAo(blue, 103), "Flying Ao cannot be replaced");
+        for (uint32_t tick = 103; tick < 125 && blue.aoPhase == duel::AoFlying; ++tick)
+        {
+            Require(!duel::TickAo(blue, blueTarget, tick), "Out-of-range target not hit");
+        }
+        Require(blue.aoPhase == duel::AoFlying, "Ao remains in flight until contact or 12m endpoint");
+        bool contacted = false;
+        for (uint32_t tick = 125; tick < 170 && blue.aoPhase == duel::AoFlying; ++tick)
+        {
+            contacted |= duel::TickAo(blue, blueTarget, tick);
+        }
+        Require(contacted && blue.aoPhase == duel::AoField && blue.aoHitSerial == 1,
+                "Ao contacts capsule once and becomes field");
+        Require(!duel::StartAo(blue, 170), "Ao cannot be recreated during its field");
+        blueTarget.x = blue.aoX + 2.f;
+        blueTarget.z = blue.aoZ;
+        auto beforePull = blueTarget.x;
+        duel::PullByAoField(blue, blueTarget);
+        Require(blueTarget.x < beforePull, "Ao persistent field pulls target toward orb");
+        blueTarget.defense = duel::AmplificationActive;
+        auto amplifiedBefore = blueTarget.x;
+        duel::PullByAoField(blue, blueTarget);
+        Require(blueTarget.x < amplifiedBefore, "Amplification does not cancel Ao attraction");
+        duel::TickAo(blue, blueTarget, blue.aoExpireTick);
+        Require(blue.aoPhase == duel::AoEmpty, "Ao field expires after three seconds");
+        Require(duel::StartAo(blue, blue.aoExpireTick + 1), "Fresh Ao can be created after expiration");
+        blue.energy = 0;
+        blue.aoPhase = duel::AoEmpty;
+        Require(!duel::StartAo(blue, blue.aoExpireTick + 2), "Ao requires creation energy");
         blue.health = 0;
         blue.energy = 100;
-        Require(!duel::StartAo(blue, 280), "Ao rejects defeated caster");
-        duel::Actor cleaver, victim;
+        Require(!duel::StartAo(blue, blue.aoExpireTick + 3), "Defeated caster cannot create Ao");
+        duel::Actor amplifiedCaster, amplifiedTarget;
+        amplifiedCaster.yaw = 90.f;
+        amplifiedTarget.x = 2.f;
+        amplifiedTarget.defense = duel::AmplificationActive;
+        Require(duel::StartAo(amplifiedCaster, 1) && duel::StartAo(amplifiedCaster, 3),
+                "Amplification scenario launches Ao");
+        bool amplifiedHit = false;
+        for (uint32_t frame = 4; frame < 30; ++frame)
+        {
+            amplifiedHit |= duel::TickAo(amplifiedCaster, amplifiedTarget, frame);
+        }
+        Require(amplifiedHit && amplifiedCaster.aoHitSerial == 1,
+                "Domain amplification does not grant immunity from Ao contact");
+        Require(!duel::TickAo(amplifiedCaster, amplifiedTarget, 30),
+                "Persistent Ao cannot repeat contact damage");        duel::Actor missed, distant;
+        missed.yaw = 90.f;
+        distant.x = 30.f;
+        Require(duel::StartAo(missed, 1) && duel::StartAo(missed, 3),
+                "Ao can be held and launched without requiring a cast cooldown");
+        bool missedContact = false;
+        for (uint32_t frame = 4; frame < 100 && missed.aoPhase == duel::AoFlying; ++frame)
+        {
+            missedContact |= duel::TickAo(missed, distant, frame);
+        }
+        Require(!missedContact && missed.aoPhase == duel::AoField &&
+                missed.aoHitSerial == 0 && missed.aoRemaining == 0.f,
+                "Ao endpoint creates field even without a target hit");
+        const float endX = missed.aoX;
+        Require(std::abs(endX - (std::sin(90.f * .017453292519943295f) * (.7f + duel::AoDistance))) < .001f,
+                "Ao travels selected 12m from held origin");
+        duel::Actor nearTarget;
+        nearTarget.x = missed.aoX + 2.9f;
+        nearTarget.z = missed.aoZ;
+        auto pullStart = nearTarget.x;
+        duel::PullByAoField(missed, nearTarget);
+        Require(nearTarget.x < pullStart && nearTarget.x >= pullStart - duel::AoPullSpeed * duel::Step - .0001f,
+                "Field pull respects radius and maximum 3m/s");
+        nearTarget.x = missed.aoX + 3.1f;
+        pullStart = nearTarget.x;
+        duel::PullByAoField(missed, nearTarget);
+        Require(nearTarget.x == pullStart, "Field does not pull outside 3m radius");
+        duel::TickAo(missed, distant, missed.aoExpireTick);
+        Require(missed.aoPhase == duel::AoEmpty, "Unhit field expires exactly on its lifetime tick");        duel::Actor cleaver, victim;
         cleaver.yaw = 90;
         victim.x = 2.f;
         Require(duel::CleaveInRange(cleaver, victim), "Cleave reaches front capsule");
