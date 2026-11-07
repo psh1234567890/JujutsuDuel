@@ -1,0 +1,9 @@
+{
+  "result": "Succeeded",
+  "compiler": "Unity 6000.5.5f1 bundled Roslyn",
+  "assembly": "Player Development Assembly-CSharp",
+  "exitCode": 0,
+  "sourceSha256": "439660D7D5020586F2A11948590138CEDAA1CEDD45B14004DC4F2127515FC115",
+  "compiledDllSha256": "C863E43027FF2D71B1736CD0E82AA5B420F05092E62136CAC30716531234D763",
+  "windowsPlayerRebuiltAfterFinalGuard": false
+}

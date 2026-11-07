@@ -1,0 +1,505 @@
+{
+    "completed": true,
+    "passed": true,
+    "errors": 0,
+    "framesAdvanced": 1002,
+    "scene": "Assets/Scenes/LocalDuelSelect.unity",
+    "failure": "",
+    "checks": [
+        {
+            "name": "Selection has no running combat",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Both selection buttons wired",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Duplicate start rejected",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelGojo",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Selection click and Q do not leak",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo actual input loadout",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh HP and energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh result and pause",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No old spell or area survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No buffered or active punch survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Player humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Opponent humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Existing opponent AI advances",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo Q and E create both held ingredients",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo F combines Purple",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Held fusion staged for restart",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo C keeps Infinity active without upkeep",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo C turns Infinity off without spending",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Pause blocks spell input",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Old round destroyed on reload",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo actual input loadout",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh HP and energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh result and pause",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No old spell or area survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No buffered or active punch survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Player humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Opponent humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Held Aka and active Ao staged for restart",
+            "passed": true,
+            "detail": "Flying/Holding"
+        },
+        {
+            "name": "Old round destroyed on reload",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo actual input loadout",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh HP and energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh result and pause",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No old spell or area survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No buffered or active punch survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Player humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Opponent humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Buffered two-hit chain staged",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Old round destroyed on reload",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo actual input loadout",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh HP and energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh result and pause",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No old spell or area survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No buffered or active punch survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Player humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Opponent humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Victory latches and blocks combat",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Old round destroyed on reload",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo actual input loadout",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh HP and energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh result and pause",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No old spell or area survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No buffered or active punch survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Player humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Opponent humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Defeat latches",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Old round destroyed on reload",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo actual input loadout",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh HP and energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh result and pause",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No old spell or area survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No buffered or active punch survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Player humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Opponent humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Same-frame double KO draws",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelSelect",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Result return clears combat and time",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelSukuna",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sukuna selection input does not leak",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sukuna actual input loadout",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh HP and energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh result and pause",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No old spell or area survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No buffered or active punch survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Player humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Opponent humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sukuna HUD has no Gojo technique instructions",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sukuna Q spends 15 CE",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Dismantle has no globally visible or audible flight components",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Dismantle deals existing 30 damage",
+            "passed": true,
+            "detail": "70"
+        },
+        {
+            "name": "Cleave deals 55 damage for 25 CE",
+            "passed": true,
+            "detail": "15"
+        },
+        {
+            "name": "Cleave shows exactly three red contact slashes",
+            "passed": true,
+            "detail": "1 effects / 3 red lines"
+        },
+        {
+            "name": "Cleave contact slashes expire after impact",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sukuna C activates amplification",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Amplification blocks Dismantle",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sukuna C deactivates amplification",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Sukuna basic punch reaches existing combo",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelSelect",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Paused return restores time, audio and clears attacks",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelGojo",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Gojo actual input loadout",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh HP and energy",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Fresh result and pause",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No old spell or area survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "No buffered or active punch survived",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Player humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Opponent humanoid and combat graph",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Switching back restores Gojo spells",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Loaded LocalDuelSelect",
+            "passed": true,
+            "detail": ""
+        },
+        {
+            "name": "Frame loop advanced throughout",
+            "passed": true,
+            "detail": "1002"
+        }
+    ]
+}

@@ -33,19 +33,33 @@ public sealed class OnlineDuelClient : MonoBehaviour
     readonly List<MoveInput> pending = new List<MoveInput>();
     readonly OnlineActorState[] actors = new OnlineActorState[2];
     readonly bool[] present = new bool[2];
-    uint connection, nextSequence, lastTick, pingNonce;
+    readonly OnlinePresentation presentation = new OnlinePresentation();
+    readonly Queue<DelayedSnapshot> delayedSnapshots = new Queue<DelayedSnapshot>();
+    struct DelayedSnapshot
+    {
+        internal byte[] Data;
+        internal double ReceivedAt;
+    }
+    uint connection, nextSequence, resendSequence = 1, lastTick, pingNonce;
     byte ownId;
     bool initialized, welcomed, haveTick, previousRunInBackground;
     double connectedAt, lastPacketAt, nextSendAt, nextPingAt, pingAt;
     float lastAim;
     string connectionStatus = "서버 주소와 포트를 입력한 뒤 접속하세요";
     float rttMs;
+    int artificialLatencyMs;
     StreamWriter trace;
     public uint ServerTick => lastTick;
     public byte PlayerId => ownId;
     public bool IsConnected => welcomed;
     public int PendingInputs => pending.Count;
     public float RttMs => rttMs;
+    public int ArtificialLatencyMs => artificialLatencyMs;
+    public bool InterpolationEnabled => presentation.InterpolationEnabled;
+    public bool PredictionEnabled => presentation.PredictionEnabled;
+    public float LastCorrectionMeters => presentation.LastCorrectionMeters;
+    public int InterpolatedFrames => presentation.InterpolatedFrames;
+    public int PredictedFrames => presentation.PredictedFrames;
     public OnlineActorState GetActor(int index) => actors[index];
     public bool HasActor(int index) => present[index];
     public event Action<uint, OnlineActorState[]> SnapshotReceived;
@@ -73,6 +87,13 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 addressField.text = arg.Substring(17);
             if (arg.StartsWith("--online-port=", StringComparison.Ordinal))
                 portField.text = arg.Substring(14);
+            if (arg.StartsWith("--online-latency=", StringComparison.Ordinal) &&
+                int.TryParse(arg.Substring(17), out int latency) && latency >= 0 && latency <= 200)
+                artificialLatencyMs = latency;
+            if (arg == "--online-no-interpolation")
+                presentation.InterpolationEnabled = false;
+            if (arg == "--online-no-prediction")
+                presentation.PredictionEnabled = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (arg.StartsWith("--online-trace=", StringComparison.Ordinal))
             {
@@ -141,7 +162,10 @@ public sealed class OnlineDuelClient : MonoBehaviour
         connection = 0;
         ownId = 0;
         nextSequence = lastTick = 0;
+        resendSequence = 1;
         pending.Clear();
+        delayedSnapshots.Clear();
+        presentation.Reset();
         Array.Clear(present, 0, present.Length);
         if (gojo != null)
             gojo.gameObject.SetActive(false);
@@ -151,6 +175,15 @@ public sealed class OnlineDuelClient : MonoBehaviour
     }
     void Update()
     {
+        if (Application.isFocused && Keyboard.current != null)
+        {
+            if (Keyboard.current.f6Key.wasPressedThisFrame)
+                presentation.InterpolationEnabled = !presentation.InterpolationEnabled;
+            if (Keyboard.current.f7Key.wasPressedThisFrame)
+                presentation.PredictionEnabled = !presentation.PredictionEnabled;
+            if (Keyboard.current.f8Key.wasPressedThisFrame)
+                artificialLatencyMs = (artificialLatencyMs + 100) % 300;
+        }
         if (initialized)
         {
             try
@@ -163,6 +196,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 Disconnect("수신 데이터가 올바르지 않습니다");
             }
         }
+        if (welcomed)
+            presentation.Render(ownId, actors, present, gojo, sukuna, Now);
         connectButton.interactable = !initialized;
         disconnectButton.interactable = initialized;
         addressField.interactable = portField.interactable = !initialized;
@@ -170,12 +205,13 @@ public sealed class OnlineDuelClient : MonoBehaviour
             welcomed ? $"온라인 이동 / P{ownId} {(ownId==1?"고죠":"스쿠나")} / RTT {rttMs:F0} ms / tick {lastTick}"
                      : connectionStatus;
         playersLabel.text =
-            $"P1 고죠: {(present[0]?Position(actors[0]):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(actors[1]):"접속 대기")}\nWASD 이동 · 마우스 조준 · 전투/공중 이동 미연결\n서버 상태 그대로 표시 · 보간/예측/재조정 미적용";
+            $"P1 고죠: {(present[0]?Position(actors[0]):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(actors[1]):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 추가 수신 지연 {artificialLatencyMs}ms · 재조정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · 마우스 조준 · 온라인 전투 미연결";
     }
     static string Position(OnlineActorState state) => $"({state.X:F2}, {state.Z:F2}) / 입력 {state.LastInput}";
     void Pump()
     {
         NativeTransport.JD_Poll();
+        DeliverDelayedSnapshots();
         while (NativeTransport.JD_NextEvent(out uint handle, out int state) != 0)
         {
             if (handle != connection)
@@ -199,10 +235,19 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 throw new InvalidDataException();
             if (handle != connection)
                 continue;
-            using (var stream = new MemoryStream(receiveBuffer, 0, size)) using (var reader = new BinaryReader(stream))
-                Receive(reader);
             lastPacketAt = Now;
+            if (welcomed && size >= 8 && receiveBuffer[6] == (byte)MessageType.Snapshot && artificialLatencyMs > 0)
+            {
+                if (delayedSnapshots.Count >= 64)
+                    throw new InvalidDataException("Delayed snapshot queue full");
+                var data = new byte[size];
+                Buffer.BlockCopy(receiveBuffer, 0, data, 0, size);
+                delayedSnapshots.Enqueue(new DelayedSnapshot { Data = data, ReceivedAt = Now });
+            }
+            else
+                ReceivePacket(receiveBuffer, size);
         }
+        DeliverDelayedSnapshots();
         if (!initialized)
             return;
         if ((!welcomed && Now - connectedAt > 6) || (welcomed && Now - lastPacketAt > 5))
@@ -227,17 +272,21 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 }
                 var input = new MoveInput { Sequence = ++nextSequence, X = intent.x, Z = intent.y, Yaw = intent.z };
                 pending.Add(input);
+                presentation.Predict(input);
                 InputGenerated?.Invoke(input);
                 nextSendAt += OnlineRules.Step;
             }
             if (Now - nextSendAt > OnlineRules.Step * 4)
                 nextSendAt = Now;
+            int first = pending.FindIndex(p => p.Sequence >= resendSequence);
+            if (first < 0)
+                first = 0;
+            int countToSend = Math.Min(OnlineProtocol.MaxBatch, pending.Count - first);
+            resendSequence = pending[first + countToSend - 1].Sequence + 1;
             byte[] data = OnlineProtocol.Write(MessageType.Inputs, w =>
                                                                    {
-                                                                       int count = Math.Min(OnlineProtocol.MaxBatch,
-                                                                                            pending.Count);
-                                                                       w.Write((byte)count);
-                                                                       for (int i = 0; i < count; ++i)
+                                                                        w.Write((byte)countToSend);
+                                                                        for (int i = first; i < first + countToSend; ++i)
                                                                        {
                                                                            var p = pending[i];
                                                                            w.Write(p.Sequence);
@@ -254,6 +303,20 @@ public sealed class OnlineDuelClient : MonoBehaviour
             pingAt = Now;
             var data = OnlineProtocol.Write(MessageType.Ping, w => w.Write(++pingNonce));
             NativeTransport.Send(connection, data);
+        }
+    }
+    void ReceivePacket(byte[] data, int size)
+    {
+        using (var stream = new MemoryStream(data, 0, size)) using (var reader = new BinaryReader(stream))
+            Receive(reader);
+    }
+    void DeliverDelayedSnapshots()
+    {
+        while (initialized && delayedSnapshots.Count > 0 &&
+               Now - delayedSnapshots.Peek().ReceivedAt >= artificialLatencyMs / 1000.0)
+        {
+            var packet = delayedSnapshots.Dequeue();
+            ReceivePacket(packet.Data, packet.Data.Length);
         }
     }
     Vector3 ReadIntent()
@@ -355,17 +418,22 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     if (a.LastInput > nextSequence)
                         throw new InvalidDataException();
                     pending.RemoveAll(p => p.Sequence <= a.LastInput);
+                    presentation.Reconcile(a, pending);
                 }
                 actors[a.Id - 1] = a;
                 present[a.Id - 1] = true;
                 Transform root = a.Id == 1 ? gojo : sukuna;
                 root.gameObject.SetActive(true);
-                root.SetPositionAndRotation(new Vector3(a.X, 0, a.Z), Quaternion.Euler(0, a.Yaw, 0));
+                if (a.Id != ownId)
+                    presentation.AddRemote(a, Now);
                 trace?.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R}", tick,
                                                a.Id, a.LastInput, a.X, a.Z, a.Yaw));
             }
             gojo.gameObject.SetActive(present[0]);
             sukuna.gameObject.SetActive(present[1]);
+            for (int i = 0; i < 2; ++i)
+                if (!present[i])
+                    presentation.Remove(i);
             SnapshotReceived?.Invoke(tick, snapshot);
         }
         else

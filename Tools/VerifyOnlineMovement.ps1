@@ -1,19 +1,25 @@
-param([ValidateRange(1024,65535)][int]$Port=27889)
+param([ValidateRange(1024,65535)][int]$Port=27889,
+      [ValidateSet(0,100,200)][int]$LatencyMs=0,
+      [switch]$Raw,
+      [switch]$VerifyLatency)
 $ErrorActionPreference='Stop'
 $taskRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $taskRecord=Get-Content -LiteralPath (Join-Path $taskRoot 'Logs/OnlinePhase12/build.json') -Raw | ConvertFrom-Json
 if($taskRecord.result -ne 'Succeeded' -or $taskRecord.errors -ne 0){throw 'A successful current client build is required.'}
 $taskExe=[IO.Path]::GetFullPath($taskRecord.executable)
 if(-not $taskExe.StartsWith((Join-Path $taskRoot 'Build')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Client executable must be in this project Build folder.'}
-$taskFolder=Join-Path $taskRoot ('Logs/OnlinePhase12/Run-'+[DateTime]::Now.ToString('yyyyMMdd-HHmmss'))
+$taskEvidenceGroup=if($VerifyLatency){'OnlinePhase3'}else{'OnlinePhase12'}
+$taskFolder=Join-Path $taskRoot ("Logs/$taskEvidenceGroup/Run-"+[DateTime]::Now.ToString('yyyyMMdd-HHmmss'))
 if(Test-Path -LiteralPath $taskFolder){throw 'Use a fresh evidence folder.'}
-New-Item -ItemType Directory -Path $taskFolder | Out-Null
+New-Item -ItemType Directory -Path $taskFolder -Force | Out-Null
 $taskServer=$null;$taskPlayers=@()
 try {
     $taskServer=Start-Process -FilePath (Join-Path $taskRoot 'Server/build/Release/JujutsuServer.exe') -ArgumentList @('--bind','127.0.0.1','--port',$Port,'--seconds','40','--trace',('"'+(Join-Path $taskFolder 'server.csv')+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskFolder 'server.log') -RedirectStandardError (Join-Path $taskFolder 'server-errors.log')
     Start-Sleep -Milliseconds 300
     for($taskIndex=1;$taskIndex -le 2;++$taskIndex){
         $taskArgs=@('--online','--online-connect',"--online-port=$Port",('"--online-probe='+(Join-Path $taskFolder "p$taskIndex.json")+'"'),('"--online-trace='+(Join-Path $taskFolder "p$taskIndex.csv")+'"'),('"--online-capture='+(Join-Path $taskFolder "p$taskIndex.png")+'"'),'-screen-fullscreen','0','-screen-width','960','-screen-height','600','-logFile',('"'+(Join-Path $taskFolder "p$taskIndex.log")+'"'))
+        if($VerifyLatency){$taskArgs+=@('--online-verify-latency',"--online-latency=$LatencyMs")}
+        if($Raw){$taskArgs+=@('--online-no-interpolation','--online-no-prediction')}
         $taskPlayers+=Start-Process -FilePath $taskExe -WorkingDirectory ([IO.Path]::GetDirectoryName($taskExe)) -ArgumentList $taskArgs -WindowStyle Normal -PassThru
         Start-Sleep -Milliseconds 500
     }

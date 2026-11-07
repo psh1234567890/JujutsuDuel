@@ -15,7 +15,9 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
     {
         public bool completed, passed, connected, twoPlayers, charactersVisible, released, reversed, boundary, peerRemoved;
         public int playerId, snapshots, errors;
-        public float maxRuleError, rttMs;
+        public int latencyMs, maxPending, interpolatedFrames, predictedFrames;
+        public bool interpolation, prediction, latencyVerified;
+        public float maxRuleError, rttMs, maxOwnDisplayGap, maxRemoteDisplayGap, maxCorrectionMeters;
         public string failure;
     }
     OnlineDuelClient client;
@@ -23,6 +25,7 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
     readonly Dictionary<uint, OnlineActorState> expected = new Dictionary<uint, OnlineActorState>();
     OnlineActorState predicted;
     bool seeded, captured;
+    bool verifyLatency;
     uint startTick;
     double started;
     float previousAxis;
@@ -53,6 +56,8 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
                 output = arg.Substring(15);
             if (arg.StartsWith("--online-capture=", StringComparison.Ordinal))
                 capture = arg.Substring(17);
+            if (arg == "--online-verify-latency")
+                verifyLatency = true;
         }
         client.ProbeIntent = Intent;
         client.InputGenerated += Generated;
@@ -126,6 +131,22 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
     {
         if (record.completed)
             return;
+        if (client.IsConnected && client.HasActor(0) && client.HasActor(1))
+        {
+            int own = client.PlayerId - 1, remote = 1 - own;
+            var ownRoot = own == 0 ? client.gojo : client.sukuna;
+            var remoteRoot = remote == 0 ? client.gojo : client.sukuna;
+            var ownState = client.GetActor(own);
+            var remoteState = client.GetActor(remote);
+            record.maxOwnDisplayGap = Mathf.Max(record.maxOwnDisplayGap,
+                Vector2.Distance(new Vector2(ownRoot.position.x, ownRoot.position.z),
+                                 new Vector2(ownState.X, ownState.Z)));
+            record.maxRemoteDisplayGap = Mathf.Max(record.maxRemoteDisplayGap,
+                Vector2.Distance(new Vector2(remoteRoot.position.x, remoteRoot.position.z),
+                                 new Vector2(remoteState.X, remoteState.Z)));
+            record.maxCorrectionMeters = Mathf.Max(record.maxCorrectionMeters, client.LastCorrectionMeters);
+            record.maxPending = Mathf.Max(record.maxPending, client.PendingInputs);
+        }
         double wall = Time.realtimeSinceStartupAsDouble - started;
         if (!captured && Elapsed > 16 && capture != null)
         {
@@ -147,9 +168,21 @@ internal sealed class OnlineMovementProbe : MonoBehaviour
     {
         record.completed = true;
         record.rttMs = client.RttMs;
+        record.latencyMs = client.ArtificialLatencyMs;
+        record.interpolation = client.InterpolationEnabled;
+        record.prediction = client.PredictionEnabled;
+        record.interpolatedFrames = client.InterpolatedFrames;
+        record.predictedFrames = client.PredictedFrames;
+        record.latencyVerified = !verifyLatency ||
+            (record.latencyMs == 200 && record.maxPending < 120 &&
+             (record.prediction ? record.maxOwnDisplayGap > .1f && record.predictedFrames > 100
+                                : record.maxOwnDisplayGap < .001f && record.predictedFrames == 0) &&
+             (record.interpolation ? record.maxRemoteDisplayGap > .03f && record.interpolatedFrames > 100
+                                   : record.maxRemoteDisplayGap < .001f && record.interpolatedFrames == 0));
         record.passed = record.connected && record.twoPlayers && record.charactersVisible && record.snapshots > 100 && record.released &&
                         record.reversed && record.boundary && record.maxRuleError < .005f && record.errors == 0 &&
-                        (record.playerId == 2 || record.peerRemoved) && string.IsNullOrEmpty(record.failure);
+                        (record.playerId == 2 || record.peerRemoved) && record.latencyVerified &&
+                        string.IsNullOrEmpty(record.failure);
         File.WriteAllText(output, JsonUtility.ToJson(record, true));
         Debug.Log("ONLINE_PROBE " + JsonUtility.ToJson(record));
         client.Disconnect("검사 완료");
