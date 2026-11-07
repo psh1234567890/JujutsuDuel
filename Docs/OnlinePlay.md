@@ -2,7 +2,7 @@
 
 기존 JujutsuDuel 프로젝트 안의 별도 `Assets/Scenes/OnlineDuel.unity`를 사용한다. 로컬 선택/AI 대전 씬과 모델·FBX·모션 원본은 유지한다.
 
-현재 범위는 서버 한 개와 클라이언트 두 개의 접속, 서로 다른 ID와 캐릭터, 서버 권한 지상·공중 이동·조준·지연 처리, 기본 펀치·체력·승패·재시작이다. 첫 접속은 P1 고죠, 두 번째 접속은 P2 스쿠나다. 술식·방어·영역·마허라는 아직 온라인에 연결하지 않는다.
+현재 범위는 서버 한 개와 클라이언트 두 개의 접속, 서로 다른 ID와 캐릭터, 서버 권한 지상·공중 이동·조준·지연 처리, 기본 펀치·체력·승패·재시작, 무하한과 영역전연의 기본 서버 판정이다. 첫 접속은 P1 고죠, 두 번째 접속은 P2 스쿠나다. 술식·간이영역·영역전개·마허라는 아직 온라인에 연결하지 않는다.
 
 ## 준비와 실행
 
@@ -36,6 +36,8 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 게임을 보통 실행해도 로컬 캐릭터 선택 화면의 **온라인 대전** 버튼으로 들어갈 수 있다. 온라인 화면에서 주소/포트를 입력하고 접속한다. WASD는 카메라 기준 지상 이동, 마우스는 지상 조준, 휠은 기존 3인칭 줌이다. 접속 종료 후 같은 창에서 재접속할 수 있다. 첫 접속자에게 고죠, 다음 접속자에게 스쿠나를 배정하므로 이 단계에는 별도 온라인 캐릭터 선택/준비 화면이 없다.
 
 온라인 화면에서 **Space**는 고죠에게 상승, 스쿠나에게 공중 딛기이고 **Alt**를 누르면 하강한다. 고죠는 Space를 놓으면 체공하고, 스쿠나는 공중 딛기 뒤 낙하한다. 최대 높이는 5m다. **왼쪽 클릭**은 기본 펀치, 경기 종료 뒤 **R**은 재시작 준비다. 두 플레이어 모두 준비하면 체력과 위치가 초기화된 새 경기가 시작된다. 서버는 펀치 시작 뒤 7틱에 전방 2.1m, 약 120도 범위를 검사해 20 피해를 주고, 체력이 0이 되면 승패를 확정한다. 공중에서는 높이 차이도 사거리 판정에 포함한다. 펀치 간격은 최소 27틱이다. 클라이언트는 입력만 보내고 서버가 보낸 공격 번호·체력·결과로 모션과 화면을 갱신한다. 서로 다른 PC 사이의 지연 보정 공격 판정은 아직 없다.
+
+**C**는 고죠의 무하한 또는 스쿠나의 영역전연을 켜고 끈다. 서버가 주력을 관리한다. 무하한은 활성화 비용 10과 재사용 대기 5초가 있고 지속시간 제한은 없다. 영역전연은 시작에 주력 2를 쓰고 0.2초마다 2를 써서 주력이 부족하면 끝난다. 기본 펀치는 무하한에 막히며, 영역전연을 켠 스쿠나가 1.8m 안에서 때리면 무하한을 우회한다. 현재 온라인에서는 활성 상태와 주력이 화면 정보 패널에 표시된다. 기존 로컬 전용 방어 이펙트는 온라인에 연결하지 않았다.
 
 **F6**은 상대 움직임 보간, **F7**은 내 이동 예측과 서버 재조정을 켜거나 끈다. **F8**은 추가 수신 지연을 0 → 100 → 200 → 0ms 순서로 바꾼다. 각 게임 창에서 따로 설정한다. 현재 설정과 마지막 위치 보정량은 화면 왼쪽 아래에 표시된다. 인공 지연은 이 클라이언트가 받은 **상태 메시지**의 처리만 늦춘다. 입력 전송과 RTT용 Ping/Pong은 늦추지 않으므로, 표시된 RTT는 인공 지연이나 화면 반응 시간을 포함하지 않는다. 커맨드라인에서는 `--online-latency=200`, `--online-no-interpolation`, `--online-no-prediction`으로 시작 상태를 지정할 수 있다.
 
@@ -72,10 +74,10 @@ CLI의 `script eval`로 임시 검사 코드를 실행한 뒤 Input System 빌�
 
 ## 검증 자료
 
-`Logs/OnlinePhase12`의 빌드 기록, `Logs/OnlinePhase3`의 지연 처리 검사 기록, `Logs/OnlinePhase4`의 기본 전투 검사 기록, `Logs/OnlinePhase5Air`의 공중 이동 검사 기록, 각 플레이어 검사 JSON, 필요한 경우 서버/클라이언트 CSV를 사용한다. `--online-probe`, `--online-trace`, `--online-capture`, `--online-verify-latency`, `--online-verify-air`, `--online-combat-probe`는 개발 빌드의 명시적 검사 옵션이며 일반 실행에는 입력 주입·자동 종료·좌표 파일 기록을 하지 않는다.
+`Logs/OnlinePhase12`의 빌드 기록, `Logs/OnlinePhase3`의 지연 처리 검사 기록, `Logs/OnlinePhase4`의 기본 전투 검사 기록, `Logs/OnlinePhase5Air`의 공중 이동 검사 기록, `Logs/OnlinePhase5Defense`의 방어 판정 검사 기록, 각 플레이어 검사 JSON, 필요한 경우 서버/클라이언트 CSV를 사용한다. `--online-probe`, `--online-trace`, `--online-capture`, `--online-verify-latency`, `--online-verify-air`, `--online-combat-probe`, `--online-defense-probe`는 개발 빌드의 명시적 검사 옵션이며 일반 실행에는 입력 주입·자동 종료·좌표 파일 기록을 하지 않는다.
 
 `Tools/CheckOnlineTraces.ps1`은 **같은 서버 틱과 플레이어 ID**가 존재하는 행만 비교한다. 이 값은 전달된 서버 상태의 일치 여부다. RTT는 왕복 메시지 시간이며 화면 반응 시간이나 실측 두 PC 성능을 뜻하지 않는다. 실제 수행 결과는 별도 검증 기록에서 확인한다.
 
 `Tools/VerifyOnlineMovement.ps1 -ServerAddress <서버 PC의 사설 IPv4>`는 지정한 주소에 서버를 바인딩해 **이 PC에서 클라이언트 두 개**를 실행한다. `-VerifyAir`는 공중 이동까지 검사하고 `-Hidden`은 검사 창을 숨긴다. 주소 설정과 이 PC의 인터페이스 접속 확인용이며 실제 두 PC 검사는 별도다. 개발 빌드의 `--online-combat-synthetic-keys` 옵션은 `--online-combat-probe=<결과 JSON 경로>`와 함께 사용할 때 포커스된 창의 Unity Input System에 왼쪽 클릭·R 상태 이벤트를 넣는다. `--online-combat-manual-keys`는 같은 검사에서 자동 펀치·재시작을 끄고 사람이 두 창에서 입력할 때까지 기다린다. 일반 실행에는 적용되지 않는다.
 
-[1~2단계 검증](Validation/2026-11-07/OnlinePhase12/README.md) · [3단계 지연 처리 검증](Validation/2026-11-07/OnlinePhase3/README.md) · [4단계 최소 전투 검증](Validation/2026-11-07/OnlinePhase4/README.md) · [입력·사설 주소 후속 검사](Validation/2026-11-07/OnlineInputFollowup/README.md) · [실제 두 PC LAN 검증](Validation/2026-11-07/OnlineLan/README.md)
+[1~2단계 검증](Validation/2026-11-07/OnlinePhase12/README.md) · [3단계 지연 처리 검증](Validation/2026-11-07/OnlinePhase3/README.md) · [4단계 최소 전투 검증](Validation/2026-11-07/OnlinePhase4/README.md) · [5단계 공중 이동](Validation/2026-11-07/OnlinePhase5Air/README.md) · [5단계 방어](Validation/2026-11-07/OnlinePhase5Defense/README.md) · [입력·사설 주소 후속 검사](Validation/2026-11-07/OnlineInputFollowup/README.md) · [실제 두 PC LAN 검증](Validation/2026-11-07/OnlineLan/README.md)

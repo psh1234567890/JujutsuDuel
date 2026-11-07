@@ -38,9 +38,11 @@ int main()
         Require(!duel::Valid({1, std::numeric_limits<float>::quiet_NaN(), 0, 0}, true), "NaN rejected");
         Require(!duel::Valid({1, 2, 0, 0}, true), "Overspeed input rejected");
         Require(!duel::Valid({0, 0, 0, 0}, true), "Zero sequence rejected");
-        Require(!duel::Valid({1, 0, 0, 0, 16}, true), "Unknown combat flag rejected");
+        Require(!duel::Valid({1, 0, 0, 0, 32}, true), "Unknown combat flag rejected");
         Require(!duel::Valid({1, 0, 0, 0, duel::StepFlag}, true), "Gojo cannot request Sukuna step");
         Require(!duel::Valid({1, 0, 0, 0, duel::AscendFlag}, false), "Sukuna cannot request Gojo flight");
+        Require(duel::Valid({1, 0, 0, 0, duel::DefenseFlag}, true), "Gojo defense toggle is valid");
+        Require(duel::Valid({1, 0, 0, 0, duel::DefenseFlag}, false), "Sukuna defense toggle is valid");
         duel::Actor flying;
         for (uint32_t n = 1; n <= 120; ++n)
         {
@@ -77,6 +79,28 @@ int main()
         target.x = 2;
         target.y = 3;
         Require(!duel::PunchInRange(attacker, target), "Vertical punch range enforced");
+        duel::Actor gojo, sukuna;
+        gojo.x = -1.6f;
+        duel::TickDefense(gojo, duel::DefenseFlag, true, 10);
+        Require(gojo.defense == duel::InfinityActive && gojo.energy == 990, "Infinity activation costs energy");
+        Require(duel::BlocksPunch(sukuna, gojo), "Infinity blocks ordinary punch");
+        duel::TickDefense(sukuna, duel::DefenseFlag, false, 11);
+        Require(sukuna.defense == duel::AmplificationActive && sukuna.energy == 998,
+                "Amplification activation costs energy");
+        Require(!duel::BlocksPunch(sukuna, gojo), "Amplification bypasses Infinity at contact distance");
+        gojo.x = -1.9f;
+        Require(duel::BlocksPunch(sukuna, gojo), "Amplification cannot bypass outside contact range");
+        duel::TickDefense(gojo, duel::DefenseFlag, true, 12);
+        Require(gojo.defense == 0, "Infinity toggle off");
+        duel::TickDefense(gojo, duel::DefenseFlag, true, 13);
+        Require(gojo.defense == 0 && gojo.energy == 990, "Infinity cooldown prevents immediate restart");
+        duel::TickDefense(gojo, duel::DefenseFlag, true, 310);
+        Require(gojo.defense == duel::InfinityActive && gojo.energy == 980, "Infinity reactivation after cooldown");
+        duel::TickDefense(sukuna, 0, false, 23);
+        Require(sukuna.energy == 996, "Amplification maintenance cost");
+        sukuna.energy = 1;
+        duel::TickDefense(sukuna, 0, false, 35);
+        Require(sukuna.defense == 0, "Amplification ends when energy is exhausted");
         Require(duel::StartPunch(attacker, 10), "First punch starts");
         Require(attacker.impactTick == 17 && attacker.punchSerial == 1, "Windup and visual event");
         Require(!duel::StartPunch(attacker, 36), "Cooldown rejects early repeat");
@@ -94,7 +118,8 @@ int main()
             rejected = true;
         }
         Require(rejected, "Truncated header rejected");
-        std::cout << "PASS movement, air, bounds, input validation, punch range/arc/cooldown, truncated header\n";
+        std::cout
+            << "PASS movement, air, defense, bounds, input validation, punch range/arc/cooldown, truncated header\n";
         return 0;
     }
     catch (const std::exception &e)

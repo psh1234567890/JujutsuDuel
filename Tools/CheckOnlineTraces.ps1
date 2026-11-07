@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$ServerTrace,[Parameter(Mandatory)][string]$ClientOneTrace,[Parameter(Mandatory)][string]$ClientTwoTrace,[Parameter(Mandatory)][string]$Output)
+param([Parameter(Mandatory)][string]$ServerTrace,[Parameter(Mandatory)][string]$ClientOneTrace,[Parameter(Mandatory)][string]$ClientTwoTrace,[Parameter(Mandatory)][string]$Output,[ValidateRange(1,100000)][int]$MinimumStates=101)
 $ErrorActionPreference='Stop'
 function Read-States([string]$Path) {
     $taskRows=@{}
@@ -29,7 +29,7 @@ foreach($taskKey in $taskOne.Keys) {
         if($taskError -gt .001) { $taskFailures+="$taskKey / $taskField" }
     }
 }
-$taskResult=[ordered]@{passed=($taskSame -gt 100 -and $taskFailures.Count -eq 0);sameTickActorStates=$taskSame;maxDifference=$taskMaxError;failed=$taskFailures.Count;note='Only identical server tick AND player ID are compared. These are snapshot agreement checks, not input-to-screen latency measurements.'}
+$taskResult=[ordered]@{passed=($taskSame -ge $MinimumStates -and $taskFailures.Count -eq 0);sameTickActorStates=$taskSame;maxDifference=$taskMaxError;failed=$taskFailures.Count;note='Only identical server tick AND player ID are compared. These are snapshot agreement checks, not input-to-screen latency measurements.'}
 $taskResult | ConvertTo-Json | Set-Content -LiteralPath $Output -Encoding utf8
 $taskResult | ConvertTo-Json
 if(-not $taskResult.passed){throw 'Same-tick snapshot verification failed.'}

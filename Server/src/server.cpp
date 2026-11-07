@@ -163,6 +163,8 @@ duel::Writer State()
         w.put(p.actor.stepHeight);
         w.put(p.actor.stepTicks);
         w.put(static_cast<uint8_t>(p.actor.health));
+        w.put(static_cast<uint16_t>(p.actor.energy));
+        w.put(p.actor.defense);
         w.put(p.actor.punchSerial);
     }
     return w;
@@ -457,6 +459,7 @@ int main(int argc, char **argv)
                             p.queue.pop_front();
                         }
                         duel::Move(p.actor, input, &p == players.data());
+                        duel::TickDefense(p.actor, input.flags, &p == players.data(), tick);
                         if (input.flags & duel::PunchFlag)
                         {
                             duel::StartPunch(p.actor, tick);
@@ -479,8 +482,11 @@ int main(int argc, char **argv)
                     {
                         if (hit[id])
                         {
-                            players[1 - id].actor.health =
-                                std::max(0, players[1 - id].actor.health - duel::PunchDamage);
+                            if (!duel::BlocksPunch(players[id].actor, players[1 - id].actor))
+                            {
+                                players[1 - id].actor.health =
+                                    std::max(0, players[1 - id].actor.health - duel::PunchDamage);
+                            }
                         }
                     }
                     if (players[0].actor.health == 0 || players[1].actor.health == 0)

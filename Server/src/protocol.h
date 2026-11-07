@@ -10,7 +10,7 @@
 namespace duel
 {
 constexpr uint32_t Magic = 0x314e444a; // JDN1, little endian, Windows x64 wire format.
-constexpr uint16_t Version = 3;
+constexpr uint16_t Version = 4;
 constexpr float Limit = ArenaHalf - Radius;
 constexpr float Step = 1.f / TickRate;
 constexpr int MaxBatch = 8, MaxQueue = 32, MaxMessagesPerSecond = 180;
@@ -18,6 +18,10 @@ constexpr int MaxHealth = 100, PunchDamage = 20;
 constexpr uint32_t PunchWindupTicks = 7, PunchCooldownTicks = 27;
 constexpr float PunchRange = 2.1f, PunchArcCosine = .5f;
 constexpr uint8_t PunchFlag = 1, AscendFlag = 2, StepFlag = 4, DescendFlag = 8;
+constexpr uint8_t DefenseFlag = 16, InfinityActive = 1, AmplificationActive = 2;
+constexpr int MaxEnergy = 1000, InfinityCost = 10, AmplificationCost = 2;
+constexpr uint32_t InfinityCooldownTicks = 300, AmplificationDrainTicks = 12;
+constexpr float AmplificationContactRange = 1.8f;
 constexpr uint8_t Waiting = 0, Fighting = 1, Finished = 2;
 
 enum Type : uint8_t
@@ -46,6 +50,9 @@ struct Actor
     uint8_t stepTicks = 0;
     uint32_t lastInput = 0, punchSerial = 0, impactTick = 0, nextPunchTick = 0;
     int health = MaxHealth;
+    int energy = MaxEnergy;
+    uint8_t defense = 0;
+    uint32_t nextDefenseTick = 0;
 };
 
 inline float Wrap(float angle)
@@ -57,8 +64,57 @@ inline bool Valid(const Input &i, bool gojo)
 {
     return i.sequence > 0 && std::isfinite(i.x) && std::isfinite(i.z) && std::isfinite(i.yaw) && std::abs(i.x) <= 1.f &&
            std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f &&
-           (i.flags & ~uint8_t(PunchFlag | AscendFlag | StepFlag | DescendFlag)) == 0 &&
+           (i.flags & ~uint8_t(PunchFlag | AscendFlag | StepFlag | DescendFlag | DefenseFlag)) == 0 &&
            (gojo ? (i.flags & StepFlag) == 0 : (i.flags & AscendFlag) == 0);
+}
+
+inline void TickDefense(Actor &a, uint8_t flags, bool gojo, uint32_t tick)
+{
+    const uint8_t active = gojo ? InfinityActive : AmplificationActive;
+    if (a.health <= 0)
+    {
+        a.defense = 0;
+        return;
+    }
+    if (flags & DefenseFlag)
+    {
+        if (a.defense & active)
+        {
+            a.defense = 0;
+        }
+        else if (gojo ? tick >= a.nextDefenseTick && a.energy >= InfinityCost : a.energy >= AmplificationCost)
+        {
+            a.defense = active;
+            a.energy -= gojo ? InfinityCost : AmplificationCost;
+            a.nextDefenseTick = tick + (gojo ? InfinityCooldownTicks : AmplificationDrainTicks);
+        }
+    }
+    if (!gojo && (a.defense & AmplificationActive) && tick >= a.nextDefenseTick)
+    {
+        if (a.energy >= AmplificationCost)
+        {
+            a.energy -= AmplificationCost;
+            a.nextDefenseTick = tick + AmplificationDrainTicks;
+        }
+        else
+        {
+            a.defense = 0;
+        }
+    }
+}
+
+inline bool BlocksPunch(const Actor &attacker, const Actor &target)
+{
+    if ((target.defense & InfinityActive) == 0)
+    {
+        return false;
+    }
+    if ((attacker.defense & AmplificationActive) == 0)
+    {
+        return true;
+    }
+    const float dx = target.x - attacker.x, dy = target.y - attacker.y, dz = target.z - attacker.z;
+    return dx * dx + dy * dy + dz * dz > AmplificationContactRange * AmplificationContactRange;
 }
 
 inline bool StartPunch(Actor &a, uint32_t tick)

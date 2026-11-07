@@ -32,6 +32,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
     readonly byte[] receiveBuffer = new byte[1024];
     readonly List<MoveInput> pending = new List<MoveInput>();
     readonly OnlineActorState[] actors = new OnlineActorState[2];
+    readonly ushort[] energies = new ushort[2];
+    readonly byte[] defenses = new byte[2];
     readonly bool[] present = new bool[2];
     readonly uint[] shownPunches = new uint[2];
     readonly JujutsuDuel.Prototype.GojoMotionPresenter[] motions = new JujutsuDuel.Prototype.GojoMotionPresenter[2];
@@ -44,7 +46,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
     }
     uint connection, nextSequence, resendSequence = 1, lastTick, pingNonce, roundId;
     byte ownId, phase, winner, readyMask;
-    bool initialized, welcomed, haveTick, previousRunInBackground, restartRequested, punchQueued, stepQueued;
+    bool initialized, welcomed, haveTick, previousRunInBackground, restartRequested, punchQueued, stepQueued, defenseQueued;
     double connectedAt, lastPacketAt, nextSendAt, nextPingAt, pingAt;
     float lastAim;
     string connectionStatus = "서버 주소와 포트를 입력한 뒤 접속하세요";
@@ -66,12 +68,15 @@ public sealed class OnlineDuelClient : MonoBehaviour
     public byte RoundPhase => phase;
     public byte Winner => winner;
     public OnlineActorState GetActor(int index) => actors[index];
+    public ushort GetEnergy(int index) => energies[index];
+    public byte GetDefense(int index) => defenses[index];
     public bool HasActor(int index) => present[index];
     public event Action<uint, OnlineActorState[]> SnapshotReceived;
     // Development probe supplies the same intent that keyboard/aim collection uses.
     // It never writes actor positions and is inert in ordinary play.
     internal Func<Vector3> ProbeIntent;
     internal Func<bool> ProbePunch;
+    internal Func<bool> ProbeDefense;
     internal Func<byte> ProbeAirFlags;
     internal event Action<MoveInput> InputGenerated;
     static double Now => Time.realtimeSinceStartupAsDouble;
@@ -172,13 +177,15 @@ public sealed class OnlineDuelClient : MonoBehaviour
         ownId = 0;
         nextSequence = lastTick = roundId = 0;
         phase = winner = readyMask = 0;
-        restartRequested = punchQueued = stepQueued = false;
+        restartRequested = punchQueued = stepQueued = defenseQueued = false;
         resendSequence = 1;
         pending.Clear();
         Array.Clear(shownPunches, 0, shownPunches.Length);
         delayedSnapshots.Clear();
         presentation.Reset();
         Array.Clear(present, 0, present.Length);
+        Array.Clear(energies, 0, energies.Length);
+        Array.Clear(defenses, 0, defenses.Length);
         if (gojo != null)
             gojo.gameObject.SetActive(false);
         if (sukuna != null)
@@ -200,6 +207,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     artificialLatencyMs = (artificialLatencyMs + 100) % 300;
                 if (welcomed && phase == 1 && ownId == 2 && keyboard.spaceKey.wasPressedThisFrame)
                     stepQueued = true;
+                if (welcomed && phase == 1 && keyboard.cKey.wasPressedThisFrame)
+                    defenseQueued = true;
                 if (welcomed && phase == 2 && !restartRequested && keyboard.rKey.wasPressedThisFrame)
                     RequestRestart();
             }
@@ -227,11 +236,15 @@ public sealed class OnlineDuelClient : MonoBehaviour
             welcomed ? $"온라인 / P{ownId} {(ownId==1?"고죠":"스쿠나")} / RTT {rttMs:F0}ms / {RoundStatus()}"
                      : connectionStatus;
         playersLabel.text =
-            $"P1 고죠: {(present[0]?Position(actors[0]):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(actors[1]):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · Space 상승/발판 · Alt 하강 · 왼쪽 클릭 펀치 · 결과 뒤 양쪽 R";
+            $"P1 고죠: {(present[0]?Position(0):"접속 대기")}\nP2 스쿠나: {(present[1]?Position(1):"접속 대기")}\nF6 상대 보간 {(presentation.InterpolationEnabled?"ON":"OFF")} · F7 내 예측 {(presentation.PredictionEnabled?"ON":"OFF")}\nF8 수신 지연 {artificialLatencyMs}ms · 보정 {presentation.LastCorrectionMeters:F3}m\nWASD 이동 · Space 상승/발판 · Alt 하강 · C 무하한/영역전연 · 왼쪽 클릭 펀치 · 결과 뒤 양쪽 R";
     }
     string RoundStatus() => phase == 0 ? "상대 접속 대기" : phase == 1 ? $"대전 중 / tick {lastTick}" :
         $"{(winner==0?"무승부":winner==ownId?"승리":"패배")} / 재시작 준비 {((readyMask&1)!=0?1:0)+((readyMask&2)!=0?1:0)}/2";
-    static string Position(OnlineActorState state) => $"HP {state.Health}/100 · ({state.X:F1}, {state.Y:F1}, {state.Z:F1})";
+    string Position(int index)
+    {
+        var state = actors[index];
+        return $"HP {state.Health}/100 · 주력 {energies[index]}/1000 · {(defenses[index] == 0?"방어 꺼짐":index == 0?"무하한":"영역전연")} · ({state.X:F1}, {state.Y:F1}, {state.Z:F1})";
+    }
     internal void RequestRestart()
     {
         if (NativeTransport.Send(connection, OnlineProtocol.Write(MessageType.RestartReady, w => w.Write(roundId)), true))
@@ -242,13 +255,15 @@ public sealed class OnlineDuelClient : MonoBehaviour
         roundId = nextRound;
         phase = 1;
         winner = readyMask = 0;
-        restartRequested = haveTick = punchQueued = stepQueued = false;
+        restartRequested = haveTick = punchQueued = stepQueued = defenseQueued = false;
         nextSequence = lastTick = 0;
         resendSequence = 1;
         pending.Clear();
         delayedSnapshots.Clear();
         presentation.Reset();
         Array.Clear(present, 0, present.Length);
+        Array.Clear(energies, 0, energies.Length);
+        Array.Clear(defenses, 0, defenses.Length);
         gojo.gameObject.SetActive(false);
         sukuna.gameObject.SetActive(false);
         Array.Clear(shownPunches, 0, shownPunches.Length);
@@ -310,6 +325,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
             Vector3 intent = ReadIntent();
             bool punch = ReadPunch();
             byte airFlags = ReadAirFlags();
+            byte defenseFlags = ReadDefenseFlags();
             int samples = 0;
             while (Now >= nextSendAt && samples++ < 4)
             {
@@ -320,7 +336,7 @@ public sealed class OnlineDuelClient : MonoBehaviour
                 }
                 var input = new MoveInput { Sequence = ++nextSequence, X = intent.x, Z = intent.y, Yaw = intent.z,
                                             Flags = (byte)((punch && samples == 1 ? MoveInput.Punch : 0) |
-                                                           (samples == 1 ? airFlags : (airFlags & ~MoveInput.Step))) };
+                                                           (samples == 1 ? (airFlags | defenseFlags) : (airFlags & ~MoveInput.Step))) };
                 pending.Add(input);
                 presentation.Predict(input);
                 InputGenerated?.Invoke(input);
@@ -433,6 +449,16 @@ public sealed class OnlineDuelClient : MonoBehaviour
             flags |= MoveInput.Descend;
         return flags;
     }
+    byte ReadDefenseFlags()
+    {
+        bool queued = defenseQueued;
+        defenseQueued = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (ProbeDefense != null)
+            return (queued | ProbeDefense()) ? MoveInput.Defense : (byte)0;
+#endif
+        return queued ? MoveInput.Defense : (byte)0;
+    }
     void Receive(BinaryReader r)
     {
         var type = OnlineProtocol.Header(r);
@@ -507,6 +533,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
             if (count < 0 || count > 2 || snapshotPhase > 2 || snapshotWinner > 2 || snapshotReady > 3)
                 throw new InvalidDataException();
             var snapshot = new OnlineActorState[count];
+            var snapshotEnergy = new ushort[count];
+            var snapshotDefense = new byte[count];
             int mask = 0;
             for (int i = 0; i < count; ++i)
             {
@@ -514,7 +542,10 @@ public sealed class OnlineDuelClient : MonoBehaviour
                                                X = r.ReadSingle(), Y = r.ReadSingle(), Z = r.ReadSingle(),
                                                Yaw = r.ReadSingle(), Vx = r.ReadSingle(), Vy = r.ReadSingle(),
                                                Vz = r.ReadSingle(), StepHeight = r.ReadSingle(), StepTicks = r.ReadByte(),
-                                               Health = r.ReadByte(), PunchSerial = r.ReadUInt32() };
+                                               Health = r.ReadByte() };
+                ushort energy = r.ReadUInt16();
+                byte defense = r.ReadByte();
+                a.PunchSerial = r.ReadUInt32();
                 if (a.Id < 1 || a.Id > 2 || (mask & (1 << a.Id)) != 0 || !OnlineRules.Finite(a.X) ||
                     !OnlineRules.Finite(a.Y) || !OnlineRules.Finite(a.Z) || !OnlineRules.Finite(a.Yaw) ||
                     !OnlineRules.Finite(a.Vx) || !OnlineRules.Finite(a.Vy) || !OnlineRules.Finite(a.Vz) ||
@@ -522,10 +553,13 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     a.Y < 0 || a.Y > OnlineRules.AirCeiling + .001f ||
                     Math.Abs(a.Z) > OnlineRules.Limit + .001f || a.StepHeight < 0 ||
                     a.StepHeight > OnlineRules.AirCeiling + .001f || a.StepTicks > OnlineRules.AirStepTicks ||
-                    a.Health > 100)
+                    a.Health > 100 || energy > 1000 ||
+                    (a.Id == 1 ? defense > 1 : defense != 0 && defense != 2))
                     throw new InvalidDataException();
                 mask |= 1 << a.Id;
                 snapshot[i] = a;
+                snapshotEnergy[i] = energy;
+                snapshotDefense[i] = defense;
             }
             OnlineProtocol.End(r);
             if (snapshotRound != roundId)
@@ -542,8 +576,9 @@ public sealed class OnlineDuelClient : MonoBehaviour
             if (phase != 1)
                 pending.Clear();
             Array.Clear(present, 0, 2);
-            foreach (var a in snapshot)
+            for (int snapshotIndex = 0; snapshotIndex < snapshot.Length; ++snapshotIndex)
             {
+                var a = snapshot[snapshotIndex];
                 if (a.Id == ownId)
                 {
                     if (a.LastInput > nextSequence)
@@ -552,6 +587,8 @@ public sealed class OnlineDuelClient : MonoBehaviour
                     presentation.Reconcile(a, pending);
                 }
                 actors[a.Id - 1] = a;
+                energies[a.Id - 1] = snapshotEnergy[snapshotIndex];
+                defenses[a.Id - 1] = snapshotDefense[snapshotIndex];
                 present[a.Id - 1] = true;
                 Transform root = a.Id == 1 ? gojo : sukuna;
                 root.gameObject.SetActive(true);
