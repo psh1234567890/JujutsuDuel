@@ -1,0 +1,11 @@
+LISTEN 127.0.0.1:27894 tick=60 snapshot=20 capacity=2
+READY id=2
+READY id=1
+START round=1
+RESULT round=1 winner=1
+START round=2
+DISCONNECTED id=2
+ROUND_STATE_SEND_FAILED id=1
+RESULT round=2 winner=1
+DISCONNECTED id=1
+STOPPED

@@ -4321,7 +4321,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "JUJUTSU DUEL / \uC628\uB77C\uC778 \uC774\uB3D9 \uD14C\uC2A4\uD2B8"
+  m_text: "JUJUTSU DUEL / \uC628\uB77C\uC778 \uB300\uC804"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 282a75a32889d0b43a55736e77c26a96, type: 2}
   m_sharedMaterial: {fileID: 680618278696599413, guid: 282a75a32889d0b43a55736e77c26a96, type: 2}

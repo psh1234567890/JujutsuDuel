@@ -82,7 +82,7 @@ public static class OnlineDuelSetup
             var panel = Rect("Connection Panel", canvas.transform, new Vector2(0, 1), new Vector2(20, -18),
                              new Vector2(640, 190));
             panel.gameObject.AddComponent<Image>().color = new Color(Ink.r, Ink.g, Ink.b, .92f);
-            Label("Title", panel, new Vector2(18, -12), new Vector2(600, 30), "JUJUTSU DUEL / 온라인 이동 테스트", 22);
+            Label("Title", panel, new Vector2(18, -12), new Vector2(600, 30), "JUJUTSU DUEL / 온라인 대전", 22);
             client.addressField =
                 Field("Address", panel, new Vector2(18, -53), new Vector2(225, 36), "127.0.0.1", false);
             client.portField = Field("Port", panel, new Vector2(253, -53), new Vector2(90, 36), "27888", true);

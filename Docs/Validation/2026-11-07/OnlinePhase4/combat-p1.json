@@ -1,0 +1,17 @@
+{
+    "completed": true,
+    "passed": true,
+    "twoPlayers": true,
+    "punchSeen": true,
+    "damageSeen": true,
+    "resultSeen": true,
+    "restarted": true,
+    "playerId": 2,
+    "errors": 0,
+    "lowestP2Health": 0,
+    "firstRound": 1,
+    "restartedRound": 2,
+    "maxPunchSerial": 5,
+    "winner": 1,
+    "failure": ""
+}

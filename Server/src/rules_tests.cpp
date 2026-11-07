@@ -34,6 +34,21 @@ int main()
         Require(!duel::Valid({1, std::numeric_limits<float>::quiet_NaN(), 0, 0}), "NaN rejected");
         Require(!duel::Valid({1, 2, 0, 0}), "Overspeed input rejected");
         Require(!duel::Valid({0, 0, 0, 0}), "Zero sequence rejected");
+        Require(!duel::Valid({1, 0, 0, 0, 2}), "Unknown combat flag rejected");
+        duel::Actor attacker, target;
+        attacker.yaw = 90;
+        target.x = 2;
+        Require(duel::PunchInRange(attacker, target), "Forward punch reaches target");
+        target.x = 2.2f;
+        Require(!duel::PunchInRange(attacker, target), "Outside punch range");
+        target.x = -1;
+        Require(!duel::PunchInRange(attacker, target), "Rear target rejected");
+        Require(duel::StartPunch(attacker, 10), "First punch starts");
+        Require(attacker.impactTick == 17 && attacker.punchSerial == 1, "Windup and visual event");
+        Require(!duel::StartPunch(attacker, 36), "Cooldown rejects early repeat");
+        Require(duel::StartPunch(attacker, 37), "Cooldown allows next punch");
+        attacker.health = 0;
+        Require(!duel::StartPunch(attacker, 100), "Defeated actor cannot punch");
         bool rejected = false;
         uint8_t b[2] = {};
         try
@@ -45,7 +60,7 @@ int main()
             rejected = true;
         }
         Require(rejected, "Truncated header rejected");
-        std::cout << "PASS movement speed, diagonal, release, yaw, both boundaries, finite/range, truncated header\n";
+        std::cout << "PASS movement, bounds, input validation, punch range/arc/cooldown, truncated header\n";
         return 0;
     }
     catch (const std::exception &e)

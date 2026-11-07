@@ -29,24 +29,88 @@ struct Player
 };
 std::array<Player, 2> players;
 uint32_t tick = 0;
+uint32_t roundId = 0;
+uint8_t phase = duel::Waiting, winner = 0, readyMask = 0;
 std::ofstream trace;
 void Log(const std::string &message)
 {
     std::cout << message << std::endl;
 }
+void SendRoundState()
+{
+    duel::Writer w(duel::RoundState);
+    w.put(roundId);
+    w.put(phase);
+    w.put(winner);
+    w.put(readyMask);
+    for (const auto &p : players)
+        w.put(static_cast<uint8_t>(p.ready ? p.actor.health : 0));
+    for (auto &p : players)
+        if (p.ready && !JD_Send(p.connection, w.bytes.data(), static_cast<int>(w.bytes.size()), 1))
+            Log("ROUND_STATE_SEND_FAILED id=" + std::to_string(&p - players.data() + 1));
+}
+void FinishRound(uint8_t victor)
+{
+    phase = duel::Finished;
+    winner = victor;
+    readyMask = 0;
+    for (auto &p : players)
+        p.queue.clear();
+    SendRoundState();
+    Log("RESULT round=" + std::to_string(roundId) + " winner=" + std::to_string(winner));
+}
+void StartRound()
+{
+    ++roundId;
+    if (roundId == 0)
+        ++roundId;
+    phase = duel::Fighting;
+    winner = readyMask = 0;
+    for (size_t n = 0; n < players.size(); ++n)
+    {
+        auto &p = players[n];
+        p.highest = 0;
+        p.queue.clear();
+        p.actor = duel::Actor{};
+        p.actor.x = n == 0 ? -4.f : 4.f;
+        p.actor.yaw = n == 0 ? 90.f : -90.f;
+    }
+    SendRoundState();
+    Log("START round=" + std::to_string(roundId));
+}
 void Remove(Player &p)
 {
+    bool wasReady = p.ready;
+    size_t id = &p - players.data();
     if (p.connection)
     {
         Log("DISCONNECTED id=" + std::to_string(&p - players.data() + 1));
         JD_Close(p.connection);
     }
     p = Player{};
+    readyMask &= ~static_cast<uint8_t>(1u << id);
+    if (wasReady && phase == duel::Fighting)
+    {
+        auto &other = players[1 - id];
+        if (other.ready)
+            FinishRound(static_cast<uint8_t>(2 - id));
+        else
+            phase = duel::Waiting;
+    }
+    if (!players[0].ready && !players[1].ready)
+    {
+        phase = duel::Waiting;
+        winner = readyMask = 0;
+    }
 }
 duel::Writer State()
 {
     duel::Writer w(duel::Snapshot);
     w.put(tick);
+    w.put(roundId);
+    w.put(phase);
+    w.put(winner);
+    w.put(readyMask);
     uint8_t count = 0;
     for (auto &p : players)
         if (p.ready)
@@ -64,6 +128,8 @@ duel::Writer State()
         w.put(p.actor.yaw);
         w.put(p.actor.vx);
         w.put(p.actor.vz);
+        w.put(static_cast<uint8_t>(p.actor.health));
+        w.put(p.actor.punchSerial);
     }
     return w;
 }
@@ -96,12 +162,20 @@ void Receive(Player &p, const uint8_t *data, int size)
         w.put(static_cast<uint32_t>(duel::SnapshotRate));
         w.put(duel::Speed);
         w.put(duel::Limit);
+        w.put(roundId);
+        w.put(phase);
+        w.put(winner);
         if (!JD_Send(p.connection, w.bytes.data(), static_cast<int>(w.bytes.size()), 1))
             throw std::runtime_error("Welcome send failed");
         Log("READY id=" + std::to_string(id));
+        if (players[0].ready && players[1].ready)
+            StartRound();
+        else
+            SendRoundState();
     }
     else if (type == duel::Inputs && p.ready)
     {
+        uint32_t inputRound = r.get<uint32_t>();
         int count = r.get<uint8_t>();
         if (count < 1 || count > duel::MaxBatch)
             throw std::runtime_error("Input count");
@@ -113,10 +187,13 @@ void Receive(Player &p, const uint8_t *data, int size)
             input.x = r.get<float>();
             input.z = r.get<float>();
             input.yaw = r.get<float>();
+            input.flags = r.get<uint8_t>();
             if (!duel::Valid(input) || (n > 0 && input.sequence != batch[n - 1].sequence + 1))
                 throw std::runtime_error("Input range/order");
         }
         r.end();
+        if (inputRound != roundId || phase != duel::Fighting)
+            return; // Delayed commands from an earlier round cannot move the new round.
         for (int n = 0; n < count; ++n)
         {
             auto input = batch[n];
@@ -126,6 +203,18 @@ void Receive(Player &p, const uint8_t *data, int size)
                 break;
             p.queue.push_back(input);
             p.highest = input.sequence;
+        }
+    }
+    else if (type == duel::RestartReady && p.ready)
+    {
+        uint32_t requestedRound = r.get<uint32_t>();
+        r.end();
+        if (phase == duel::Finished && requestedRound == roundId)
+        {
+            readyMask |= static_cast<uint8_t>(1u << (&p - players.data()));
+            SendRoundState();
+            if (readyMask == 3)
+                StartRound();
         }
     }
     else if (type == duel::Ping && p.ready)
@@ -255,12 +344,32 @@ int main(int argc, char **argv)
                 for (auto &p : players)
                 {
                     p.actor.vx = p.actor.vz = 0;
-                    if (p.ready && !p.queue.empty())
+                    if (phase == duel::Fighting && p.ready && !p.queue.empty())
                     {
                         auto input = p.queue.front();
                         p.queue.pop_front();
                         duel::Move(p.actor, input);
+                        if (input.flags & 1)
+                            duel::StartPunch(p.actor, tick);
                     }
+                }
+                if (phase == duel::Fighting)
+                {
+                    bool hit[2]{};
+                    for (size_t id = 0; id < 2; ++id)
+                    {
+                        auto &attacker = players[id].actor;
+                        if (attacker.impactTick == tick)
+                        {
+                            attacker.impactTick = 0;
+                            hit[id] = duel::PunchInRange(attacker, players[1 - id].actor);
+                        }
+                    }
+                    for (size_t id = 0; id < 2; ++id)
+                        if (hit[id])
+                            players[1 - id].actor.health = std::max(0, players[1 - id].actor.health - duel::PunchDamage);
+                    if (players[0].actor.health == 0 || players[1].actor.health == 0)
+                        FinishRound(players[0].actor.health > 0 ? 1 : players[1].actor.health > 0 ? 2 : 0);
                 }
                 if (tick % (duel::TickRate / duel::SnapshotRate) == 0)
                 {

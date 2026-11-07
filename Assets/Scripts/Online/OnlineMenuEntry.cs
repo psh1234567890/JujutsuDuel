@@ -51,7 +51,7 @@ internal static class OnlineMenuEntry
         text.font = menu.status.font;
         text.fontSize = 20;
         text.alignment = TextAlignmentOptions.Center;
-        text.text = "온라인 이동 테스트";
+        text.text = "온라인 대전";
         text.raycastTarget = false;
         root.GetComponent<Button>().onClick.AddListener(() => SceneManager.LoadScene(OnlineDuelClient.ScenePath));
     }

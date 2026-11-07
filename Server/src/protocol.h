@@ -9,10 +9,14 @@
 namespace duel
 {
 constexpr uint32_t Magic = 0x314e444a; // JDN1, little endian, Windows x64 wire format.
-constexpr uint16_t Version = 1;
+constexpr uint16_t Version = 2;
 constexpr float Limit = ArenaHalf - Radius;
 constexpr float Step = 1.f / TickRate;
 constexpr int MaxBatch = 8, MaxQueue = 32, MaxMessagesPerSecond = 180;
+constexpr int MaxHealth = 100, PunchDamage = 20;
+constexpr uint32_t PunchWindupTicks = 7, PunchCooldownTicks = 27;
+constexpr float PunchRange = 2.1f, PunchArcCosine = .5f;
+constexpr uint8_t Waiting = 0, Fighting = 1, Finished = 2;
 enum Type : uint8_t
 {
     Hello = 1,
@@ -20,17 +24,21 @@ enum Type : uint8_t
     Inputs = 3,
     Snapshot = 4,
     Ping = 5,
-    Pong = 6
+    Pong = 6,
+    RoundState = 7,
+    RestartReady = 8
 };
 struct Input
 {
     uint32_t sequence;
     float x, z, yaw;
+    uint8_t flags = 0;
 };
 struct Actor
 {
     float x = 0, z = 0, yaw = 0, vx = 0, vz = 0;
-    uint32_t lastInput = 0;
+    uint32_t lastInput = 0, punchSerial = 0, impactTick = 0, nextPunchTick = 0;
+    int health = MaxHealth;
 };
 inline float Wrap(float angle)
 {
@@ -39,7 +47,27 @@ inline float Wrap(float angle)
 inline bool Valid(const Input &i)
 {
     return i.sequence > 0 && std::isfinite(i.x) && std::isfinite(i.z) && std::isfinite(i.yaw) && std::abs(i.x) <= 1.f &&
-           std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f;
+           std::abs(i.z) <= 1.f && std::abs(i.yaw) <= 180.f && (i.flags & ~uint8_t(1)) == 0;
+}
+inline bool StartPunch(Actor &a, uint32_t tick)
+{
+    if (a.health <= 0 || tick < a.nextPunchTick)
+        return false;
+    a.impactTick = tick + PunchWindupTicks;
+    a.nextPunchTick = tick + PunchCooldownTicks;
+    ++a.punchSerial;
+    return true;
+}
+inline bool PunchInRange(const Actor &attacker, const Actor &target)
+{
+    if (attacker.health <= 0 || target.health <= 0)
+        return false;
+    const float dx = target.x - attacker.x, dz = target.z - attacker.z;
+    const float distanceSquared = dx * dx + dz * dz;
+    if (distanceSquared > PunchRange * PunchRange || distanceSquared < .0001f)
+        return false;
+    const float radians = attacker.yaw * .017453292519943295f;
+    return (std::sin(radians) * dx + std::cos(radians) * dz) / std::sqrt(distanceSquared) >= PunchArcCosine;
 }
 inline void Move(Actor &a, const Input &i)
 {

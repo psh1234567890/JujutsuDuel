@@ -38,6 +38,7 @@ namespace JujutsuDuel.Prototype
         private Vector3 previousPosition;
         private double idleTime, walkTime;
         private float walkWeight, punchWeight;
+        private float onlinePunchStarted, onlinePunchUntil;
 
         public GojoMotion CurrentMotion { get; private set; }
         public float CurrentSpeed { get; private set; }
@@ -45,6 +46,13 @@ namespace JujutsuDuel.Prototype
         public bool GraphReady => graph.IsValid();
         public Animator Animator => animator;
         public bool EmpoweredFistVisible => empoweredFistVisual != null && empoweredFistVisual.activeSelf;
+
+        // Online combat only drives this visual. Hit timing and damage stay on the C++ server.
+        public void PlayOnlinePunch()
+        {
+            onlinePunchStarted = Time.time;
+            onlinePunchUntil = Time.time + 0.45f;
+        }
 
         private void OnEnable()
         {
@@ -66,6 +74,7 @@ namespace JujutsuDuel.Prototype
             ShowEmpoweredFist(false);
             idleTime = walkTime = 0;
             walkWeight = punchWeight = 0;
+            onlinePunchStarted = onlinePunchUntil = 0;
             graph = PlayableGraph.Create("Gojo presentation only");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             mixer = AnimationMixerPlayable.Create(graph, 3);
@@ -114,8 +123,9 @@ namespace JujutsuDuel.Prototype
             }
             delta.y = 0;
             CurrentSpeed = delta.magnitude / dt;
-            bool attacking = punch != null && punch.IsAttacking;
-            ShowEmpoweredFist(attacking && punch.IsEmpowered);
+            bool localPunch = punch != null && punch.IsAttacking;
+            bool attacking = localPunch || Time.time < onlinePunchUntil;
+            ShowEmpoweredFist(localPunch && punch.IsEmpowered);
             bool walking = CurrentSpeed > 0.05f && (motor == null || !motor.IsDashing);
             CurrentMotion = attacking ? GojoMotion.Punch : walking ? GojoMotion.Walk : GojoMotion.Idle;
             float step = dt / Mathf.Max(0.01f, blendSeconds);
@@ -128,9 +138,9 @@ namespace JujutsuDuel.Prototype
             walkPlayable.SetTime(Wrapped(walkTime, walkClip.length));
             if (attacking)
             {
-                float windup = Mathf.Max(0.001f, punch.WindupDuration);
-                float recovery = Mathf.Max(0.001f, punch.RecoveryDuration);
-                float elapsed = punch.AttackElapsed;
+                float windup = localPunch ? Mathf.Max(0.001f, punch.WindupDuration) : 7f / 60f;
+                float recovery = localPunch ? Mathf.Max(0.001f, punch.RecoveryDuration) : 20f / 60f;
+                float elapsed = localPunch ? punch.AttackElapsed : Time.time - onlinePunchStarted;
                 PunchSourceTime = elapsed <= windup
                     ? Mathf.Lerp(punchWindow.x, punchWindow.y, Mathf.Clamp01(elapsed / windup))
                     : Mathf.Lerp(punchWindow.y, punchWindow.z, Mathf.Clamp01((elapsed - windup) / recovery));

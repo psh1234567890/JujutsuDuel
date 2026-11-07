@@ -9,12 +9,15 @@ internal enum MessageType : byte
     Inputs = 3,
     Snapshot = 4,
     Ping = 5,
-    Pong = 6
+    Pong = 6,
+    RoundState = 7,
+    RestartReady = 8
 }
 internal struct MoveInput
 {
     internal uint Sequence;
     internal float X, Z, Yaw;
+    internal byte Flags;
 }
 [Serializable]
 public struct OnlineActorState
@@ -22,6 +25,8 @@ public struct OnlineActorState
     public byte Id;
     public uint LastInput;
     public float X, Z, Yaw, Vx, Vz;
+    public byte Health;
+    public uint PunchSerial;
 }
 public static partial class OnlineRules
 {
@@ -45,7 +50,7 @@ public static partial class OnlineRules
 internal static class OnlineProtocol
 {
     internal const uint Magic = 0x314e444a;
-    internal const ushort Version = 1;
+    internal const ushort Version = 2;
     internal const int MaxBatch = 8;
     internal static byte[] Write(MessageType type, Action<BinaryWriter> body = null)
     {
