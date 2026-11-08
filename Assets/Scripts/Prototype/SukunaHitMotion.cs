@@ -48,6 +48,14 @@ namespace JujutsuDuel.Prototype
             startedAt = Time.time;
         }
 
+        // Only visual feedback on NGO clients. Never applies damage or changes HP.
+        public void PlayNetworkHit()
+        {
+            if (!isActiveAndEnabled || !mixer.IsValid()) return;
+            index = 0;
+            startedAt = Time.time;
+        }
+
         internal void Sample(bool attacking)
         {
             if (!mixer.IsValid()) return;

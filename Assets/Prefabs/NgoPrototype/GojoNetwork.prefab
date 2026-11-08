@@ -1977,6 +1977,9 @@ MonoBehaviour:
   Cleave: {fileID: 3965384673828350442}
   Infinity: {fileID: 1449999065981515212}
   Amplification: {fileID: 6662163271544651311}
+  AoVisualSource: {fileID: 3494160970936431334, guid: dc972bd16011ad0469e96794717b6507, type: 3}
+  AkaVisualSource: {fileID: 5645437110112588741, guid: 8041a36c5c4eab8459bdd4ec20ae2555, type: 3}
+  PurpleVisualSource: {fileID: 467250362355073622, guid: 517b2e4617645764c8e027a3a4d9a8d5, type: 3}
 --- !u!1 &3051983924577134781
 GameObject:
   m_ObjectHideFlags: 0

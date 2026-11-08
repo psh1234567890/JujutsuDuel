@@ -181,7 +181,7 @@ namespace JujutsuDuel.NgoPrototype
             var style = new GUIStyle(GUI.skin.box);
             style.fontSize = 14;
             style.alignment = TextAnchor.UpperLeft;
-            GUILayout.BeginArea(new Rect(15, 15, 390, 280), style);
+            GUILayout.BeginArea(new Rect(15, 15, 420, 485), style);
             GUILayout.Label("JUJUTSU DUEL - NGO HOST PROTOTYPE");
             GUILayout.Label("Status: " + status);
             GUILayout.Label("Clients: " + (manager != null && manager.IsListening
@@ -202,10 +202,13 @@ namespace JujutsuDuel.NgoPrototype
             else if (manager != null)
             {
                 if (GUILayout.Button("Disconnect")) manager.Shutdown();
+                // All peers should see the same authoritative health and energy,
+                // not only the local player's HUD. Useful for LAN parity testing.
                 foreach (DuelNgoFighter fighter in FindObjectsByType<DuelNgoFighter>(FindObjectsSortMode.None))
                 {
-                    if (!fighter.IsSpawned || !fighter.IsOwner) continue;
-                    GUILayout.Label((fighter.Gojo ? "Gojo" : "Sukuna") +
+                    if (!fighter.IsSpawned) continue;
+                    GUILayout.Label((fighter.IsOwner ? "[You] " : "") +
+                        (fighter.Gojo ? "Gojo " : "Sukuna ") + fighter.OwnerClientId +
                         "  HP: " + fighter.HealthPoints.Value +
                         "  Energy: " + fighter.EnergyPoints.Value);
                 }

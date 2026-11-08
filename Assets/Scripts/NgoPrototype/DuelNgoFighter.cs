@@ -30,6 +30,11 @@ namespace JujutsuDuel.NgoPrototype
         public InfinityDefense Infinity;
         public DomainAmplification Amplification;
 
+        [Header("Visual-only sources from the original local spell prefabs")]
+        public SpellOrb AoVisualSource;
+        public SpellOrb AkaVisualSource;
+        public SpellOrb PurpleVisualSource;
+
         // Only the server writes gameplay state. NetworkTransform replicates the transform.
         public readonly NetworkVariable<int> HealthPoints = new NetworkVariable<int>(100);
         public readonly NetworkVariable<int> EnergyPoints = new NetworkVariable<int>(1000);
@@ -37,18 +42,24 @@ namespace JujutsuDuel.NgoPrototype
         public readonly NetworkVariable<Vector3> AoPosition = new NetworkVariable<Vector3>(Vector3.zero);
         public readonly NetworkVariable<byte> AkaPhase = new NetworkVariable<byte>(0);
         public readonly NetworkVariable<Vector3> AkaPosition = new NetworkVariable<Vector3>(Vector3.zero);
+        public readonly NetworkVariable<byte> PurplePhase = new NetworkVariable<byte>(0);
+        public readonly NetworkVariable<Vector3> PurplePosition = new NetworkVariable<Vector3>(Vector3.zero);
 
         private Vector3 serverMove;
         private float serverYaw;
         private float serverPitch;
         private byte serverFlags;
         private float lastMovementAt = -10f;
-        private float lastActionAt = -10f;
+        // Per-ability throttle: simultaneous distinct Q/E/F/C input is legal locally.
+        private readonly float[] lastActionAt = { -10f, -10f, -10f, -10f, -10f };
+        private float lastStepAt = -10f;
+        private bool pendingServerStep;
         private float nextInputAt;
-        private GameObject blueProxy;
-        private GameObject redProxy;
+        private DuelNgoOrbProxy blueProxy;
+        private DuelNgoOrbProxy redProxy;
+        private DuelNgoOrbProxy purpleProxy;
 
-        private const byte Ascend = 1, Descend = 2, Step = 4;
+        private const byte Ascend = 1, Descend = 2;
 
         public override void OnNetworkSpawn()
         {
@@ -83,13 +94,28 @@ namespace JujutsuDuel.NgoPrototype
             {
                 DuelNgoCamera.AttachTo(this);
             }
+
+            if (!IsServer)
+            {
+                HealthPoints.OnValueChanged += OnProxyHealthChanged;
+            }
         }
 
         public override void OnNetworkDespawn()
         {
-            if (blueProxy != null) Destroy(blueProxy);
-            if (redProxy != null) Destroy(redProxy);
+            HealthPoints.OnValueChanged -= OnProxyHealthChanged;
+            blueProxy?.Dispose();
+            redProxy?.Dispose();
+            purpleProxy?.Dispose();
+            blueProxy = redProxy = purpleProxy = null;
             base.OnNetworkDespawn();
+        }
+
+        private void OnProxyHealthChanged(int previous, int next)
+        {
+            if (next >= previous) return;
+            var hitMotion = GetComponentInChildren<SukunaHitMotion>(true);
+            if (hitMotion != null) hitMotion.PlayNetworkHit();
         }
 
         private void DisableProxySimulation()
@@ -124,6 +150,10 @@ namespace JujutsuDuel.NgoPrototype
             {
                 CollectLocalInput();
             }
+        }
+
+        private void LateUpdate()
+        {
             if (IsSpawned && IsClient && !IsServer)
             {
                 RefreshProxyOrbs();
@@ -138,6 +168,7 @@ namespace JujutsuDuel.NgoPrototype
             }
             if (Health == null || Health.IsDefeated || Health.ActionsLocked || Motor == null)
             {
+                pendingServerStep = false;
                 RefreshAuthoritativeState();
                 return;
             }
@@ -155,9 +186,12 @@ namespace JujutsuDuel.NgoPrototype
                 // The local X-to-blue dash is intentionally excluded from this first test.
                 // We must not fabricate a different ability in the network adapter.
             }
+            // Consume a reliable Sukuna step exactly once on the authoritative tick.
+            bool step = pendingServerStep;
+            pendingServerStep = false;
             Motor.TickAerial(serverMove, aim, Time.fixedDeltaTime,
                 (serverFlags & Ascend) != 0,
-                (serverFlags & Step) != 0,
+                step,
                 (serverFlags & Descend) != 0, orbTarget);
             RefreshAuthoritativeState();
         }
@@ -186,9 +220,13 @@ namespace JujutsuDuel.NgoPrototype
 
             byte flags = 0;
             if (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed) flags |= Descend;
-            else if (keyboard.spaceKey.isPressed)
+            else if (Gojo && keyboard.spaceKey.isPressed) flags |= Ascend;
+
+            // Unlike 30 Hz replaceable movement, Sukuna's one-frame air step
+            // must use a reliable edge-triggered command, not a sampled flag.
+            if (!Gojo && keyboard.spaceKey.wasPressedThisFrame)
             {
-                flags |= Gojo ? Ascend : (keyboard.spaceKey.wasPressedThisFrame ? Step : (byte)0);
+                SubmitStepRpc();
             }
 
             if (Time.unscaledTime >= nextInputAt)
@@ -225,10 +263,22 @@ namespace JujutsuDuel.NgoPrototype
                 new Vector3(horizontalMove.x, 0f, horizontalMove.y), 1f);
             serverYaw = Mathf.Repeat(yaw + 180f, 360f) - 180f;
             serverPitch = Mathf.Clamp(pitch, -80f, 80f);
-            serverFlags = (byte)(flags & (Ascend | Descend | Step));
-            if (Gojo) serverFlags = (byte)(serverFlags & ~Step);
-            else serverFlags = (byte)(serverFlags & ~Ascend);
+            serverFlags = (byte)(flags & (Ascend | Descend));
+            if (!Gojo) serverFlags = (byte)(serverFlags & ~Ascend);
             lastMovementAt = Time.unscaledTime;
+        }
+
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
+        private void SubmitStepRpc(RpcParams context = default)
+        {
+            if (!IsServer || Gojo || context.Receive.SenderClientId != OwnerClientId ||
+                Motor == null || Health == null || Health.IsDefeated || Health.ActionsLocked ||
+                Time.unscaledTime - lastStepAt < .10f)
+            {
+                return;
+            }
+            lastStepAt = Time.unscaledTime;
+            pendingServerStep = true;
         }
 
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
@@ -237,19 +287,20 @@ namespace JujutsuDuel.NgoPrototype
             if (!IsServer || context.Receive.SenderClientId != OwnerClientId ||
                 !Finite(yaw) || !Finite(pitch) || ability > 4 ||
                 Health == null || Health.IsDefeated || Health.ActionsLocked ||
-                Time.unscaledTime - lastActionAt < .08f)
+                Time.unscaledTime - lastActionAt[ability] < .08f)
             {
                 return;
             }
 
-            lastActionAt = Time.unscaledTime;
+            lastActionAt[ability] = Time.unscaledTime;
             // Aim is bounded but range/damage/cooldowns remain determined by
             // the original local game components on the server.
             Vector3 aim = AimPoint(Mathf.Repeat(yaw + 180f, 360f) - 180f,
                 Mathf.Clamp(pitch, -80f, 80f));
             if (ability == 4)
             {
-                if (Punch != null) Punch.TryPunch();
+                if (Punch != null && Punch.TryPunch())
+                    PresentPunchRpc();
                 return;
             }
             if (Gojo)
@@ -264,6 +315,16 @@ namespace JujutsuDuel.NgoPrototype
                 if (ability == 0 && Dismantle != null) Dismantle.TryFire(aim, true);
                 else if (ability == 1 && Cleave != null) Cleave.TryCleave();
                 else if (ability == 3 && Amplification != null) Amplification.TryToggle();
+            }
+        }
+
+        [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Reliable)]
+        private void PresentPunchRpc()
+        {
+            // Presentation only. The hit and resource cost were resolved on the server.
+            foreach (var presenter in GetComponentsInChildren<GojoMotionPresenter>(true))
+            {
+                if (presenter.isActiveAndEnabled) presenter.PlayOnlinePunch();
             }
         }
 
@@ -285,6 +346,17 @@ namespace JujutsuDuel.NgoPrototype
 
             ReadOrb(Ao, AoPhase, AoPosition);
             ReadOrb(Aka, AkaPhase, AkaPosition);
+            ReadFusion(Fusion, PurplePhase, PurplePosition);
+        }
+
+        private static void ReadFusion(MurasakiSpell fusion, NetworkVariable<byte> phase,
+            NetworkVariable<Vector3> position)
+        {
+            byte next = fusion != null ? (byte)fusion.State : (byte)0;
+            if (phase.Value != next) phase.Value = next;
+            SpellOrb orb = fusion != null ? fusion.ActiveOrb : null;
+            if (orb != null && Vector3.Distance(position.Value, orb.transform.position) >= .035f)
+                position.Value = orb.transform.position;
         }
 
         private static void ReadOrb(HeldSpell spell, NetworkVariable<byte> phase, NetworkVariable<Vector3> position)
@@ -298,30 +370,17 @@ namespace JujutsuDuel.NgoPrototype
 
         private void RefreshProxyOrbs()
         {
-            ShowOrb(ref blueProxy, AoPhase.Value != 0, AoPosition.Value, Color.cyan);
-            ShowOrb(ref redProxy, AkaPhase.Value != 0, AkaPosition.Value, Color.red);
-        }
+            if (!Gojo) return;
+            if (AoPhase.Value != (byte)SpellState.Empty && blueProxy == null)
+                blueProxy = new DuelNgoOrbProxy(AoVisualSource, "Ao", Color.cyan, true);
+            if (AkaPhase.Value != (byte)SpellState.Empty && redProxy == null)
+                redProxy = new DuelNgoOrbProxy(AkaVisualSource, "Aka", Color.red, false);
+            if (PurplePhase.Value != (byte)SpellState.Empty && purpleProxy == null)
+                purpleProxy = new DuelNgoOrbProxy(PurpleVisualSource, "Murasaki", Color.magenta, false);
 
-        private static void ShowOrb(ref GameObject instance, bool visible, Vector3 position, Color color)
-        {
-            if (!visible)
-            {
-                if (instance != null) instance.SetActive(false);
-                return;
-            }
-
-            if (instance == null)
-            {
-                instance = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                instance.name = "NGO Orb Proxy (visual only)";
-                instance.transform.localScale = Vector3.one * .45f;
-                var collider = instance.GetComponent<Collider>();
-                if (collider != null) Destroy(collider);
-                var renderer = instance.GetComponent<Renderer>();
-                if (renderer != null) renderer.material.color = color;
-            }
-            instance.SetActive(true);
-            instance.transform.position = position;
+            blueProxy?.Render(AoPhase.Value, AoPosition.Value);
+            redProxy?.Render(AkaPhase.Value, AkaPosition.Value);
+            purpleProxy?.Render(PurplePhase.Value, PurplePosition.Value);
         }
 
         private static bool Finite(float value)

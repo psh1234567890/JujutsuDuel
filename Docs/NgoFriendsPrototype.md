@@ -32,6 +32,19 @@ is incompatible with the v8 updater, connection protocol and binary.
   do not run these combat MonoBehaviours and show simplified orb proxies.
 - NetworkTransform handles remote movement presentation; no custom local
   movement prediction/reconciliation has been added in this prototype yet.
+- The new visual-only DuelNgoOrbProxy clones the original Ao/Aka/Murasaki
+  prefabs' **Visual** child (not SpellOrb or Colliders) and renders the
+  network-replicated phase/position. Flight trails, brief launch rings and
+  Ao persistent pull-boundary rings are reconstructed on remote clients.
+  Orb motion and hits remain exclusively server authoritative.
+- Gojo Murasaki phase/position now replicate as separate NetworkVariables.
+  Accepted punches send a cosmetic RPC to existing GojoMotionPresenter, and
+  damage-based health changes can trigger SukunaHitMotion on remote visual rigs.
+  This is partial presentation parity, NOT exact local clip/impact parity.
+- Sukuna's air-step now uses a separate reliable edge-command rather than
+  sampling a short keypress in 30 Hz unreliable movement updates. Action
+  throttling is tracked per ability, so Q+E pressed together no longer
+  silently discard one command merely because of a shared 80 ms gate.
 
 ## Manual preparation and launch
 
@@ -57,8 +70,10 @@ F Gojo fusion, C defense, left-click normal action.
 - Friends-only private LAN trial. No passwords, account authentication,
   anti-abuse protections, relay, NAT traversal or public internet hardening.
   Do not expose the prototype's UDP port to the public internet.
-- Client-side orb proxies are temporary spheres; no fully synchronized
-  original VFX, animation events, domain scenes or summoning effects.
+- Remote orbs use original meshes/materials when their prefab Visual children
+  are present, but trail/ring timing is approximate (network snapshots).
+  There is still no full sync of every original VFX, animation event,
+  domain scene, summon or Sukuna projectile/impact presentation.
 - Original local scripts may depend on scene-specific references,
   animation events and timings. Their network behavior requires actual
   in-game testing; successful compilation is NOT proof of ability parity.
@@ -70,14 +85,18 @@ F Gojo fusion, C defense, left-click normal action.
 
 ## Verification checklist
 
-[ ] NUnit / Unity compilation and Windows standalone build
-[ ] Host and second client connect with independent network player objects
-[ ] Both clients can move and see each other's server-authoritative state
-[ ] Gojo Q (create) then Q (launch) applies the SAME local Ao mechanics
+[x] Unity 6000.5.5f1 source compilation and isolated Windows standalone build
+[x] Automated 8-process join and replication smoke: 8 clients accepted,
+    ninth rejected, every remote peer sees all 8 NetworkObjects; 2026-11-08
+    log Logs/NgoSmoke/20261108-164303 (generated from the validated new build)
+[x] Earlier NGO build connected on two real PCs (user confirmed basic play);
+    this NEW visual/punch/step build still requires its own two-PC playtest
+[ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
+[ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host
-[ ] Eight clients connected, ninth rejected, disconnected slot reused
-[ ] Actual two-PC LAN test (not just multiple processes on one desktop)
-[ ] Camera/animation/VFX, latency, stress and bandwidth tests
+[ ] Disconnected slot reused; reconnect and combat stress in real-world session
+[ ] New version actual two-PC LAN combat and camera/animation/VFX review
+[ ] 8 active combatants latency, CPU, stress and upload bandwidth tests
 [ ] Do not touch the four pre-existing dirty ProjectSettings files
 
 Do not merge this branch into main or replace v8 Release until the tests

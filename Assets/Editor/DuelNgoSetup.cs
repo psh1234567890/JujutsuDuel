@@ -119,11 +119,22 @@ namespace JujutsuDuel.EditorTools
             fighter.Cleave = serializedReader.FindProperty("cleaveAttack").objectReferenceValue as CleaveAttack;
             fighter.Infinity = serializedReader.FindProperty("infinityDefense").objectReferenceValue as InfinityDefense;
             fighter.Amplification = serializedReader.FindProperty("domainAmplification").objectReferenceValue as DomainAmplification;
+            fighter.AoVisualSource = OriginalOrbPrefab(fighter.Ao);
+            fighter.AkaVisualSource = OriginalOrbPrefab(fighter.Aka);
+            if (fighter.Fusion != null)
+            {
+                fighter.PurpleVisualSource = new SerializedObject(fighter.Fusion)
+                    .FindProperty("orbPrefab").objectReferenceValue as SpellOrb;
+            }
 
             if (fighter.Motor == null || fighter.Health == null || fighter.Energy == null ||
                 fighter.Punch == null || (gojo && (fighter.Ao == null || fighter.Aka == null)) ||
                 (!gojo && (fighter.Cleave == null || fighter.Dismantle == null)))
                 throw new InvalidOperationException(sourceScene + " lacked required combat dependencies.");
+
+            if (gojo && (fighter.AoVisualSource == null || fighter.AkaVisualSource == null ||
+                fighter.PurpleVisualSource == null))
+                throw new InvalidOperationException(sourceScene + " lacks original orb visual prefabs.");
 
             // RequireComponent on DuelNgoFighter auto-adds these networking components.
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(copy, output, out bool ok);
@@ -131,6 +142,12 @@ namespace JujutsuDuel.EditorTools
             if (!ok || prefab == null) throw new InvalidOperationException("Prefab creation failed: " + output);
             Debug.Log("[NGO LAN] Exported " + output);
             return prefab;
+        }
+
+        private static SpellOrb OriginalOrbPrefab(HeldSpell spell)
+        {
+            return spell == null ? null : new SerializedObject(spell)
+                .FindProperty("orbPrefab").objectReferenceValue as SpellOrb;
         }
 
         private static GameObject MakeBox(string name, Vector3 position, Vector3 scale, Color tint)
