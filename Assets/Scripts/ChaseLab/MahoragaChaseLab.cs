@@ -14,8 +14,12 @@ namespace JujutsuDuel.ChaseLab
         [SerializeField] private GameObject gojoModel;
         [SerializeField] private AnimationClip gojoIdle;
         [SerializeField] private Material gojoMaterial;
+        [SerializeField] private Material wallMaterial;
+        [SerializeField] private Material overheadMaterial;
 
-        private ChaseGrid grid;
+        private ChaseGrid[] grids;
+        private GameObject obstacleRoot;
+        private int visibleScenario = -1;
         private ChaseTrial trial;
         private Transform hunter;
         private Transform target;
@@ -29,31 +33,33 @@ namespace JujutsuDuel.ChaseLab
         private Vector3 previousHunter;
         private Vector3 previousTarget;
         private string status = "Select a scenario and algorithm.";
-        private readonly Button[] scenarioButtons = new Button[ChaseTrial.Scenarios.Length];
-        private readonly Button[] algorithmButtons = new Button[ChaseTrial.Algorithms.Length];
+        private readonly Button[] scenarioButtons = new Button[ChaseArena.All.Length];
+        private readonly Button[] algorithmButtons = new Button[ChaseTrial.Modes.Length];
         private Button playButton;
         private Button saveButton;
         private Button stopButton;
         private Text readout;
         private Font uiFont;
 
-        public void Configure(GameObject mahoraga, GameObject gojo, AnimationClip idle, Material material)
+        public void Configure(GameObject mahoraga, GameObject gojo, AnimationClip idle, Material material, Material wall, Material overhead)
         {
             mahoragaPrefab = mahoraga;
             gojoModel = gojo;
             gojoIdle = idle;
             gojoMaterial = material;
+            wallMaterial = wall;
+            overheadMaterial = overhead;
         }
 
-        public static ChaseGrid Grid(GameObject prefab)
+        public static ChaseGrid[] BuildGrids(GameObject prefab)
         {
             CharacterController body = prefab.GetComponent<CharacterController>();
-            return new ChaseGrid(body.radius, body.height);
+            return Array.ConvertAll(ChaseArena.All, arena => new ChaseGrid(arena, body.radius, body.height));
         }
 
         private void Start()
         {
-            grid = Grid(mahoragaPrefab);
+            grids = BuildGrids(mahoragaPrefab);
             hunter = MakeVisual(mahoragaPrefab, "Mahoraga");
             target = MakeVisual(gojoModel, "Gojo");
             var tail = hunter.GetComponentInChildren<MahoragaTailShapeController>();
@@ -107,15 +113,39 @@ namespace JujutsuDuel.ChaseLab
 
         private void ResetTrial()
         {
-            trial = new ChaseTrial(grid, scenario, (ChaseAlgorithm)algorithm);
+            ChaseArena arena = ChaseArena.All[scenario];
+            if (visibleScenario != scenario) ShowArena(arena);
+            trial = new ChaseTrial(grids[scenario], arena, algorithm);
             phase = 0f;
-            previousHunter = hunter.position = ChaseGrid.Position(trial.Hunter);
+            previousHunter = hunter.position = trial.Hunter;
             previousTarget = target.position = ChaseGrid.Position(trial.Target);
             targetPath.positionCount = trial.TargetRoute.Count;
             for (int i = 0; i < trial.TargetRoute.Count; i++)
                 targetPath.SetPosition(i, ChaseGrid.Position(trial.TargetRoute[i]) + Vector3.up * 0.32f);
             DrawPath();
             RefreshControls();
+        }
+
+        private void ShowArena(ChaseArena arena)
+        {
+            if (obstacleRoot != null)
+            {
+                obstacleRoot.SetActive(false);
+                Destroy(obstacleRoot);
+            }
+            obstacleRoot = new GameObject(arena.Name + " geometry");
+            obstacleRoot.transform.SetParent(transform);
+            for (int i = 0; i < arena.Obstacles.Length; i++)
+            {
+                Bounds box = arena.Obstacles[i];
+                GameObject obstacle = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                obstacle.name = box.min.y > 0 ? "Overhead obstacle" : "Wall";
+                obstacle.transform.SetParent(obstacleRoot.transform);
+                obstacle.transform.position = box.center;
+                obstacle.transform.localScale = box.size;
+                obstacle.GetComponent<Renderer>().sharedMaterial = box.min.y > 0 ? overheadMaterial : wallMaterial;
+            }
+            visibleScenario = scenario;
         }
 
         private void Update()
@@ -125,12 +155,12 @@ namespace JujutsuDuel.ChaseLab
             while (phase >= ChaseTrial.StepSeconds && !trial.Finished)
             {
                 phase -= ChaseTrial.StepSeconds;
-                previousHunter = ChaseGrid.Position(trial.Hunter);
+                previousHunter = trial.Hunter;
                 previousTarget = ChaseGrid.Position(trial.Target);
                 trial.Advance();
                 DrawPath();
             }
-            Vector3 hunterPosition = ChaseGrid.Position(trial.Hunter);
+            Vector3 hunterPosition = trial.Hunter;
             Vector3 targetPosition = ChaseGrid.Position(trial.Target);
             float progress = trial.Finished ? 1f : phase / ChaseTrial.StepSeconds;
             ShowMove(hunter, previousHunter, hunterPosition, progress);
@@ -152,6 +182,15 @@ namespace JujutsuDuel.ChaseLab
 
         private void DrawPath()
         {
+            Vector3 lift = Vector3.up * 0.18f;
+            if (trial.HasDirectPath)
+            {
+                path.positionCount = 2;
+                path.SetPosition(0, trial.Hunter + lift);
+                path.SetPosition(1, ChaseGrid.Position(trial.Target) + lift);
+                return;
+            }
+
             if (trial.Route.Count == 0)
             {
                 path.positionCount = 0;
@@ -159,7 +198,7 @@ namespace JujutsuDuel.ChaseLab
             }
             int remaining = trial.Route.Count - trial.RouteIndex;
             path.positionCount = remaining + 1;
-            path.SetPosition(0, ChaseGrid.Position(trial.Hunter) + Vector3.up * 0.18f);
+            path.SetPosition(0, trial.Hunter + Vector3.up * 0.18f);
             for (int i = 0; i < remaining; i++)
                 path.SetPosition(i + 1, ChaseGrid.Position(trial.Route[trial.RouteIndex + i]) + Vector3.up * 0.18f);
         }
@@ -195,7 +234,7 @@ namespace JujutsuDuel.ChaseLab
             for (int i = 0; i < scenarioButtons.Length; i++)
             {
                 int index = i;
-                scenarioButtons[i] = Control(panel.transform, ChaseTrial.Scenarios[i], () =>
+                scenarioButtons[i] = Control(panel.transform, ChaseArena.All[i].Name, () =>
                 {
                     scenario = index;
                     status = "Scenario selected.";
@@ -206,7 +245,7 @@ namespace JujutsuDuel.ChaseLab
             for (int i = 0; i < algorithmButtons.Length; i++)
             {
                 int index = i;
-                algorithmButtons[i] = Control(panel.transform, ChaseTrial.Algorithms[i], () =>
+                algorithmButtons[i] = Control(panel.transform, ChaseTrial.Modes[i], () =>
                 {
                     algorithm = index;
                     status = "Algorithm selected.";
@@ -225,7 +264,7 @@ namespace JujutsuDuel.ChaseLab
                 status = "Stopped.";
                 RefreshControls();
             });
-            saveButton = Control(panel.transform, "Run all 9 and save CSV", SaveMatrix);
+            saveButton = Control(panel.transform, "Run 84 trials and save CSV", SaveMatrix);
             Label(panel.transform, "Cyan  Mahoraga   /   Amber  Gojo", 14, 24);
             readout = Label(panel.transform, "", 14, 230);
         }
@@ -267,10 +306,12 @@ namespace JujutsuDuel.ChaseLab
                 StyleChoice(algorithmButtons[i], i == algorithm);
             playButton.interactable = saveButton.interactable = !running;
             stopButton.interactable = running;
-            readout.text = $"Time {trial.ElapsedSeconds:F2}s   Searches {trial.Searches}\n"
-                + $"Expanded {trial.Expanded}   Reused {trial.Reused}\n"
-                + $"Last route {trial.LastCost} cells   Travel {trial.TravelCells}m\n"
-                + $"Search {trial.TotalMs:F3}ms   Max {trial.MaxMs:F3}ms\n\n"
+            string motion = trial.HasDirectPath ? "Direct" : algorithm == ChaseTrial.DirectOnly ? "Direct obstructed" : "Detour";
+            readout.text = $"Time {trial.ElapsedSeconds:F2}s   {motion}\n"
+                + $"Direct {trial.DirectSteps}   Detour {trial.DetourSteps}   Stalled {trial.StalledSteps}\n"
+                + $"Searches {trial.Searches}   Expanded {trial.Expanded}\n"
+                + $"Reused {trial.Reused}   Travel {trial.TravelMeters:F1}m\n"
+                + $"Search {trial.TotalSearchMs:F3}ms   Update {trial.TotalUpdateMs:F3}ms\n\n"
                 + status;
         }
 
@@ -287,7 +328,8 @@ namespace JujutsuDuel.ChaseLab
                 string folder = Application.isEditor
                     ? Path.Combine(Directory.GetCurrentDirectory(), "Logs", "MahoragaChaseLab")
                     : Path.Combine(Application.persistentDataPath, "MahoragaChaseLab");
-                status = "CSV saved\n" + Path.GetFileName(ChaseTrial.RunMatrix(grid, folder));
+                var results = ChaseTrial.RunMatrix(grids, folder);
+                status = "CSV saved\n" + Path.GetFileName(results.Pursuits) + "\n" + Path.GetFileName(results.Matched);
             }
             catch (Exception error)
             {

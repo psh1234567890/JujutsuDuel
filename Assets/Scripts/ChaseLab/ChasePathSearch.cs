@@ -14,17 +14,11 @@ namespace JujutsuDuel.ChaseLab
     // The integer coordinates describe the foot position of the moving agent.
     public sealed class ChaseGrid
     {
-        public const int Width = 24;
-        public const int Height = 7;
-        public const int Depth = 20;
+        public const int Width = 36;
+        public const int Height = 11;
+        public const int Depth = 28;
         public const int Count = Width * Height * Depth;
         public const float FootOffset = 0.03f;
-
-        public static readonly Bounds[] Obstacles =
-        {
-            new Bounds(new Vector3(11.5f, 1.35f, 9.5f), new Vector3(1f, 2.7f, 10f)),
-            new Bounds(new Vector3(18.5f, 4.7f, 10f), new Vector3(5f, 1f, 6f))
-        };
 
         private static readonly Vector3Int[] Directions =
         {
@@ -33,46 +27,90 @@ namespace JujutsuDuel.ChaseLab
         };
 
         public readonly int[][] Neighbors = new int[Count][];
+        private readonly Bounds[] blocked;
+        private readonly bool[] open = new bool[Count];
 
-        public ChaseGrid(float bodyRadius, float bodyHeight)
+        public ChaseGrid(ChaseArena arena, float bodyRadius, float bodyHeight)
         {
-            var open = new bool[Count];
-            for (int id = 0; id < Count; id++)
+            blocked = new Bounds[arena.Obstacles.Length];
+            for (int i = 0; i < blocked.Length; i++)
             {
-                Vector3Int cell = Cell(id);
-                open[id] = cell.x >= 1 && cell.x < Width - 1 && cell.z >= 1 && cell.z < Depth - 1
-                    && HasClearance(cell, bodyRadius, bodyHeight);
+                // Sweep a conservative body box by expanding obstacles around the foot point.
+                const float margin = 0.01f;
+                Bounds box = arena.Obstacles[i];
+                blocked[i].SetMinMax(
+                    box.min - new Vector3(bodyRadius + margin, bodyHeight + margin, bodyRadius + margin),
+                    box.max + new Vector3(bodyRadius + margin, margin, bodyRadius + margin));
             }
 
             for (int id = 0; id < Count; id++)
             {
-                var adjacent = new List<int>(6);
-                if (open[id])
+                Vector3Int cell = Cell(id);
+                Vector3 position = Position(id);
+                open[id] = cell.x >= 1 && cell.x < Width - 1 && cell.z >= 1 && cell.z < Depth - 1
+                    && CanTraverse(position, position);
+            }
+
+            for (int id = 0; id < Count; id++)
+            {
+                if (!open[id])
                 {
-                    Vector3Int cell = Cell(id);
-                    foreach (Vector3Int direction in Directions)
-                    {
-                        Vector3Int other = cell + direction;
-                        if (other.x < 0 || other.x >= Width || other.y < 0 || other.y >= Height
-                            || other.z < 0 || other.z >= Depth) continue;
-                        int neighbor = Id(other);
-                        if (open[neighbor]) adjacent.Add(neighbor);
-                    }
+                    Neighbors[id] = Array.Empty<int>();
+                    continue;
+                }
+
+                var adjacent = new List<int>(6);
+                Vector3Int cell = Cell(id);
+                foreach (Vector3Int direction in Directions)
+                {
+                    Vector3Int other = cell + direction;
+                    if (other.x < 0 || other.x >= Width || other.y < 0 || other.y >= Height
+                        || other.z < 0 || other.z >= Depth) continue;
+                    int neighbor = Id(other);
+                    if (open[neighbor] && CanTraverse(Position(id), Position(neighbor))) adjacent.Add(neighbor);
                 }
                 Neighbors[id] = adjacent.ToArray();
             }
         }
 
-        private static bool HasClearance(Vector3 foot, float radius, float height)
+        public bool CanTraverse(Vector3 from, Vector3 to)
         {
-            foreach (Bounds box in Obstacles)
+            if (blocked.Length == 0) return true;
+            Vector3 delta = to - from;
+            float distance = delta.magnitude;
+            var ray = new Ray(from, delta);
+            foreach (Bounds box in blocked)
             {
-                if (foot.x + radius > box.min.x && foot.x - radius < box.max.x
-                    && foot.z + radius > box.min.z && foot.z - radius < box.max.z
-                    && foot.y + FootOffset + height > box.min.y && foot.y + FootOffset < box.max.y)
-                    return false;
+                if (box.Contains(from) || box.Contains(to)) return false;
+                if (distance > 0f && box.IntersectRay(ray, out float hit) && hit <= distance) return false;
             }
             return true;
+        }
+
+        public int Anchor(Vector3 position)
+        {
+            Vector3Int center = Vector3Int.RoundToInt(position - Vector3.up * FootOffset);
+            float bestDistance = float.PositiveInfinity;
+            int best = -1;
+            for (int y = Math.Max(0, center.y - 1); y <= Math.Min(Height - 1, center.y + 1); y++)
+            for (int z = Math.Max(1, center.z - 1); z <= Math.Min(Depth - 2, center.z + 1); z++)
+            for (int x = Math.Max(1, center.x - 1); x <= Math.Min(Width - 2, center.x + 1); x++)
+                Check(Id(new Vector3Int(x, y, z)));
+            if (best >= 0) return best;
+
+            for (int id = 0; id < Count; id++) Check(id);
+            if (best < 0) throw new InvalidOperationException("No visible route anchor for the hunter.");
+            return best;
+
+            void Check(int id)
+            {
+                if (Neighbors[id].Length == 0) return;
+                Vector3 point = Position(id);
+                float distance = (point - position).sqrMagnitude;
+                if (distance >= bestDistance || !CanTraverse(position, point)) return;
+                bestDistance = distance;
+                best = id;
+            }
         }
 
         public static int Id(Vector3Int cell) => (cell.y * Depth + cell.z) * Width + cell.x;

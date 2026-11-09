@@ -32,26 +32,31 @@ namespace JujutsuDuel.EditorTools
             AnimationClip idle = AssetDatabase.LoadAllAssetsAtPath(GojoAnimationSetup.ModelPath)
                 .OfType<AnimationClip>().FirstOrDefault(clip => !clip.name.StartsWith("__preview__", StringComparison.Ordinal));
 
-            ChaseGrid grid = MahoragaChaseLab.Grid(mahoraga);
-            VerifySearches(grid);
-            string resultPath = ChaseTrial.RunMatrix(grid, Results);
+            ChaseGrid[] grids = MahoragaChaseLab.BuildGrids(mahoraga);
+            for (int scenario = 0; scenario < grids.Length; scenario++)
+            {
+                VerifySearches(grids[scenario]);
+                VerifyPursuit(grids[scenario], scenario);
+            }
+            var results = ChaseTrial.RunMatrix(grids, Results);
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var lab = new GameObject("Mahoraga Chase Lab").AddComponent<MahoragaChaseLab>();
-            lab.Configure(mahoraga, gojo, idle, gojoMaterial);
+
 
             var floorColor = Surface("Lab Floor", new Color(0.15f, 0.19f, 0.23f));
             var wallColor = Surface("Lab Wall", new Color(0.33f, 0.44f, 0.57f));
             var airColor = Surface("Lab Air Obstacle", new Color(0.58f, 0.25f, 0.13f));
-            Block("Arena floor", new Bounds(new Vector3(11.5f, -0.25f, 9.5f), new Vector3(24, 0.5f, 20)), floorColor);
-            Block("Low wall", ChaseGrid.Obstacles[0], wallColor);
-            Block("Elevated obstacle", ChaseGrid.Obstacles[1], airColor);
+            lab.Configure(mahoraga, gojo, idle, gojoMaterial, wallColor, airColor);
+            Block("Arena floor", new Bounds(
+                new Vector3((ChaseGrid.Width - 1) / 2f, -0.25f, (ChaseGrid.Depth - 1) / 2f),
+                new Vector3(ChaseGrid.Width, 0.5f, ChaseGrid.Depth)), floorColor);
 
             var camera = new GameObject("Arena Camera").AddComponent<Camera>();
-            camera.transform.position = new Vector3(33f, 25f, -23f);
-            camera.transform.LookAt(new Vector3(11.5f, 1.8f, 9.5f));
+            camera.transform.position = new Vector3(53f, 45f, -37f);
+            camera.transform.LookAt(new Vector3(17.5f, 4f, 13.5f));
             camera.orthographic = true;
-            camera.orthographicSize = 12.8f;
+            camera.orthographicSize = 20.5f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.055f, 0.07f, 0.09f);
             camera.rect = new Rect(0.24f, 0f, 0.76f, 1f);
@@ -63,7 +68,7 @@ namespace JujutsuDuel.EditorTools
             RenderSettings.ambientLight = new Color(0.58f, 0.61f, 0.66f);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new IOException("Failed to save the chase lab scene.");
-            Debug.Log("CHASE_LAB_READY " + resultPath);
+            Debug.Log($"CHASE_LAB_READY {results.Pursuits} | {results.Matched}");
         }
 
         private static Material Surface(string name, Color color)
@@ -86,6 +91,35 @@ namespace JujutsuDuel.EditorTools
             block.transform.position = bounds.center;
             block.transform.localScale = bounds.size;
             block.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
+        private static void VerifyPursuit(ChaseGrid grid, int scenario)
+        {
+            ChaseArena arena = ChaseArena.All[scenario];
+            bool openArena = arena.Obstacles.Length == 0;
+            for (int mode = 0; mode < ChaseTrial.Modes.Length; mode++)
+            {
+                var trial = new ChaseTrial(grid, arena, mode);
+                while (!trial.Finished)
+                {
+                    Vector3 before = trial.Hunter;
+                    trial.Advance();
+                    if (Vector3.Distance(before, trial.Hunter) > 1.0001f || !grid.CanTraverse(before, trial.Hunter))
+                        throw new InvalidOperationException($"Illegal motion in {arena.Name}.");
+                }
+
+                bool control = mode == ChaseTrial.DirectOnly;
+                if (trial.Captured != (openArena || !control)
+                    || trial.DirectSteps + trial.DetourSteps + trial.StalledSteps != trial.StepNumber
+                    || (openArena && (trial.Searches != 0 || trial.BlockedSteps != 0))
+                    || (!openArena && (trial.BlockedSteps == 0 || (!control && trial.DetourSteps == 0))))
+                    throw new InvalidOperationException($"Unexpected {arena.Name} / {ChaseTrial.Modes[mode]} result. "
+                        + $"Approached={trial.Captured} time={trial.ElapsedSeconds:F2}s searches={trial.Searches} "
+                        + $"blocked={trial.BlockedSteps} detour={trial.DetourSteps} stalled={trial.StalledSteps} position={trial.Hunter}.");
+
+                Debug.Log($"CHASE_TRIAL_VERIFIED {arena.Name} / {ChaseTrial.Modes[mode]} "
+                    + $"approached={trial.Captured} time={trial.ElapsedSeconds:F2}s blocked={trial.BlockedSteps} searches={trial.Searches}");
+            }
         }
 
         private static void VerifySearches(ChaseGrid grid)
