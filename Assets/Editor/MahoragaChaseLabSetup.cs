@@ -15,6 +15,7 @@ namespace JujutsuDuel.EditorTools
     {
         private const string ScenePath = "Assets/Scenes/MahoragaChaseLab.unity";
         private const string Results = "Logs/MahoragaChaseLab";
+        private const string UiFontPath = "Assets/Fonts/Korean/NotoSansKR-Regular.ttf";
         private const string PrefabPath = "Assets/Art/Characters/MahoragaCombat/Mahoraga.prefab";
 
         [MenuItem("Tools/JujutsuDuel/Mahoraga Chase Lab/Create scene and verify")]
@@ -27,8 +28,9 @@ namespace JujutsuDuel.EditorTools
             GameObject mahoraga = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             GameObject gojo = AssetDatabase.LoadAssetAtPath<GameObject>(GojoAnimationSetup.ModelPath);
             Material gojoMaterial = AssetDatabase.LoadAssetAtPath<Material>(GojoAnimationSetup.Folder + "/Gojo_Lit.mat");
-            if (mahoraga == null || gojo == null || gojoMaterial == null)
-                throw new InvalidOperationException("Missing the existing Mahoraga or Gojo asset.");
+            Font uiFont = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+            if (mahoraga == null || gojo == null || gojoMaterial == null || uiFont == null)
+                throw new InvalidOperationException("Missing an existing character asset or Korean font.");
             AnimationClip idle = AssetDatabase.LoadAllAssetsAtPath(GojoAnimationSetup.ModelPath)
                 .OfType<AnimationClip>().FirstOrDefault(clip => !clip.name.StartsWith("__preview__", StringComparison.Ordinal));
 
@@ -47,7 +49,7 @@ namespace JujutsuDuel.EditorTools
             var floorColor = Surface("Lab Floor", new Color(0.15f, 0.19f, 0.23f));
             var wallColor = Surface("Lab Wall", new Color(0.33f, 0.44f, 0.57f));
             var airColor = Surface("Lab Air Obstacle", new Color(0.58f, 0.25f, 0.13f));
-            lab.Configure(mahoraga, gojo, idle, gojoMaterial, wallColor, airColor);
+            lab.Configure(mahoraga, gojo, idle, gojoMaterial, wallColor, airColor, uiFont);
             Block("Arena floor", new Bounds(
                 new Vector3((ChaseGrid.Width - 1) / 2f, -0.25f, (ChaseGrid.Depth - 1) / 2f),
                 new Vector3(ChaseGrid.Width, 0.5f, ChaseGrid.Depth)), floorColor);

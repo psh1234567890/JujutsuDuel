@@ -154,6 +154,7 @@ MonoBehaviour:
   gojoMaterial: {fileID: 2100000, guid: 9d9dabfa2f7b9bc4a991f7b070c47462, type: 2}
   wallMaterial: {fileID: 2100000, guid: bd9176258c033624eb024579a8f51746, type: 2}
   overheadMaterial: {fileID: 2100000, guid: f8f866f98c9e8b844b2dfb051a14ec93, type: 2}
+  uiFont: {fileID: 12800000, guid: d0bbc4c8cda6de34cbe06dba2d50f224, type: 3}
 --- !u!4 &213771284
 Transform:
   m_ObjectHideFlags: 0
@@ -179,6 +180,7 @@ GameObject:
   m_Component:
   - component: {fileID: 251224563}
   - component: {fileID: 251224562}
+  - component: {fileID: 251224564}
   m_Layer: 0
   m_Name: Key light
   m_TagString: Untagged
@@ -266,6 +268,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &251224564
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 251224561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &442497719
 GameObject:
   m_ObjectHideFlags: 0

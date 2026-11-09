@@ -10,12 +10,16 @@ namespace JujutsuDuel.ChaseLab
 {
     public sealed class MahoragaChaseLab : MonoBehaviour
     {
+        private static readonly string[] ArenaLabels = { "열린 공간", "낮은 천장이 걸친 벽", "공중 통로" };
+        private static readonly string[] ModeLabels = { "Dijkstra", "A*", "MT-D* Lite (고정 격자)", "직진만 (대조군)" };
+
         [SerializeField] private GameObject mahoragaPrefab;
         [SerializeField] private GameObject gojoModel;
         [SerializeField] private AnimationClip gojoIdle;
         [SerializeField] private Material gojoMaterial;
         [SerializeField] private Material wallMaterial;
         [SerializeField] private Material overheadMaterial;
+        [SerializeField] private Font uiFont;
 
         private ChaseGrid[] grids;
         private GameObject obstacleRoot;
@@ -32,16 +36,15 @@ namespace JujutsuDuel.ChaseLab
         private float phase;
         private Vector3 previousHunter;
         private Vector3 previousTarget;
-        private string status = "Select a scenario and algorithm.";
+        private string status = "실험 맵과 알고리즘을 선택하세요.";
         private readonly Button[] scenarioButtons = new Button[ChaseArena.All.Length];
         private readonly Button[] algorithmButtons = new Button[ChaseTrial.Modes.Length];
         private Button playButton;
         private Button saveButton;
         private Button stopButton;
         private Text readout;
-        private Font uiFont;
 
-        public void Configure(GameObject mahoraga, GameObject gojo, AnimationClip idle, Material material, Material wall, Material overhead)
+        public void Configure(GameObject mahoraga, GameObject gojo, AnimationClip idle, Material material, Material wall, Material overhead, Font font)
         {
             mahoragaPrefab = mahoraga;
             gojoModel = gojo;
@@ -49,6 +52,7 @@ namespace JujutsuDuel.ChaseLab
             gojoMaterial = material;
             wallMaterial = wall;
             overheadMaterial = overhead;
+            uiFont = font;
         }
 
         public static ChaseGrid[] BuildGrids(GameObject prefab)
@@ -168,7 +172,7 @@ namespace JujutsuDuel.ChaseLab
             if (trial.Finished)
             {
                 running = false;
-                status = trial.Captured ? "Approached Gojo." : "Time limit reached.";
+                status = trial.Captured ? "플레이어에게 접근했습니다." : "제한 시간에 도달했습니다.";
             }
             RefreshControls();
         }
@@ -228,44 +232,45 @@ namespace JujutsuDuel.ChaseLab
             layout.spacing = 5f;
             layout.childForceExpandHeight = false;
 
-            uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Label(panel.transform, "Mahoraga Chase Lab", 20, 32);
-            Label(panel.transform, "Scenario", 15, 22);
+            if (uiFont == null)
+                uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Label(panel.transform, "NPC 추적 실험", 20, 32);
+            Label(panel.transform, "실험 맵", 15, 22);
             for (int i = 0; i < scenarioButtons.Length; i++)
             {
                 int index = i;
-                scenarioButtons[i] = Control(panel.transform, ChaseArena.All[i].Name, () =>
+                scenarioButtons[i] = Control(panel.transform, ArenaLabels[i], () =>
                 {
                     scenario = index;
-                    status = "Scenario selected.";
+                    status = "실험 맵을 선택했습니다.";
                     ResetTrial();
                 });
             }
-            Label(panel.transform, "Algorithm", 15, 22);
+            Label(panel.transform, "탐색 알고리즘", 15, 22);
             for (int i = 0; i < algorithmButtons.Length; i++)
             {
                 int index = i;
-                algorithmButtons[i] = Control(panel.transform, ChaseTrial.Modes[i], () =>
+                algorithmButtons[i] = Control(panel.transform, ModeLabels[i], () =>
                 {
                     algorithm = index;
-                    status = "Algorithm selected.";
+                    status = "알고리즘을 선택했습니다.";
                     ResetTrial();
                 });
             }
-            playButton = Control(panel.transform, "Play pursuit", () =>
+            playButton = Control(panel.transform, "추적 시작", () =>
             {
                 running = true;
-                status = "Running...";
+                status = "추적 중";
                 ResetTrial();
             });
-            stopButton = Control(panel.transform, "Stop pursuit", () =>
+            stopButton = Control(panel.transform, "추적 정지", () =>
             {
                 running = false;
-                status = "Stopped.";
+                status = "추적을 정지했습니다.";
                 RefreshControls();
             });
-            saveButton = Control(panel.transform, "Run 84 trials and save CSV", SaveMatrix);
-            Label(panel.transform, "Cyan  Mahoraga   /   Amber  Gojo", 14, 24);
+            saveButton = Control(panel.transform, "84회 실행하고 CSV 저장", SaveMatrix);
+            Label(panel.transform, "하늘색 NPC · 주황색 플레이어", 14, 24);
             readout = Label(panel.transform, "", 14, 230);
         }
 
@@ -306,12 +311,13 @@ namespace JujutsuDuel.ChaseLab
                 StyleChoice(algorithmButtons[i], i == algorithm);
             playButton.interactable = saveButton.interactable = !running;
             stopButton.interactable = running;
-            string motion = trial.HasDirectPath ? "Direct" : algorithm == ChaseTrial.DirectOnly ? "Direct obstructed" : "Detour";
-            readout.text = $"Time {trial.ElapsedSeconds:F2}s   {motion}\n"
-                + $"Direct {trial.DirectSteps}   Detour {trial.DetourSteps}   Stalled {trial.StalledSteps}\n"
-                + $"Searches {trial.Searches}   Expanded {trial.Expanded}\n"
-                + $"Reused {trial.Reused}   Travel {trial.TravelMeters:F1}m\n"
-                + $"Search {trial.TotalSearchMs:F3}ms   Update {trial.TotalUpdateMs:F3}ms\n\n"
+            string motion = trial.HasDirectPath ? "직진" : algorithm == ChaseTrial.DirectOnly ? "직진 막힘" : "우회";
+            readout.text = $"경과 {trial.ElapsedSeconds:F2}초   {motion}\n"
+                + $"직진 {trial.DirectSteps}   우회 {trial.DetourSteps}   정지 {trial.StalledSteps}\n"
+                + $"경로 요청 {trial.Searches}   처리한 칸 {trial.Expanded:N0}\n"
+                + $"재사용한 칸 {trial.Reused:N0}   이동 {trial.TravelMeters:F1}m\n"
+                + $"경로 계산 {trial.TotalSearchMs:F3}ms\n"
+                + $"전체 갱신 {trial.TotalUpdateMs:F3}ms\n\n"
                 + status;
         }
 
@@ -329,11 +335,11 @@ namespace JujutsuDuel.ChaseLab
                     ? Path.Combine(Directory.GetCurrentDirectory(), "Logs", "MahoragaChaseLab")
                     : Path.Combine(Application.persistentDataPath, "MahoragaChaseLab");
                 var results = ChaseTrial.RunMatrix(grids, folder);
-                status = "CSV saved\n" + Path.GetFileName(results.Pursuits) + "\n" + Path.GetFileName(results.Matched);
+                status = "CSV 저장 완료\n" + Path.GetFileName(results.Pursuits) + "\n" + Path.GetFileName(results.Matched);
             }
             catch (Exception error)
             {
-                status = error.Message;
+                status = "CSV를 저장하지 못했습니다.";
                 Debug.LogException(error);
             }
             RefreshControls();
