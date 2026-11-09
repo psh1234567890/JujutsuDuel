@@ -16,7 +16,11 @@ namespace JujutsuDuel.NgoPrototype
             Camera camera = Camera.main;
             if (camera == null) return;
             DuelNgoCamera follow = camera.GetComponent<DuelNgoCamera>();
-            if (follow != null) follow.owner = fighter;
+            if (follow == null) return;
+            follow.owner = fighter;
+            follow.yaw = fighter.transform.eulerAngles.y;
+            follow.elevation = 16f;
+            follow.UpdateView();
         }
 
         private void LateUpdate()
@@ -34,6 +38,11 @@ namespace JujutsuDuel.NgoPrototype
                 elevation = Mathf.Clamp(elevation - delta.y * .16f, -35f, 65f);
             }
 
+            UpdateView();
+        }
+
+        private void UpdateView()
+        {
             Quaternion orientation = Quaternion.Euler(elevation, yaw, 0f);
             Vector3 target = owner.transform.position + Vector3.up * 1.5f;
             transform.position = target - orientation * Vector3.forward * 7f;

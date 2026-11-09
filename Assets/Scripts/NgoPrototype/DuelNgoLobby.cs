@@ -14,6 +14,15 @@ namespace JujutsuDuel.NgoPrototype
     [RequireComponent(typeof(NetworkManager), typeof(UnityTransport))]
     public sealed class DuelNgoLobby : MonoBehaviour
     {
+        private enum CharacterChoice : byte
+        {
+            Automatic,
+            Gojo,
+            Sukuna
+        }
+
+        private static readonly string[] CharacterLabels = { "Auto", "Gojo", "Sukuna" };
+
         public GameObject GojoPlayerPrefab;
         public GameObject SukunaPlayerPrefab;
 
@@ -24,6 +33,8 @@ namespace JujutsuDuel.NgoPrototype
         private NetworkManager manager;
         private UnityTransport transport;
         private readonly Dictionary<ulong, int> slots = new Dictionary<ulong, int>();
+        private readonly Dictionary<ulong, CharacterChoice> approvedChoices = new Dictionary<ulong, CharacterChoice>();
+        private CharacterChoice characterChoice;
         private string status = "Idle";
         private bool registered;
 
@@ -62,6 +73,20 @@ namespace JujutsuDuel.NgoPrototype
                 {
                     address = arg.Substring("--ngo-address=".Length);
                 }
+                if (arg.StartsWith("--ngo-character=", StringComparison.Ordinal))
+                {
+                    string choice = arg.Substring("--ngo-character=".Length).ToLowerInvariant();
+                    switch (choice)
+                    {
+                        case "auto": characterChoice = CharacterChoice.Automatic; break;
+                        case "gojo": characterChoice = CharacterChoice.Gojo; break;
+                        case "sukuna": characterChoice = CharacterChoice.Sukuna; break;
+                        default:
+                            status = "Use --ngo-character=auto, gojo or sukuna";
+                            Debug.LogWarning("[NGO LAN] " + status);
+                            return;
+                    }
+                }
             }
 
             if (host && !client) StartHost();
@@ -93,6 +118,8 @@ namespace JujutsuDuel.NgoPrototype
             RegisterPrefabs();
             if (!registered) return;
             slots.Clear();
+            approvedChoices.Clear();
+            SetConnectionChoice();
             Time.fixedDeltaTime = 1f / 60f;
             transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
             status = manager.StartHost() ? "Host listening: UDP " + port : "Host startup failed";
@@ -109,9 +136,17 @@ namespace JujutsuDuel.NgoPrototype
                 status = "Enter an IPv4 address or hostname";
                 return;
             }
+            SetConnectionChoice();
             transport.SetConnectionData(address.Trim(), port);
             status = manager.StartClient() ? "Connecting to " + address + ":" + port : "Client startup failed";
             Debug.Log("[NGO LAN] " + status);
+        }
+
+        private void SetConnectionChoice()
+        {
+            manager.NetworkConfig.ConnectionData = characterChoice == CharacterChoice.Automatic
+                ? Array.Empty<byte>()
+                : new[] { (byte)characterChoice };
         }
 
         private void ApproveClient(NetworkManager.ConnectionApprovalRequest request,
@@ -120,14 +155,30 @@ namespace JujutsuDuel.NgoPrototype
             // NOTE: friend LAN only; no account authentication, encryption guarantee
             // or internet matchmaking is implemented by this prototype.
             response.CreatePlayerObject = false;
-            response.Approved = manager != null && manager.ConnectedClients.Count < maxPlayers;
             response.Pending = false;
-            response.Reason = response.Approved ? null : "Room full (max " + maxPlayers + ")";
-            if (!response.Approved)
+            if (manager.ConnectedClients.Count >= maxPlayers)
             {
+                response.Approved = false;
+                response.Reason = "Room full (max " + maxPlayers + ")";
                 Debug.Log("[NGO LAN] REJECT_FULL id=" + request.ClientNetworkId +
                     " current=" + manager.ConnectedClients.Count + "/" + maxPlayers);
+                return;
             }
+
+            byte[] payload = request.Payload;
+            if (payload != null && (payload.Length > 1 ||
+                (payload.Length == 1 && payload[0] > (byte)CharacterChoice.Sukuna)))
+            {
+                response.Approved = false;
+                response.Reason = "Invalid character choice";
+                return;
+            }
+
+            CharacterChoice choice = payload != null && payload.Length == 1
+                ? (CharacterChoice)payload[0]
+                : CharacterChoice.Automatic;
+            approvedChoices[request.ClientNetworkId] = choice;
+            response.Approved = true;
         }
 
         private void Connected(ulong clientId)
@@ -138,6 +189,7 @@ namespace JujutsuDuel.NgoPrototype
                 Debug.Log("[NGO LAN] CLIENT_READY id=" + clientId);
                 return;
             }
+            approvedChoices.Remove(clientId, out CharacterChoice choice);
             int slot = AllocateSlot();
             if (slot < 0)
             {
@@ -145,17 +197,20 @@ namespace JujutsuDuel.NgoPrototype
                 return;
             }
             slots.Add(clientId, slot);
-            bool gojo = (slot % 2) == 0;
+            bool leftSide = slot % 2 == 0;
+            bool gojo = choice == CharacterChoice.Gojo ||
+                (choice == CharacterChoice.Automatic && leftSide);
             GameObject prefab = gojo ? GojoPlayerPrefab : SukunaPlayerPrefab;
-            float side = gojo ? -1f : 1f;
+            float side = leftSide ? -1f : 1f;
             int row = slot / 2;
             Vector3 spawn = new Vector3(side * 5f, 0f, (row - 1.5f) * 3.5f);
-            Quaternion facing = Quaternion.Euler(0f, gojo ? 90f : -90f, 0f);
+            Quaternion facing = Quaternion.Euler(0f, leftSide ? 90f : -90f, 0f);
             var actor = Instantiate(prefab, spawn, facing);
             actor.name = (gojo ? "Gojo " : "Sukuna ") + clientId;
             actor.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
             status = "Connected players: " + slots.Count + "/" + maxPlayers;
-            Debug.Log("[NGO LAN] JOIN id=" + clientId + " slot=" + slot + " " + actor.name);
+            Debug.Log("[NGO LAN] JOIN id=" + clientId + " slot=" + slot + " " + actor.name +
+                " choice=" + choice + " spawn=" + spawn);
         }
 
         private int AllocateSlot()
@@ -170,6 +225,7 @@ namespace JujutsuDuel.NgoPrototype
         private void Disconnected(ulong clientId)
         {
             slots.Remove(clientId);
+            approvedChoices.Remove(clientId);
             status = manager != null && manager.IsServer
                 ? "Connected players: " + slots.Count + "/" + maxPlayers
                 : "Disconnected";
@@ -194,6 +250,9 @@ namespace JujutsuDuel.NgoPrototype
                 address = GUILayout.TextField(address, GUILayout.Width(175));
                 GUILayout.Label("UDP " + port);
                 GUILayout.EndHorizontal();
+                GUILayout.Label("Character");
+                characterChoice = (CharacterChoice)GUILayout.SelectionGrid((int)characterChoice,
+                    CharacterLabels, CharacterLabels.Length);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Host")) StartHost();
                 if (GUILayout.Button("Join")) StartClient();

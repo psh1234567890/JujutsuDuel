@@ -11,8 +11,9 @@ is incompatible with the v8 updater, connection protocol and binary.
 - Host runs Unity gameplay and owns all combat authority; other PCs submit
   intentions and display replicated state. UDP port 27889, separate from v8.
 - Server admission cap 8, using dynamic owner IDs and reusable spawn slots.
-  Slots alternate playable Gojo / playable Sukuna rigs extracted from the
-  real LocalDuelGojo and LocalDuelSukuna player actor, not practice NPC stats.
+  Players may choose either playable rig from LocalDuelGojo or LocalDuelSukuna.
+  Auto selection alternates Gojo and Sukuna by slot. Spawn positions and
+  facing come from the slot, including when two players pick the same fighter.
 - Source: Assets/Scripts/NgoPrototype/{DuelNgoLobby,DuelNgoFighter,DuelNgoCamera}.cs
 - Generator: Assets/Editor/DuelNgoSetup.cs. It generates the independent
   network test scene at Assets/Scenes/NgoPrototype/NgoFriendsArena.unity and
@@ -52,14 +53,20 @@ is incompatible with the v8 updater, connection protocol and binary.
 2. Wait for NGO 2.13.3 package import, compilation and scene import.
 3. Tools > JujutsuDuel > NGO > Create friends arena and prefabs.
    Never use this menu while the active editor scene has unsaved changes.
-4. Open Assets/Scenes/NgoPrototype/NgoFriendsArena.unity, press Play,
-   then click Host on the desktop. Port is 27889.
+4. Open Assets/Scenes/NgoPrototype/NgoFriendsArena.unity and press Play.
+   Select Auto, Gojo or Sukuna, then click Host on the desktop. Port is 27889.
 5. To build standalone: Tools > JujutsuDuel > NGO >
    Build isolated Windows test client. The builder takes only this scene.
-6. Copy the new isolated test build to an additional PC, then click Join
-   and enter the host's private WiFi/Ethernet address. Alternatively use:
-   --ngo-host --ngo-port=27889
-   --ngo-client --ngo-address=HOST_PRIVATE_IP --ngo-port=27889
+6. Copy the isolated test build to an additional PC. Enter the host's
+   private WiFi/Ethernet address, select a character, then click Join.
+   To start from the command line, use one of these examples.
+
+   ```text
+   --ngo-host --ngo-port=27889 --ngo-character=sukuna
+   --ngo-client --ngo-address=HOST_PRIVATE_IP --ngo-port=27889 --ngo-character=gojo
+   ```
+
+   Omitting `--ngo-character` uses Auto.
 
 Gameplay input: WASD move, hold RMB and move mouse to rotate camera,
 Space Gojo ascend / Sukuna step, Alt descend, Q/E main abilities,
@@ -89,6 +96,10 @@ F Gojo fusion, C defense, left-click normal action.
 [x] Automated 8-process join and replication smoke: 8 clients accepted,
     ninth rejected, every remote peer sees all 8 NetworkObjects; 2026-11-08
     log Logs/NgoSmoke/20261108-164303 (generated from the validated new build)
+[x] Character-choice build, 2026-11-09 loopback: explicit Gojo and Sukuna,
+    Auto, two Sukuna at distinct spawns, replication to every peer, eight
+    total players and ninth rejected. After a normal Disconnect, a new
+    player could choose Gojo and reuse the vacated Sukuna slot.
 [x] Earlier NGO build connected on two real PCs (user confirmed basic play);
     this NEW visual/punch/step build still requires its own two-PC playtest
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
@@ -101,3 +112,5 @@ F Gojo fusion, C defense, left-click normal action.
 
 Do not merge this branch into main or replace v8 Release until the tests
 above pass. A prototype proving networking is not yet a finished online game.
+Forced process termination on loopback can leave new joins timing out.
+This reproduced in both the pre-character-choice build and the new build.
