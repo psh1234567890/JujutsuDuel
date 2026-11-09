@@ -68,6 +68,12 @@ is incompatible with the v8 updater, connection protocol and binary.
 
    Omitting `--ngo-character` uses Auto.
 
+7. Once at least two players have joined, the host clicks **Start Round**.
+   The last survivor wins. If nobody survives, the round ends in a draw.
+   **Start Next Round** restores each connected player's health, energy, spawn
+   and cooldowns, keeping their selected character. New players can join
+   between rounds. Everyone in the room needs the same round-enabled build.
+
 Gameplay input: WASD move, hold RMB and move mouse to rotate camera,
 Space Gojo ascend / Sukuna step, Alt descend, Q/E main abilities,
 F Gojo fusion, C defense, left-click normal action.

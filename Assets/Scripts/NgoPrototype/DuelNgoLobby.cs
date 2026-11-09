@@ -23,6 +23,19 @@ namespace JujutsuDuel.NgoPrototype
 
         private static readonly string[] CharacterLabels = { "Auto", "Gojo", "Sukuna" };
 
+        private sealed class PlayerSlot
+        {
+            public readonly int Index;
+            public readonly bool Gojo;
+            public DuelNgoFighter Fighter;
+
+            public PlayerSlot(int index, bool gojo)
+            {
+                Index = index;
+                Gojo = gojo;
+            }
+        }
+
         public GameObject GojoPlayerPrefab;
         public GameObject SukunaPlayerPrefab;
 
@@ -32,11 +45,13 @@ namespace JujutsuDuel.NgoPrototype
 
         private NetworkManager manager;
         private UnityTransport transport;
-        private readonly Dictionary<ulong, int> slots = new Dictionary<ulong, int>();
+        private readonly Dictionary<ulong, PlayerSlot> slots = new Dictionary<ulong, PlayerSlot>();
         private readonly Dictionary<ulong, CharacterChoice> approvedChoices = new Dictionary<ulong, CharacterChoice>();
         private CharacterChoice characterChoice;
         private string status = "Idle";
         private bool registered;
+        private bool roundActive;
+        private int roundNumber;
 
         private void Awake()
         {
@@ -49,6 +64,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
+            manager.NetworkConfig.ProtocolVersion = 1;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -119,6 +135,8 @@ namespace JujutsuDuel.NgoPrototype
             if (!registered) return;
             slots.Clear();
             approvedChoices.Clear();
+            roundActive = false;
+            roundNumber = 0;
             SetConnectionChoice();
             Time.fixedDeltaTime = 1f / 60f;
             transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
@@ -164,6 +182,12 @@ namespace JujutsuDuel.NgoPrototype
                     " current=" + manager.ConnectedClients.Count + "/" + maxPlayers);
                 return;
             }
+            if (roundActive)
+            {
+                response.Approved = false;
+                response.Reason = "Round in progress. Join after it ends.";
+                return;
+            }
 
             byte[] payload = request.Payload;
             if (payload != null && (payload.Length > 1 ||
@@ -190,34 +214,54 @@ namespace JujutsuDuel.NgoPrototype
                 return;
             }
             approvedChoices.Remove(clientId, out CharacterChoice choice);
+            if (roundActive)
+            {
+                manager.DisconnectClient(clientId, "Round in progress. Join after it ends.");
+                return;
+            }
             int slot = AllocateSlot();
             if (slot < 0)
             {
                 manager.DisconnectClient(clientId);
                 return;
             }
-            slots.Add(clientId, slot);
-            bool leftSide = slot % 2 == 0;
             bool gojo = choice == CharacterChoice.Gojo ||
-                (choice == CharacterChoice.Automatic && leftSide);
-            GameObject prefab = gojo ? GojoPlayerPrefab : SukunaPlayerPrefab;
+                (choice == CharacterChoice.Automatic && slot % 2 == 0);
+            var player = new PlayerSlot(slot, gojo);
+            slots.Add(clientId, player);
+            SpawnPlayer(clientId, player);
+            status = "Connected players: " + slots.Count + "/" + maxPlayers;
+            Debug.Log("[NGO LAN] JOIN id=" + clientId + " slot=" + slot + " " + player.Fighter.name +
+                " choice=" + choice + " spawn=" + player.Fighter.transform.position);
+        }
+
+        private void SpawnPlayer(ulong clientId, PlayerSlot player)
+        {
+            GameObject prefab = player.Gojo ? GojoPlayerPrefab : SukunaPlayerPrefab;
+            bool leftSide = player.Index % 2 == 0;
             float side = leftSide ? -1f : 1f;
-            int row = slot / 2;
+            int row = player.Index / 2;
             Vector3 spawn = new Vector3(side * 5f, 0f, (row - 1.5f) * 3.5f);
             Quaternion facing = Quaternion.Euler(0f, leftSide ? 90f : -90f, 0f);
             var actor = Instantiate(prefab, spawn, facing);
-            actor.name = (gojo ? "Gojo " : "Sukuna ") + clientId;
-            actor.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
-            status = "Connected players: " + slots.Count + "/" + maxPlayers;
-            Debug.Log("[NGO LAN] JOIN id=" + clientId + " slot=" + slot + " " + actor.name +
-                " choice=" + choice + " spawn=" + spawn);
+            actor.name = (player.Gojo ? "Gojo " : "Sukuna ") + clientId;
+            player.Fighter = actor.GetComponent<DuelNgoFighter>();
+            player.Fighter.NetworkObject.SpawnAsPlayerObject(clientId, true);
+            if (roundActive) player.Fighter.Round.Value = DuelNgoFighter.RoundState.Active;
         }
 
         private int AllocateSlot()
         {
             for (int candidate = 0; candidate < maxPlayers; candidate++)
             {
-                if (!slots.ContainsValue(candidate)) return candidate;
+                bool taken = false;
+                foreach (PlayerSlot player in slots.Values)
+                {
+                    if (player.Index != candidate) continue;
+                    taken = true;
+                    break;
+                }
+                if (!taken) return candidate;
             }
             return -1;
         }
@@ -228,8 +272,56 @@ namespace JujutsuDuel.NgoPrototype
             approvedChoices.Remove(clientId);
             status = manager != null && manager.IsServer
                 ? "Connected players: " + slots.Count + "/" + maxPlayers
-                : "Disconnected";
+                : string.IsNullOrEmpty(manager?.DisconnectReason) ? "Disconnected" : manager.DisconnectReason;
             Debug.Log("[NGO LAN] LEAVE id=" + clientId);
+        }
+
+        private void StartRound()
+        {
+            if (!manager.IsHost || manager.ShutdownInProgress || roundActive || slots.Count < 2) return;
+
+            // A new actor resets the local combat components and their cooldowns together.
+            foreach (PlayerSlot player in slots.Values)
+            {
+                if (player.Fighter != null && player.Fighter.IsSpawned)
+                    player.Fighter.NetworkObject.Despawn();
+            }
+
+            roundActive = true;
+            roundNumber++;
+            foreach (var entry in slots)
+            {
+                SpawnPlayer(entry.Key, entry.Value);
+            }
+            Debug.Log("[NGO LAN] ROUND_START round=" + roundNumber + " players=" + slots.Count);
+        }
+
+        private void LateUpdate()
+        {
+            if (!roundActive || !manager.IsHost || manager.ShutdownInProgress) return;
+
+            int survivors = 0;
+            ulong winner = 0;
+            foreach (var entry in slots)
+            {
+                DuelNgoFighter fighter = entry.Value.Fighter;
+                if (fighter == null || !fighter.IsSpawned || fighter.Health == null ||
+                    fighter.Health.IsDefeated) continue;
+                winner = entry.Key;
+                if (++survivors > 1) return;
+            }
+
+            roundActive = false;
+            foreach (var entry in slots)
+            {
+                DuelNgoFighter fighter = entry.Value.Fighter;
+                if (fighter == null || !fighter.IsSpawned) continue;
+                var result = survivors == 0 ? DuelNgoFighter.RoundState.Draw
+                    : entry.Key == winner ? DuelNgoFighter.RoundState.Won : DuelNgoFighter.RoundState.Lost;
+                fighter.CompleteRound(result);
+            }
+            Debug.Log("[NGO LAN] ROUND_RESULT round=" + roundNumber +
+                (survivors == 0 ? " draw" : " winner=" + winner));
         }
 
         private void OnGUI()
@@ -261,6 +353,22 @@ namespace JujutsuDuel.NgoPrototype
             else if (manager != null)
             {
                 if (GUILayout.Button("Disconnect")) manager.Shutdown();
+                var localFighter = manager.LocalClient?.PlayerObject?.GetComponent<DuelNgoFighter>();
+                var round = localFighter != null ? localFighter.Round.Value : DuelNgoFighter.RoundState.Waiting;
+                GUILayout.Label(round switch
+                {
+                    DuelNgoFighter.RoundState.Active when localFighter.HealthPoints.Value <= 0 =>
+                        "Eliminated. Round still in progress",
+                    DuelNgoFighter.RoundState.Active => "Round in progress",
+                    DuelNgoFighter.RoundState.Won => "You win",
+                    DuelNgoFighter.RoundState.Lost => "You lost",
+                    DuelNgoFighter.RoundState.Draw => "Draw",
+                    _ => manager.IsHost && slots.Count < 2 ? "Waiting for at least two players"
+                        : "Waiting for host to start a round"
+                });
+                if (manager.IsHost && !roundActive && slots.Count >= 2 &&
+                    GUILayout.Button(roundNumber == 0 ? "Start Round" : "Start Next Round"))
+                    StartRound();
                 // All peers should see the same authoritative health and energy,
                 // not only the local player's HUD. Useful for LAN parity testing.
                 foreach (DuelNgoFighter fighter in FindObjectsByType<DuelNgoFighter>(FindObjectsSortMode.None))

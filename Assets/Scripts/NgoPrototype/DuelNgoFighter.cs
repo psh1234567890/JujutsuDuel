@@ -16,6 +16,15 @@ namespace JujutsuDuel.NgoPrototype
     [RequireComponent(typeof(NetworkObject), typeof(NetworkTransform), typeof(CharacterController))]
     public sealed class DuelNgoFighter : NetworkBehaviour
     {
+        public enum RoundState : byte
+        {
+            Waiting,
+            Active,
+            Won,
+            Lost,
+            Draw
+        }
+
         [Header("Editor-generated from original playable local scene")]
         public bool Gojo;
         public PlayerMotor Motor;
@@ -44,6 +53,7 @@ namespace JujutsuDuel.NgoPrototype
         public readonly NetworkVariable<Vector3> AkaPosition = new NetworkVariable<Vector3>(Vector3.zero);
         public readonly NetworkVariable<byte> PurplePhase = new NetworkVariable<byte>(0);
         public readonly NetworkVariable<Vector3> PurplePosition = new NetworkVariable<Vector3>(Vector3.zero);
+        public readonly NetworkVariable<RoundState> Round = new NetworkVariable<RoundState>(RoundState.Waiting);
 
         private Vector3 serverMove;
         private float serverYaw;
@@ -103,12 +113,29 @@ namespace JujutsuDuel.NgoPrototype
 
         public override void OnNetworkDespawn()
         {
+            if (IsServer) StopCombat();
             HealthPoints.OnValueChanged -= OnProxyHealthChanged;
             blueProxy?.Dispose();
             redProxy?.Dispose();
             purpleProxy?.Dispose();
             blueProxy = redProxy = purpleProxy = null;
             base.OnNetworkDespawn();
+        }
+
+        internal void CompleteRound(RoundState result)
+        {
+            if (Health != null) Health.StopReceivingDamage();
+            StopCombat();
+            RefreshAuthoritativeState();
+            Round.Value = result;
+        }
+
+        private void StopCombat()
+        {
+            if (TryGetComponent(out CombatantDefeat life) && !life.IsStopped)
+            {
+                life.StopCombat();
+            }
         }
 
         private void OnProxyHealthChanged(int previous, int next)
@@ -146,7 +173,7 @@ namespace JujutsuDuel.NgoPrototype
 
         private void Update()
         {
-            if (IsSpawned && IsOwner && IsClient)
+            if (IsSpawned && IsOwner && IsClient && Round.Value == RoundState.Active && HealthPoints.Value > 0)
             {
                 CollectLocalInput();
             }
@@ -166,7 +193,8 @@ namespace JujutsuDuel.NgoPrototype
             {
                 return;
             }
-            if (Health == null || Health.IsDefeated || Health.ActionsLocked || Motor == null)
+            if (Round.Value != RoundState.Active || Health == null || Health.IsDefeated ||
+                Health.ActionsLocked || Motor == null)
             {
                 pendingServerStep = false;
                 RefreshAuthoritativeState();
@@ -251,7 +279,7 @@ namespace JujutsuDuel.NgoPrototype
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
         private void SubmitMotionRpc(Vector2 horizontalMove, float yaw, float pitch, byte flags, RpcParams context = default)
         {
-            if (!IsServer || context.Receive.SenderClientId != OwnerClientId ||
+            if (!IsServer || Round.Value != RoundState.Active || context.Receive.SenderClientId != OwnerClientId ||
                 !Finite(horizontalMove.x) || !Finite(horizontalMove.y) ||
                 !Finite(yaw) || !Finite(pitch))
             {
@@ -271,7 +299,7 @@ namespace JujutsuDuel.NgoPrototype
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
         private void SubmitStepRpc(RpcParams context = default)
         {
-            if (!IsServer || Gojo || context.Receive.SenderClientId != OwnerClientId ||
+            if (!IsServer || Round.Value != RoundState.Active || Gojo || context.Receive.SenderClientId != OwnerClientId ||
                 Motor == null || Health == null || Health.IsDefeated || Health.ActionsLocked ||
                 Time.unscaledTime - lastStepAt < .10f)
             {
@@ -284,7 +312,7 @@ namespace JujutsuDuel.NgoPrototype
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
         private void SubmitActionRpc(byte ability, float yaw, float pitch, RpcParams context = default)
         {
-            if (!IsServer || context.Receive.SenderClientId != OwnerClientId ||
+            if (!IsServer || Round.Value != RoundState.Active || context.Receive.SenderClientId != OwnerClientId ||
                 !Finite(yaw) || !Finite(pitch) || ability > 4 ||
                 Health == null || Health.IsDefeated || Health.ActionsLocked ||
                 Time.unscaledTime - lastActionAt[ability] < .08f)
