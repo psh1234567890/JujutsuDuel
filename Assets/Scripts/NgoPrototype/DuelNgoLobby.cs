@@ -139,8 +139,9 @@ namespace JujutsuDuel.NgoPrototype
             roundNumber = 0;
             SetConnectionChoice();
             Time.fixedDeltaTime = 1f / 60f;
+            transport.DisconnectTimeoutMS = 8000;
             transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
-            status = manager.StartHost() ? "Host listening: UDP " + port : "Host startup failed";
+            status = DuelNgoWindowsHostDriver.StartHost(manager) ? "Host listening: UDP " + port : "Host startup failed";
             Debug.Log("[NGO LAN] " + status);
         }
 

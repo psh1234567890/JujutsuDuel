@@ -106,6 +106,8 @@ F Gojo fusion, C defense, left-click normal action.
     Auto, two Sukuna at distinct spawns, replication to every peer, eight
     total players and ninth rejected. After a normal Disconnect, a new
     player could choose Gojo and reuse the vacated Sukuna slot.
+[x] Windows loopback recovery after a force-quit: the remaining client
+    stayed connected and a replacement reused the vacated slot.
 [x] Earlier NGO build connected on two real PCs (user confirmed basic play);
     this NEW visual/punch/step build still requires its own two-PC playtest
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
@@ -118,5 +120,5 @@ F Gojo fusion, C defense, left-click normal action.
 
 Do not merge this branch into main or replace v8 Release until the tests
 above pass. A prototype proving networking is not yet a finished online game.
-Forced process termination on loopback can leave new joins timing out.
-This reproduced in both the pre-character-choice build and the new build.
+The Windows host ignores UDP port-unreachable notifications from closed peers.
+It frees an unresponsive player's slot after about eight seconds.
