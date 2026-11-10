@@ -86,6 +86,7 @@ namespace JujutsuDuel.Prototype
         private Vector3 fusionBlueStart, fusionRedStart;
         private LineRenderer fusionBlueRing, fusionRedRing;
         private bool convergencePending;
+        private bool networkPresentation, networkStopped, networkAo, networkAka, networkFusion;
 
         public AoCastPhase AoPhase { get; private set; }
         public float AoPhaseElapsed => aoElapsed;
@@ -103,8 +104,42 @@ namespace JujutsuDuel.Prototype
         public Transform RightHand => rightHand;
         public float LeftPoseWeight => leftWeight;
         public float RightPoseWeight => rightWeight;
-        public bool IsHoldingFusion => murasaki != null && murasaki.State == SpellState.Holding;
+        public bool IsHoldingFusion => networkPresentation ? networkFusion : murasaki != null && murasaki.State == SpellState.Holding;
+        private bool HoldsAo => networkPresentation ? networkAo : ao.State == SpellState.Holding;
+        private bool HoldsAka => networkPresentation ? networkAka : aka.State == SpellState.Holding;
         public int LastUpdatedFrame { get; private set; }
+
+        internal void UseNetworkPresentation() => networkPresentation = true;
+
+        internal void StopNetworkPresentation() => networkStopped = true;
+
+        internal void PresentNetworkCast(AttackKind kind, bool launched)
+        {
+            if (!isActiveAndEnabled || leftHand == null || rightHand == null) return;
+            networkStopped = false;
+            switch (kind)
+            {
+                case AttackKind.Ao:
+                    networkAo = !launched;
+                    if (launched) OnAoLaunched(null);
+                    else OnAoCreated(null);
+                    break;
+                case AttackKind.Aka:
+                    networkAka = !launched;
+                    if (launched) OnAkaLaunched(null);
+                    else OnAkaCreated(null);
+                    break;
+                case AttackKind.Murasaki:
+                    networkFusion = !launched;
+                    if (launched) OnMurasakiLaunched(null);
+                    else
+                    {
+                        networkAo = networkAka = false;
+                        OnMurasakiFused(null);
+                    }
+                    break;
+            }
+        }
 
         private void Awake()
         {
@@ -232,7 +267,7 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             bool holding = IsHoldingFusion;
-            if (!holding && (ao.State == SpellState.Holding || aka.State == SpellState.Holding))
+            if (!holding && (HoldsAo || HoldsAka))
             {
                 // A newly accepted ingredient must not wait for the old recovery.
                 ResetMurasakiCast();
@@ -388,7 +423,7 @@ namespace JujutsuDuel.Prototype
                 ResetAkaCast();
                 return;
             }
-            bool holding = aka.State == SpellState.Holding;
+            bool holding = HoldsAka;
             if (holding && AkaPhase == AkaCastPhase.Neutral)
                 StartAkaPhase(AkaCastPhase.Holding);
             else if (!holding && (AkaPhase == AkaCastPhase.Creating || AkaPhase == AkaCastPhase.Holding))
@@ -447,7 +482,7 @@ namespace JujutsuDuel.Prototype
                 ResetAoCast();
                 return;
             }
-            bool holding = ao.State == SpellState.Holding;
+            bool holding = HoldsAo;
             if (holding && AoPhase == AoCastPhase.Neutral)
                 StartAoPhase(AoCastPhase.Holding); // Re-enable never invents another cast.
             else if (!holding && (AoPhase == AoCastPhase.Creating || AoPhase == AoCastPhase.Holding))
@@ -509,7 +544,7 @@ namespace JujutsuDuel.Prototype
             }
             if (leftHand == null || rightHand == null) return;
             bool stopped = (life != null && life.IsStopped) || (health != null && (health.IsDefeated || health.IsDamageStopped));
-            if (stopped)
+            if (stopped || networkStopped)
             {
                 ResetAoCast();
                 ResetAkaCast();
@@ -521,14 +556,14 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             bool fusion = IsHoldingFusion;
-            bool left = fusion || ao.State == SpellState.Holding;
-            bool right = fusion || aka.State == SpellState.Holding;
+            bool left = fusion || HoldsAo;
+            bool right = fusion || HoldsAka;
             if (motion.isActiveAndEnabled && motion.GraphReady && Time.deltaTime > 0f)
             {
                 // GojoTwoHitMotion sampled the raw animation earlier this same LateUpdate.
                 // Never add our previous result to itself and never alter an accepted punch.
                 poseApplied = false;
-                bool punching = punch != null && punch.IsAttacking;
+                bool punching = networkPresentation ? motion.IsNetworkStriking : punch != null && punch.IsAttacking;
                 AdvanceMurasakiCast(punching);
                 bool fusionPose = animateMurasakiCast && MurasakiPhase != MurasakiCastPhase.Neutral;
                 AdvanceAoCast(fusion || fusionPose, punching);
@@ -598,6 +633,12 @@ namespace JujutsuDuel.Prototype
                 poseApplied = leftWeight > 0f || rightWeight > 0f;
             }
             UpdateSockets();
+            if (networkPresentation)
+            {
+                UpdateConvergence();
+                LastUpdatedFrame = Time.frameCount;
+                return;
+            }
             DrawAim(aoAim, ao.ActiveOrb, left && !fusion);
             DrawAim(akaAim, aka.ActiveOrb, right && !fusion);
             DrawAim(fusionAim, murasaki.ActiveOrb, fusion);

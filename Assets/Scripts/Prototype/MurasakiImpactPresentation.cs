@@ -66,9 +66,16 @@ namespace JujutsuDuel.Prototype
         }
         private void OnResolved(SpellFlightResolution result)
         {
-            if (!isActiveAndEnabled || !showImpacts || source == null || sharedFeedbackMaterial == null
-                || result.Attack.Kind != AttackKind.Murasaki || result.Attack.Attacker != source.transform
-                || PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (source == null || result.Attack.Kind != AttackKind.Murasaki
+                || result.Attack.Attacker != source.transform) return;
+            if (PresentResolution(result.Point, result.Attack.Direction, result.Damage.Applied))
+                LastResolution = result;
+        }
+
+        internal bool PresentResolution(Vector3 point, Vector3 direction, bool hit)
+        {
+            if (!isActiveAndEnabled || !showImpacts || sharedFeedbackMaterial == null
+                || PracticeSessionControls.IsSimulationPaused(this)) return false;
             if (ownedRoot == null)
             {
                 ownedRoot = new GameObject("Murasaki resolutions - presentation only");
@@ -85,15 +92,16 @@ namespace JujutsuDuel.Prototype
                 slots[next] = slot;
             }
             next = (next + 1) % PoolCapacity;
-            slot.hit = result.Damage.Applied;
-            slot.active = true; slot.age = 0f; slot.point = result.Point;
-            Vector3 normal = Vector3.ProjectOnPlane(result.Attack.Direction, Vector3.up);
+            slot.hit = hit;
+            slot.active = true; slot.age = 0f; slot.point = point;
+            Vector3 normal = Vector3.ProjectOnPlane(direction, Vector3.up);
             if (normal.sqrMagnitude < 0.0001f) normal = transform.forward;
             slot.facing = Quaternion.LookRotation(normal, Vector3.up);
             slot.first.enabled = slot.core.enabled = true;
             slot.second.enabled = slot.hit;
-            last = slot; LastResolution = result;
+            last = slot;
             if (slot.hit) TotalHitsStarted++; else TotalDissolvesStarted++;
+            return true;
         }
         private LineRenderer CreateLine(string name, int vertices, bool loop)
         {

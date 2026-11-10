@@ -72,10 +72,17 @@ namespace JujutsuDuel.Prototype
 
         private void OnHit(SpellImpactResult hit)
         {
-            if (!isActiveAndEnabled || !showImpacts || sharedFeedbackMaterial == null || source == null
-                || hit.Damage.Attack.Kind != AttackKind.Aka || !hit.Damage.Applied
-                || hit.Damage.Attack.Attacker != source.transform || hit.Damage.Target == null
-                || PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (source == null || hit.Damage.Attack.Kind != AttackKind.Aka || !hit.Damage.Applied
+                || hit.Damage.Attack.Attacker != source.transform || hit.Damage.Target == null) return;
+            if (PresentImpact(hit.Point, hit.Damage.Attack.Direction, hit.PushDirection,
+                hit.Damage.Target, hit.KnockbackAccepted)) LastImpact = hit;
+        }
+
+        internal bool PresentImpact(Vector3 point, Vector3 direction, Vector3 pushDirection,
+            Health target, bool knockbackAccepted)
+        {
+            if (!isActiveAndEnabled || !showImpacts || sharedFeedbackMaterial == null
+                || PracticeSessionControls.IsSimulationPaused(this)) return false;
             if (ownedRoot == null)
             {
                 ownedRoot = new GameObject("Aka impacts - presentation only");
@@ -94,20 +101,20 @@ namespace JujutsuDuel.Prototype
             next = (next + 1) % PoolCapacity;
             slot.active = true;
             slot.age = 0f;
-            slot.point = hit.Point;
-            slot.target = hit.Damage.Target;
-            slot.targetOrigin = slot.target.transform.position;
-            slot.pushDirection = hit.PushDirection;
-            slot.knockbackAccepted = hit.KnockbackAccepted;
-            Vector3 normal = hit.PushDirection.sqrMagnitude > 0.0001f ? hit.PushDirection : hit.Damage.Attack.Direction;
+            slot.point = point;
+            slot.target = target;
+            slot.targetOrigin = target != null ? target.transform.position : point;
+            slot.pushDirection = pushDirection;
+            slot.knockbackAccepted = knockbackAccepted;
+            Vector3 normal = pushDirection.sqrMagnitude > 0.0001f ? pushDirection : direction;
             normal = Vector3.ProjectOnPlane(normal, Vector3.up);
             if (normal.sqrMagnitude < 0.0001f) normal = transform.forward;
             slot.ringRotation = Quaternion.LookRotation(normal, Vector3.up);
             slot.ring.enabled = true;
             slot.streak.enabled = false;
             last = slot;
-            LastImpact = hit;
             TotalEffectsStarted++;
+            return true;
         }
 
         private LineRenderer CreateLine(string name, int vertices, bool loop)

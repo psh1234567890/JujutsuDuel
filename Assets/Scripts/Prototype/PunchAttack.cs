@@ -41,6 +41,7 @@ namespace JujutsuDuel.Prototype
         public float AttackElapsed => IsAttacking ? Mathf.Max(0f, Time.time - startedAt) : 0f;
         public bool HasResolvedImpact => hitResolved;
         internal float ImpactGrace { get; set; }
+        internal event System.Action<AttackKind> ImpactApplied;
 
         private void Awake()
         {
@@ -156,6 +157,7 @@ namespace JujutsuDuel.Prototype
             Collider[] colliders = Physics.OverlapSphere(center, hitRadius,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             struckTargets.Clear();
+            bool applied = false;
 
             foreach (Collider candidate in colliders)
             {
@@ -185,8 +187,10 @@ namespace JujutsuDuel.Prototype
 
                 struckTargets.Add(target);
                 DamageResult result = target.ApplyDamage(attack);
+                applied |= result.Applied;
                 if (blackFlash != null) blackFlash.ConfirmImpact(result);
             }
+            if (applied) ImpactApplied?.Invoke(attack.Kind);
         }
 
         private void OnDisable()

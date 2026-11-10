@@ -20,6 +20,9 @@ namespace JujutsuDuel.Prototype
         private readonly AudioSource[] voices = new AudioSource[VoiceCapacity];
         private GameObject ownedRoot;
         private int nextVoice;
+        private bool networkAudio;
+
+        internal void UseSpatialNetworkAudio() => networkAudio = true;
 
         public int CreationCueCount { get; private set; }
         public int LaunchCueCount { get; private set; }
@@ -39,12 +42,12 @@ namespace JujutsuDuel.Prototype
             RefreshTracked();
         }
 
-        private void AoCreated(SpellOrb orb) { Track(0, orb); Play(AttackKind.Ao, SpellAudioCue.Creation); }
-        private void AkaCreated(SpellOrb orb) { Track(1, orb); Play(AttackKind.Aka, SpellAudioCue.Creation); }
-        private void PurpleCreated(SpellOrb orb) { Track(2, orb); Play(AttackKind.Murasaki, SpellAudioCue.Creation); }
-        private void AoLaunched(SpellOrb orb) => Play(AttackKind.Ao, SpellAudioCue.Launch);
-        private void AkaLaunched(SpellOrb orb) => Play(AttackKind.Aka, SpellAudioCue.Launch);
-        private void PurpleLaunched(SpellOrb orb) => Play(AttackKind.Murasaki, SpellAudioCue.Launch);
+        private void AoCreated(SpellOrb orb) { Track(0, orb); Play(AttackKind.Ao, SpellAudioCue.Creation, orb.transform.position); }
+        private void AkaCreated(SpellOrb orb) { Track(1, orb); Play(AttackKind.Aka, SpellAudioCue.Creation, orb.transform.position); }
+        private void PurpleCreated(SpellOrb orb) { Track(2, orb); Play(AttackKind.Murasaki, SpellAudioCue.Creation, orb.transform.position); }
+        private void AoLaunched(SpellOrb orb) => Play(AttackKind.Ao, SpellAudioCue.Launch, orb.transform.position);
+        private void AkaLaunched(SpellOrb orb) => Play(AttackKind.Aka, SpellAudioCue.Launch, orb.transform.position);
+        private void PurpleLaunched(SpellOrb orb) => Play(AttackKind.Murasaki, SpellAudioCue.Launch, orb.transform.position);
 
         private void RefreshTracked()
         {
@@ -65,7 +68,7 @@ namespace JujutsuDuel.Prototype
         private void OnHit(SpellImpactResult hit)
         {
             if (!hit.Damage.Applied || hit.Damage.ActualDamage <= 0 || hit.Damage.Attack.Attacker != transform) return;
-            Play(hit.Damage.Attack.Kind, SpellAudioCue.Hit);
+            Play(hit.Damage.Attack.Kind, SpellAudioCue.Hit, hit.Point);
         }
 
         private static int KindIndex(AttackKind kind)
@@ -79,16 +82,18 @@ namespace JujutsuDuel.Prototype
             return index < 0 || stage < 0 || stage > 2 ? null : clips[index * 3 + stage];
         }
 
-        private void Play(AttackKind kind, SpellAudioCue cue)
+        internal void Play(AttackKind kind, SpellAudioCue cue, Vector3 position)
         {
             int kindIndex = KindIndex(kind);
-            if (!isActiveAndEnabled || !soundEnabled || kindIndex < 0 || PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (!isActiveAndEnabled || !soundEnabled || kindIndex < 0 || (uint)cue > 2 ||
+                PracticeSessionControls.IsSimulationPaused(this)) return;
             float gain = float.IsNaN(volume) || float.IsInfinity(volume) ? 0.18f : Mathf.Clamp(volume, 0f, 0.5f);
             if (gain <= 0f) return;
             EnsureAudio();
             var voice = voices[nextVoice];
             nextVoice = (nextVoice + 1) % VoiceCapacity;
             voice.Stop();
+            if (networkAudio) voice.transform.position = position;
             voice.clip = clips[kindIndex * 3 + (int)cue];
             voice.volume = gain;
             voice.Play();
@@ -102,7 +107,7 @@ namespace JujutsuDuel.Prototype
         {
             if (ownedRoot != null) return;
             ownedRoot = new GameObject("Spell audio - presentation only");
-            ownedRoot.transform.SetParent(transform, false);
+            if (!networkAudio) ownedRoot.transform.SetParent(transform, false);
             for (int kind = 0; kind < 3; kind++)
                 for (int cue = 0; cue < 3; cue++) clips[kind * 3 + cue] = Synthesize(kind, cue);
             for (int i = 0; i < voices.Length; i++)
@@ -110,7 +115,11 @@ namespace JujutsuDuel.Prototype
                 var voice = new GameObject("Spell voice " + i).AddComponent<AudioSource>();
                 voice.transform.SetParent(ownedRoot.transform, false);
                 voice.playOnAwake = false; voice.loop = false;
-                voice.spatialBlend = 0f; voice.pitch = 1f; voice.priority = 144;
+                voice.spatialBlend = networkAudio ? 1f : 0f; voice.pitch = 1f; voice.priority = 144;
+                voice.dopplerLevel = 0f;
+                voice.rolloffMode = AudioRolloffMode.Linear;
+                voice.minDistance = 4f;
+                voice.maxDistance = 32f;
                 voice.ignoreListenerPause = false;
                 voices[i] = voice;
             }

@@ -72,6 +72,7 @@ namespace JujutsuDuel.Prototype
         }
 
         internal void CancelNetworkStrike() => networkStrike = false;
+        internal bool IsNetworkStriking => networkStrike && Time.time - networkStart < networkWindup + networkRecovery;
 
         public bool GraphReady => graph.IsValid();
         public float SourceTime { get; private set; }

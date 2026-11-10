@@ -57,7 +57,19 @@ namespace JujutsuDuel.Prototype
                 || !played.Add(result.Attack.AttackId)) return;
             ImpactCount++;
             shakeUntil = Time.unscaledTime + shakeDuration;
-            bool empowered = result.Attack.Kind == AttackKind.EmpoweredPunch || result.Attack.Kind == AttackKind.BlackFlash;
+            PlayImpactSound(result.Attack.Kind);
+            if (hitStopEnabled && Time.timeScale > 0f)
+            {
+                if (!ownsStop) originalScale = Time.timeScale;
+                ownsStop = true;
+                Time.timeScale = Mathf.Min(originalScale, 0.08f);
+                stopUntil = Time.unscaledTime + hitStopDuration;
+            }
+        }
+
+        internal void PlayImpactSound(AttackKind kind)
+        {
+            bool empowered = kind == AttackKind.EmpoweredPunch || kind == AttackKind.BlackFlash;
             var imported = empowered ? empoweredImpactClip : basicImpactClip;
             var selected = imported != null ? imported : impact;
             float gain = imported != null
@@ -69,15 +81,8 @@ namespace JujutsuDuel.Prototype
                 // Keep their original pitch; legacy comparison scenes retain synthesis.
                 impactSource.pitch = imported != null ? 1f : empowered ? 0.85f : 1f;
                 impactSource.PlayOneShot(selected, gain);
-                LastImpactClip = selected; LastImpactKind = result.Attack.Kind;
+                LastImpactClip = selected; LastImpactKind = kind;
                 LastImpactDspTime = AudioSettings.dspTime; PlayedImpactCount++;
-            }
-            if (hitStopEnabled && Time.timeScale > 0f)
-            {
-                if (!ownsStop) originalScale = Time.timeScale;
-                ownsStop = true;
-                Time.timeScale = Mathf.Min(originalScale, 0.08f);
-                stopUntil = Time.unscaledTime + hitStopDuration;
             }
         }
 

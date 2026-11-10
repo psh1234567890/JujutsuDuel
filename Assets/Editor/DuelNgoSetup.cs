@@ -107,6 +107,7 @@ namespace JujutsuDuel.EditorTools
 
             var fighter = copy.AddComponent<DuelNgoFighter>();
             CopyDomainSettings(scene, copy);
+            CopyPunchAudioSettings(scene, fighter);
             fighter.Gojo = gojo;
             fighter.Motor = copy.GetComponent<PlayerMotor>();
             fighter.Health = copy.GetComponent<Health>();
@@ -161,6 +162,16 @@ namespace JujutsuDuel.EditorTools
                 fighter.BlackFlashContour = flash.blackMaterial;
                 fighter.BlackFlashCore = flash.redMaterial;
             }
+        }
+
+        internal static void CopyPunchAudioSettings(Scene source, DuelNgoFighter fighter)
+        {
+            var impact = source.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<GojoImpactFeedback>(true)).FirstOrDefault();
+            if (impact == null) return;
+            fighter.BasicImpactClip = impact.basicImpactClip;
+            fighter.EmpoweredImpactClip = impact.empoweredImpactClip;
+            fighter.PunchImpactGain = impact.importedImpactGain;
         }
 
         private static SpellOrb OriginalOrbPrefab(HeldSpell spell)

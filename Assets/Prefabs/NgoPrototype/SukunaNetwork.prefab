@@ -6914,6 +6914,9 @@ MonoBehaviour:
   PurpleVisualSource: {fileID: 0}
   BlackFlashContour: {fileID: 2100000, guid: ec764f4cc5fa3024d8bf9108ba422227, type: 2}
   BlackFlashCore: {fileID: 2100000, guid: 777ee82f79b91644a8ad1dc5f1d931ec, type: 2}
+  BasicImpactClip: {fileID: 8300000, guid: 3ddecc5cc585d88469823ed363ff1e3e, type: 3}
+  EmpoweredImpactClip: {fileID: 8300000, guid: f3121db22aa066b44bc2bad6a69b4c91, type: 3}
+  PunchImpactGain: 1
 --- !u!114 &2993475527263771279
 MonoBehaviour:
   m_ObjectHideFlags: 0

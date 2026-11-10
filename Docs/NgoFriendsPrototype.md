@@ -43,6 +43,11 @@ is incompatible with the v8 updater, connection protocol and binary.
   motion and wheel, Dismantle projectiles, Cleave impact, Black Flash and punch
   clips. For remote Black Flash, the host estimates one-way transit from its
   measured RTT and caps the correction and impact grace at 60 ms.
+- The host sends accepted Ao, Aka and Murasaki cast events for the existing
+  hand poses and spatial spell cues. Clients also show Aka's contact ring and
+  Murasaki's impact or dissolve. Punch impact audio uses the original local
+  clips and plays once per strike with confirmed damage. LAN impact audio
+  leaves the host's time scale alone.
 - Sukuna's air-step now uses a separate reliable edge-command rather than
   sampling a short keypress in 30 Hz unreliable movement updates. Action
   throttling is tracked per ability, so Q+E pressed together no longer
@@ -73,7 +78,7 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
    and cooldowns, keeping their selected character. New players can join
-   between rounds. Everyone in the room needs the same protocol 2 build.
+   between rounds. Everyone in the room needs the same protocol 3 build.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
   descend and G to expand their domain. LMB punches and can queue a second
@@ -94,7 +99,7 @@ is incompatible with the v8 updater, connection protocol and binary.
   Do not expose the prototype's UDP port to the public internet.
 - Remote orbs use original meshes/materials when their prefab Visual children
   are present, but trail/ring timing is approximate (network snapshots).
-  Cast animations, audio and effect timings still require a visual parity pass.
+  The current build still needs a two-PC review of visuals, timing and audio mix.
 - Original local scripts may depend on scene-specific references,
   animation events and timings. Their network behavior requires actual
   in-game testing; successful compilation is NOT proof of ability parity.
@@ -116,13 +121,16 @@ is incompatible with the v8 updater, connection protocol and binary.
     player could choose Gojo and reuse the vacated Sukuna slot.
 [x] Windows loopback recovery after a force-quit: the remaining client
     stayed connected and a replacement reused the vacated slot.
-[x] Earlier NGO build connected on two real PCs (user confirmed basic play);
-    the protocol 2 build still requires its own two-PC playtest.
+[x] Earlier NGO build connected on two real PCs (user confirmed basic play).
 [x] Protocol 2 Windows build and two processes on one PC, 2026-11-10:
     domain damage and lock, Simple Domain protection and drain, Mahoraga
     spawning and cleanup, Ao range/chase, Aka, Dismantle, Cleave damage,
     Black Flash, remote hook animation state, both Murasaki routes and
     round restart. Technique checks sent actions through the game RPCs.
+[x] Protocol 3 Windows feedback smoke, two processes on one PC: 12 checks per
+    process. Verified cast pose and audio cues, fusion rings, Murasaki
+    dissolve, Aka hit feedback, and a single original punch sound for a hit.
+    The smoke checks presentation state and sound playback calls.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host

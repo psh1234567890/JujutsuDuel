@@ -60,6 +60,9 @@ namespace JujutsuDuel.NgoPrototype
         public SpellOrb PurpleVisualSource;
         public Material BlackFlashContour;
         public Material BlackFlashCore;
+        public AudioClip BasicImpactClip;
+        public AudioClip EmpoweredImpactClip;
+        [Range(0f, 1f)] public float PunchImpactGain = 1f;
 
         // Only the server writes gameplay state. NetworkTransform replicates the transform.
         public readonly NetworkVariable<int> HealthPoints = new NetworkVariable<int>(100);
@@ -108,6 +111,11 @@ namespace JujutsuDuel.NgoPrototype
         private GojoTwoHitCombo combo;
         private BlackFlashPunch blackFlash;
         private GojoTwoHitMotion punchMotion;
+        private GojoSpellHands spellHands;
+        private SpellAudioPresentation spellAudio;
+        private AkaImpactPresentation akaImpact;
+        private MurasakiImpactPresentation purpleImpact;
+        private GojoImpactFeedback punchAudio;
         private DuelAimVisuals dismantleView;
         private readonly List<RemoteMurasaki> remoteFusionViews = new List<RemoteMurasaki>();
         private HeldSpell rangeSelection;
@@ -154,6 +162,7 @@ namespace JujutsuDuel.NgoPrototype
             combo = GetComponent<GojoTwoHitCombo>();
             blackFlash = GetComponent<BlackFlashPunch>();
             punchMotion = GetComponentInChildren<GojoTwoHitMotion>();
+            if (IsClient) SetupCombatPresentation();
             domain?.ConfigureForNetwork(Health, Gojo, () => Round.Value == RoundState.Active, DomainTargets);
             simple?.ConfigureNetworkPressure(IsUnderDomainPressure);
             // Original PlayerInputReader must NEVER read keyboard for proxies.
@@ -169,7 +178,7 @@ namespace JujutsuDuel.NgoPrototype
                 if (domain != null) domain.SlashLanded += PresentDomainSlashRpc;
                 if (blackFlash != null) blackFlash.Landed += OnBlackFlashLanded;
                 if (Cleave != null) Cleave.Contact += OnCleaveContact;
-                if (Gojo && Aka != null) Aka.Created += ObserveAka;
+                BindPresentationEvents(true);
                 if (Motor != null)
                 {
                     Motor.EnableAerialCombat(Gojo ? CombatCharacter.Gojo : CombatCharacter.Sukuna);
@@ -183,6 +192,7 @@ namespace JujutsuDuel.NgoPrototype
                 // must not also simulate, spend energy or apply damage on those peers.
                 DisableProxySimulation();
                 punchMotion?.UseNetworkPresentation();
+                spellHands?.UseNetworkPresentation();
             }
             if (IsClient && !Gojo && Dismantle != null && domain != null && domain.LineMaterial != null)
                 dismantleView = new DuelAimVisuals(transform, domain.LineMaterial, true);
@@ -207,7 +217,7 @@ namespace JujutsuDuel.NgoPrototype
             if (domain != null) domain.SlashLanded -= PresentDomainSlashRpc;
             if (blackFlash != null) blackFlash.Landed -= OnBlackFlashLanded;
             if (Cleave != null) Cleave.Contact -= OnCleaveContact;
-            if (Gojo && Aka != null) Aka.Created -= ObserveAka;
+            if (IsServer) BindPresentationEvents(false);
             HealthPoints.OnValueChanged -= OnProxyHealthChanged;
             blueProxy?.Dispose();
             redProxy?.Dispose();
@@ -219,6 +229,7 @@ namespace JujutsuDuel.NgoPrototype
             dismantleView?.Dispose();
             dismantleView = null;
             ClearRemoteFusionViews();
+            if (punchAudio != null) punchAudio.CancelTransientFeedback();
             base.OnNetworkDespawn();
         }
 
@@ -292,7 +303,10 @@ namespace JujutsuDuel.NgoPrototype
                 if (Locked || Round.Value != RoundState.Active || HealthPoints.Value <= 0)
                     punchMotion?.CancelNetworkStrike();
                 if (Round.Value != RoundState.Active || HealthPoints.Value <= 0)
+                {
                     ClearRemoteFusionViews();
+                    spellHands?.StopNetworkPresentation();
+                }
                 RefreshProxyOrbs();
                 RefreshTechniqueViews();
             }
@@ -592,9 +606,130 @@ namespace JujutsuDuel.NgoPrototype
             PresentCleaveRpc(bounds.center, bounds.size, targetForward);
         }
 
+        private void SetupCombatPresentation()
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 1f;
+            source.dopplerLevel = 0f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = 4f;
+            source.maxDistance = 24f;
+            punchAudio = gameObject.AddComponent<GojoImpactFeedback>();
+            punchAudio.impactSource = source;
+            punchAudio.basicImpactClip = BasicImpactClip;
+            punchAudio.empoweredImpactClip = EmpoweredImpactClip;
+            punchAudio.importedImpactGain = PunchImpactGain;
+            punchAudio.hitStopEnabled = false;
+
+            if (!Gojo) return;
+            spellHands = GetComponentInChildren<GojoSpellHands>();
+            spellAudio = GetComponent<SpellAudioPresentation>();
+            spellAudio?.UseSpatialNetworkAudio();
+            akaImpact = GetComponent<AkaImpactPresentation>();
+            purpleImpact = GetComponent<MurasakiImpactPresentation>();
+        }
+
+        private void BindPresentationEvents(bool subscribe)
+        {
+            if (subscribe)
+            {
+                if (Punch != null) Punch.ImpactApplied += OnPunchImpact;
+                if (!Gojo || Ao == null || Aka == null || Fusion == null) return;
+                Ao.Created += ObserveAo;
+                Ao.Launched += PresentAoLaunch;
+                Aka.Created += ObserveAka;
+                Aka.Launched += PresentAkaLaunch;
+                Fusion.Fused += ObservePurple;
+                Fusion.Launched += PresentPurpleLaunch;
+            }
+            else
+            {
+                if (Punch != null) Punch.ImpactApplied -= OnPunchImpact;
+                if (!Gojo || Ao == null || Aka == null || Fusion == null) return;
+                Ao.Created -= ObserveAo;
+                Ao.Launched -= PresentAoLaunch;
+                Aka.Created -= ObserveAka;
+                Aka.Launched -= PresentAkaLaunch;
+                Fusion.Fused -= ObservePurple;
+                Fusion.Launched -= PresentPurpleLaunch;
+            }
+        }
+
+        private void ObserveAo(SpellOrb orb) => ObserveSpell(orb, AttackKind.Ao);
+
         private void ObserveAka(SpellOrb orb)
         {
+            ObserveSpell(orb, AttackKind.Aka);
             orb.RemoteFusionCreated += PresentRemoteFusionRpc;
+        }
+
+        private void ObservePurple(SpellOrb orb)
+        {
+            ObserveSpell(orb, AttackKind.Murasaki);
+            orb.FlightResolved += OnPurpleResolved;
+        }
+
+        private void ObserveSpell(SpellOrb orb, AttackKind kind)
+        {
+            orb.HitApplied += OnSpellHit;
+            PresentSpellCastRpc(kind, false, orb.transform.position);
+        }
+
+        private void PresentAoLaunch(SpellOrb orb) => PresentSpellCastRpc(AttackKind.Ao, true, orb.transform.position);
+        private void PresentAkaLaunch(SpellOrb orb) => PresentSpellCastRpc(AttackKind.Aka, true, orb.transform.position);
+        private void PresentPurpleLaunch(SpellOrb orb) => PresentSpellCastRpc(AttackKind.Murasaki, true, orb.transform.position);
+
+        private void OnSpellHit(SpellImpactResult hit)
+        {
+            if (!hit.Damage.Applied) return;
+            ulong targetId = hit.Damage.Target.TryGetComponent(out NetworkObject target) && target.IsSpawned
+                ? target.NetworkObjectId : ulong.MaxValue;
+            PresentSpellHitRpc(hit.Damage.Attack.Kind, hit.Point, hit.Damage.Attack.Direction,
+                hit.PushDirection, hit.KnockbackAccepted, targetId);
+        }
+
+        private void OnPurpleResolved(SpellFlightResolution result) =>
+            PresentPurpleEndRpc(result.Point, result.Attack.Direction, result.Damage.Applied);
+
+        private void OnPunchImpact(AttackKind kind)
+        {
+            punchAudio?.PlayImpactSound(kind);
+            PresentPunchImpactRpc(kind);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void PresentSpellCastRpc(AttackKind kind, bool launched, Vector3 position, RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+            spellHands?.PresentNetworkCast(kind, launched);
+            spellAudio?.Play(kind, launched ? SpellAudioCue.Launch : SpellAudioCue.Creation, position);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void PresentSpellHitRpc(AttackKind kind, Vector3 point, Vector3 direction, Vector3 push,
+            bool knockback, ulong targetId, RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+            spellAudio?.Play(kind, SpellAudioCue.Hit, point);
+            if (kind != AttackKind.Aka || akaImpact == null) return;
+            var targets = NetworkManager.SpawnManager.SpawnedObjects;
+            Health target = targets.TryGetValue(targetId, out var actor) ? actor.GetComponent<Health>() : null;
+            akaImpact.PresentImpact(point, direction, push, target, knockback);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void PresentPurpleEndRpc(Vector3 point, Vector3 direction, bool hit, RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId == Unity.Netcode.NetworkManager.ServerClientId)
+                purpleImpact?.PresentResolution(point, direction, hit);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void PresentPunchImpactRpc(AttackKind kind, RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId == Unity.Netcode.NetworkManager.ServerClientId)
+                punchAudio?.PlayImpactSound(kind);
         }
 
         [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Reliable)]
