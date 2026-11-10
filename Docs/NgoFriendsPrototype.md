@@ -100,6 +100,15 @@ is incompatible with the v8 updater, connection protocol and binary.
   input and correct toward the host as movement acknowledgments arrive.
   Prediction checks the local collision geometry and can lead the
   replicated position by up to 160 ms of walking.
+- To try prediction under added latency, choose **Join test delay per
+  direction** before pressing **Join**. The default is **Off**. The 40, 85
+  and 150 ms presets delay the participant's outgoing and incoming gameplay
+  packets. The participant HUD displays the transport's measured round-trip
+  time and the chosen test delay. Rejoin to change the delay and press F2
+  during the round to compare the two prediction settings.
+- For a local comparison, start the host and a second game window on the
+  same PC. Join `127.0.0.1:27889` from the second window, with a test delay
+  selected. Command-line clients can set the preset with `--ngo-delay-ms=85`.
 
 ## Limits and safety
 
@@ -158,6 +167,11 @@ is incompatible with the v8 updater, connection protocol and binary.
     replicated positions changed. Turning prediction off followed the
     replicated position. Verified stop convergence, arena wall clearance,
     Gojo flight and Sukuna air step. Both runs used two Windows processes.
+[x] In-game delay smoke on one PC, 2026-11-11. All four presets joined and
+    exchanged reliable combat updates. In one run, the displayed round-trip
+    times were 34, 166, 233 and 367 ms for the Off, 40, 85 and 150 ms
+    presets, respectively. Ground prediction responded before replication
+    with 85 and 150 ms of added delay and settled after release.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host

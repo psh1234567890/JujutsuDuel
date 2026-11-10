@@ -27,6 +27,8 @@ namespace JujutsuDuel.NgoPrototype
         }
 
         private static readonly string[] CharacterLabels = { "Auto", "Gojo", "Sukuna" };
+        private static readonly int[] JoinDelaysMs = { 0, 40, 85, 150 };
+        private static readonly string[] JoinDelayLabels = { "Off", "40 ms", "85 ms", "150 ms" };
 
         private sealed class PlayerSlot
         {
@@ -63,6 +65,10 @@ namespace JujutsuDuel.NgoPrototype
         private bool registered;
         private bool roundActive;
         private int roundNumber;
+        private int joinDelayChoice;
+        private int activeJoinDelayMs;
+        private ulong lastRttMs;
+        private float nextRttSampleAt;
         internal bool PredictLocalWalk { get; private set; } = true;
 
         internal IEnumerable<DuelNgoFighter> Fighters()
@@ -106,6 +112,18 @@ namespace JujutsuDuel.NgoPrototype
                 if (arg.StartsWith("--ngo-address=", StringComparison.Ordinal))
                 {
                     address = arg.Substring("--ngo-address=".Length);
+                }
+                if (arg.StartsWith("--ngo-delay-ms=", StringComparison.Ordinal))
+                {
+                    string value = arg.Substring("--ngo-delay-ms=".Length);
+                    if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int delay) ||
+                        Array.IndexOf(JoinDelaysMs, delay) < 0)
+                    {
+                        status = "Use --ngo-delay-ms=0, 40, 85 or 150.";
+                        Debug.LogWarning("[NGO LAN] " + status);
+                        return;
+                    }
+                    joinDelayChoice = Array.IndexOf(JoinDelaysMs, delay);
                 }
                 if (arg.StartsWith("--ngo-character=", StringComparison.Ordinal))
                 {
@@ -158,6 +176,7 @@ namespace JujutsuDuel.NgoPrototype
             if (!registered) return;
             joiningEndpoint = null;
             cancelingJoin = false;
+            activeJoinDelayMs = 0;
             slots.Clear();
             approvedChoices.Clear();
             roundActive = false;
@@ -200,13 +219,17 @@ namespace JujutsuDuel.NgoPrototype
             string endpoint = FormatEndpoint(address, port);
             joiningEndpoint = endpoint;
             cancelingJoin = false;
+            activeJoinDelayMs = JoinDelaysMs[joinDelayChoice];
+            lastRttMs = 0;
+            nextRttSampleAt = 0f;
             status = "Connecting to " + joiningEndpoint;
-            if (!manager.StartClient())
+            if (!DuelNgoClientDelayDriver.StartClient(manager, activeJoinDelayMs))
             {
                 status = "Could not start the connection to " + endpoint + ".";
                 joiningEndpoint = null;
             }
             Debug.Log("[NGO LAN] " + status);
+            if (activeJoinDelayMs > 0) Debug.Log("[NGO LAN] JOIN_TEST_DELAY ms_each_way=" + activeJoinDelayMs);
         }
 
         private static bool TryReadPort(string value, out ushort result) =>
@@ -464,8 +487,12 @@ namespace JujutsuDuel.NgoPrototype
 
         private void Update()
         {
-            if (manager.IsConnectedClient && !manager.IsServer && Keyboard.current?.f2Key.wasPressedThisFrame == true)
+            if (!manager.IsConnectedClient || manager.IsServer || manager.ShutdownInProgress) return;
+            if (Keyboard.current?.f2Key.wasPressedThisFrame == true)
                 PredictLocalWalk = !PredictLocalWalk;
+            if (Time.unscaledTime < nextRttSampleAt) return;
+            nextRttSampleAt = Time.unscaledTime + .5f;
+            lastRttMs = transport.GetCurrentRtt(Unity.Netcode.NetworkManager.ServerClientId);
         }
 
         private void OnGUI()
@@ -491,6 +518,8 @@ namespace JujutsuDuel.NgoPrototype
                 GUILayout.Label("Character");
                 characterChoice = (CharacterChoice)GUILayout.SelectionGrid((int)characterChoice,
                     CharacterLabels, CharacterLabels.Length);
+                GUILayout.Label("Join test delay per direction");
+                joinDelayChoice = GUILayout.SelectionGrid(joinDelayChoice, JoinDelayLabels, JoinDelayLabels.Length);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Host")) StartHost();
                 if (GUILayout.Button("Join")) StartClient();
@@ -527,6 +556,12 @@ namespace JujutsuDuel.NgoPrototype
                 if (manager.IsHost && !roundActive) DrawHostInvite();
                 if (localFighter != null)
                 {
+                    if (!manager.IsServer)
+                    {
+                        string latency = lastRttMs > 0 ? lastRttMs + " ms" : "measuring";
+                        string delay = activeJoinDelayMs > 0 ? "  |  Test +" + activeJoinDelayMs + " ms each way" : "";
+                        GUILayout.Label("RTT: " + latency + delay);
+                    }
                     if (localFighter.HasWalkPrediction)
                         GUILayout.Label("Walk prediction: " + (PredictLocalWalk ? "ON" : "OFF") + "  (F2)");
                     if (localFighter.Locked) GUILayout.Label("무량공처 · 행동 불가");
