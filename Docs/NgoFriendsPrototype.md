@@ -82,7 +82,7 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
    and cooldowns, keeping their selected character. New players can join
-   between rounds. Everyone in the room needs the same protocol 3 build.
+   between rounds. Everyone in the room needs the same protocol 4 build.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
   descend and G to expand their domain. LMB punches and can queue a second
@@ -95,6 +95,11 @@ is incompatible with the v8 updater, connection protocol and binary.
   Shift + wheel adjusts the held orb's range. Hold X to chase launched Ao.
 - Sukuna uses Space to step, Q for Dismantle, E for Cleave, F to summon
   Mahoraga, C for Domain Amplification and Ctrl + LMB for a powered hook.
+- Participants can press F2 to compare ground movement with prediction on
+  and off. When on, the participant's own rig and camera react to recent
+  input and correct toward the host as movement acknowledgments arrive.
+  Prediction checks the local collision geometry and can lead the
+  replicated position by up to 160 ms of walking.
 
 ## Limits and safety
 
@@ -107,9 +112,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 - Original local scripts may depend on scene-specific references,
   animation events and timings. Their network behavior requires actual
   in-game testing; successful compilation is NOT proof of ability parity.
-- Host-based game may have input-latency advantage; remote players currently
-  have no local movement prediction. Performance for 8 players is not yet
-  established until load tests measure CPU/RAM, bandwidth, frame times.
+- Prediction covers ground walking. Flight, air step, Ao chase and combat
+  outcomes follow the host, and prediction pauses during knockback and cast
+  presentation. Performance for 8 players still needs device measurements
+  for CPU/RAM, bandwidth and frame times.
 - The 2-8-player architecture does not require restarting native v8, which
   must remain separately deployable.
 
@@ -147,6 +153,11 @@ is incompatible with the v8 updater, connection protocol and binary.
     and each process showed at least four distinct Shrine slash renderers.
     The test sent movement and technique requests through the game RPCs
     and used scripted placement and KO to set up the domain and rematch cases.
+[x] Protocol 4 movement smoke on one PC, 2026-11-11: with 85 ms of added
+    delay each way, Gojo and Sukuna's own views started walking before their
+    replicated positions changed. Turning prediction off followed the
+    replicated position. Verified stop convergence, arena wall clearance,
+    Gojo flight and Sukuna air step. Both runs used two Windows processes.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host

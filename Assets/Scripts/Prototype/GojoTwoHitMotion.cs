@@ -73,6 +73,7 @@ namespace JujutsuDuel.Prototype
 
         internal void CancelNetworkStrike() => networkStrike = false;
         internal bool IsNetworkStriking => networkStrike && Time.time - networkStart < networkWindup + networkRecovery;
+        internal Vector3? NetworkPresentationPosition { get; set; }
 
         public bool GraphReady => graph.IsValid();
         public float SourceTime { get; private set; }
@@ -185,8 +186,9 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             float dt = Time.deltaTime;
-            Vector3 delta = actor.position - previous;
-            previous = actor.position;
+            Vector3 position = NetworkPresentationPosition ?? actor.position;
+            Vector3 delta = position - previous;
+            previous = position;
             delta.y = 0f;
             if (dt <= 0f) return;
             float speed = delta.magnitude / dt;

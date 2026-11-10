@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace JujutsuDuel.NgoPrototype
 {
@@ -62,6 +63,7 @@ namespace JujutsuDuel.NgoPrototype
         private bool registered;
         private bool roundActive;
         private int roundNumber;
+        internal bool PredictLocalWalk { get; private set; } = true;
 
         internal IEnumerable<DuelNgoFighter> Fighters()
         {
@@ -81,7 +83,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 3;
+            manager.NetworkConfig.ProtocolVersion = 4;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -460,6 +462,12 @@ namespace JujutsuDuel.NgoPrototype
                 (survivors == 0 ? " draw" : " winner=" + winner));
         }
 
+        private void Update()
+        {
+            if (manager.IsConnectedClient && !manager.IsServer && Keyboard.current?.f2Key.wasPressedThisFrame == true)
+                PredictLocalWalk = !PredictLocalWalk;
+        }
+
         private void OnGUI()
         {
             if (manager == null) return;
@@ -519,6 +527,8 @@ namespace JujutsuDuel.NgoPrototype
                 if (manager.IsHost && !roundActive) DrawHostInvite();
                 if (localFighter != null)
                 {
+                    if (localFighter.HasWalkPrediction)
+                        GUILayout.Label("Walk prediction: " + (PredictLocalWalk ? "ON" : "OFF") + "  (F2)");
                     if (localFighter.Locked) GUILayout.Label("무량공처 · 행동 불가");
                     if (localFighter.FocusWindow) GUILayout.Label("흑섬 · 지금 우클릭");
                     if (localFighter.HeldRange > 0f) GUILayout.Label($"Ao / Aka range: {localFighter.HeldRange:0} m");

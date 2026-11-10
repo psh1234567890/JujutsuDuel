@@ -5,6 +5,7 @@ namespace JujutsuDuel.NgoPrototype
 {
     /// <summary>One camera on each client. Never included on the network prefab.</summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(100)]
     public sealed class DuelNgoCamera : MonoBehaviour
     {
         private DuelNgoFighter owner;
@@ -44,7 +45,7 @@ namespace JujutsuDuel.NgoPrototype
         private void UpdateView()
         {
             Quaternion orientation = Quaternion.Euler(elevation, yaw, 0f);
-            Vector3 target = owner.transform.position + Vector3.up * 1.5f;
+            Vector3 target = owner.PresentationPosition + Vector3.up * 1.5f;
             transform.position = target - orientation * Vector3.forward * 7f;
             transform.rotation = orientation;
         }

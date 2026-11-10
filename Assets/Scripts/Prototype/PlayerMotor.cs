@@ -25,6 +25,7 @@ namespace JujutsuDuel.Prototype
         private float stepHeight, stepUntil;
 
         internal const float AirCeiling = 5f;
+        internal float WalkSpeed => moveSpeed;
         private const float VerticalSpeed = 5f;
         private const float AirStepHeight = 1.6f;
         private const float AirStepSeconds = 1.2f;
