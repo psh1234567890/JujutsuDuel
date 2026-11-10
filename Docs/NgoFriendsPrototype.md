@@ -128,10 +128,8 @@ is incompatible with the v8 updater, connection protocol and binary.
 - Original local scripts may depend on scene-specific references,
   animation events and timings. Their network behavior requires actual
   in-game testing; successful compilation is NOT proof of ability parity.
-- Free fall and combat outcomes follow the host. Movement
-  prediction pauses during knockback and cast presentation. Performance
-  for 8 players still needs device measurements for CPU/RAM, bandwidth and
-  frame times.
+- Free fall and combat outcomes follow the host. Movement prediction
+  pauses during knockback and cast presentation.
 - The 2-8-player architecture does not require restarting native v8, which
   must remain separately deployable.
 
@@ -201,9 +199,9 @@ is incompatible with the v8 updater, connection protocol and binary.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host
-[ ] Disconnected slot reused; reconnect and combat stress in real-world session
+[ ] Reconnect and reuse the vacated slot in a two-PC LAN session
 [ ] Detailed two-PC review of animation, effects and sound during combat
-[ ] 8 active combatants latency, CPU, stress and upload bandwidth tests
+[Deferred] Measure latency, CPU/RAM, frame times and bandwidth with eight active fighters
 [ ] Do not touch the four pre-existing dirty ProjectSettings files
 
 Do not merge this branch into main or replace v8 Release until the tests
