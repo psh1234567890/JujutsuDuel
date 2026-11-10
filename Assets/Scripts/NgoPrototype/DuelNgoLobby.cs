@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -49,6 +53,12 @@ namespace JujutsuDuel.NgoPrototype
         private readonly Dictionary<ulong, CharacterChoice> approvedChoices = new Dictionary<ulong, CharacterChoice>();
         private CharacterChoice characterChoice;
         private string status = "Idle";
+        private string portInput;
+        private string joiningEndpoint;
+        private bool cancelingJoin;
+        private List<(string Address, string Adapter, bool Gateway)> hostAddresses;
+        private int hostAddressIndex;
+        private bool inviteCopied;
         private bool registered;
         private bool roundActive;
         private int roundNumber;
@@ -64,6 +74,7 @@ namespace JujutsuDuel.NgoPrototype
             // Cap idle/background rendering. The server simulation still runs at 60 Hz.
             Application.runInBackground = true;
             Application.targetFrameRate = Application.isBatchMode ? 30 : 60;
+            portInput = port.ToString(CultureInfo.InvariantCulture);
             manager = GetComponent<NetworkManager>();
             transport = GetComponent<UnityTransport>();
             manager.NetworkConfig.NetworkTransport = transport;
@@ -86,10 +97,9 @@ namespace JujutsuDuel.NgoPrototype
             bool client = Array.Exists(args, value => value == "--ngo-client");
             foreach (string arg in args)
             {
-                if (arg.StartsWith("--ngo-port=", StringComparison.Ordinal) &&
-                    ushort.TryParse(arg.Substring("--ngo-port=".Length), out ushort parsed) && parsed >= 1024)
+                if (arg.StartsWith("--ngo-port=", StringComparison.Ordinal))
                 {
-                    port = parsed;
+                    portInput = arg.Substring("--ngo-port=".Length);
                 }
                 if (arg.StartsWith("--ngo-address=", StringComparison.Ordinal))
                 {
@@ -136,9 +146,16 @@ namespace JujutsuDuel.NgoPrototype
 
         public void StartHost()
         {
-            if (manager.IsListening) return;
+            if (manager.IsListening || manager.ShutdownInProgress) return;
+            if (!TryReadPort(portInput, out ushort requestedPort))
+            {
+                status = "Enter a UDP port from 1024 to 65535.";
+                return;
+            }
             RegisterPrefabs();
             if (!registered) return;
+            joiningEndpoint = null;
+            cancelingJoin = false;
             slots.Clear();
             approvedChoices.Clear();
             roundActive = false;
@@ -146,25 +163,127 @@ namespace JujutsuDuel.NgoPrototype
             SetConnectionChoice();
             Time.fixedDeltaTime = 1f / 60f;
             transport.DisconnectTimeoutMS = 8000;
-            transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
-            status = DuelNgoWindowsHostDriver.StartHost(manager) ? "Host listening: UDP " + port : "Host startup failed";
+            transport.SetConnectionData("127.0.0.1", requestedPort, "0.0.0.0");
+            port = transport.ConnectionData.Port;
+            portInput = port.ToString(CultureInfo.InvariantCulture);
+            if (DuelNgoWindowsHostDriver.StartHost(manager))
+            {
+                status = "Host listening: UDP " + port;
+                RefreshHostAddresses();
+                if (hostAddresses.Count > 0)
+                    Debug.Log("[NGO LAN] INVITE " + FormatEndpoint(hostAddresses[0].Address, port));
+            }
+            else status = "Could not open UDP " + port + ". Try another port if it is in use.";
             Debug.Log("[NGO LAN] " + status);
         }
 
         public void StartClient()
         {
-            if (manager.IsListening) return;
+            if (manager.IsListening || manager.ShutdownInProgress) return;
             RegisterPrefabs();
             if (!registered) return;
-            if (string.IsNullOrWhiteSpace(address))
+            if (!TryReadEndpoint(address, portInput, out string host, out ushort requestedPort, out string error))
             {
-                status = "Enter an IPv4 address or hostname";
+                status = error;
                 return;
             }
             SetConnectionChoice();
-            transport.SetConnectionData(address.Trim(), port);
-            status = manager.StartClient() ? "Connecting to " + address + ":" + port : "Client startup failed";
+            // A stale address should return to the LAN menu promptly.
+            transport.ConnectTimeoutMS = 1000;
+            transport.MaxConnectAttempts = 8;
+            transport.SetConnectionData(host, requestedPort);
+            port = transport.ConnectionData.Port;
+            portInput = port.ToString(CultureInfo.InvariantCulture);
+            address = transport.ConnectionData.Address;
+            string endpoint = FormatEndpoint(address, port);
+            joiningEndpoint = endpoint;
+            cancelingJoin = false;
+            status = "Connecting to " + joiningEndpoint;
+            if (!manager.StartClient())
+            {
+                status = "Could not start the connection to " + endpoint + ".";
+                joiningEndpoint = null;
+            }
             Debug.Log("[NGO LAN] " + status);
+        }
+
+        private static bool TryReadPort(string value, out ushort result) =>
+            ushort.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out result) && result >= 1024;
+
+        private static bool TryReadEndpoint(string value, string defaultPort,
+            out string host, out ushort resultPort, out string error)
+        {
+            host = value.Trim();
+            resultPort = 0;
+            error = "Paste the host's IP:port or enter a host address.";
+            string selectedPort = defaultPort;
+            if (host.StartsWith("[", StringComparison.Ordinal))
+            {
+                int closingBracket = host.IndexOf(']');
+                if (closingBracket < 0) return false;
+                string suffix = host.Substring(closingBracket + 1);
+                if (suffix.Length != 0)
+                {
+                    if (suffix[0] != ':') return false;
+                    selectedPort = suffix.Substring(1);
+                }
+                host = host.Substring(1, closingBracket - 1);
+                if (!IPAddress.TryParse(host, out IPAddress ip) || ip.AddressFamily != AddressFamily.InterNetworkV6)
+                    return false;
+            }
+            else
+            {
+                int separator = host.IndexOf(':');
+                if (separator >= 0 && separator == host.LastIndexOf(':'))
+                {
+                    selectedPort = host.Substring(separator + 1);
+                    host = host.Substring(0, separator).Trim();
+                }
+            }
+            if (Uri.CheckHostName(host) == UriHostNameType.Unknown) return false;
+            error = "Enter a UDP port from 1024 to 65535.";
+            return TryReadPort(selectedPort, out resultPort);
+        }
+
+        private static string FormatEndpoint(string host, ushort endpointPort) =>
+            (host.Contains(":") ? "[" + host + "]" : host) + ":" + endpointPort;
+
+        private static List<(string Address, string Adapter, bool Gateway)> FindHostAddresses()
+        {
+            var candidates = new List<(string Address, string Adapter, bool Gateway)>();
+            try
+            {
+                foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (adapter.OperationalStatus != OperationalStatus.Up ||
+                        adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    var properties = adapter.GetIPProperties();
+                    bool hasGateway = false;
+                    foreach (var gateway in properties.GatewayAddresses)
+                        if (gateway.Address.AddressFamily == AddressFamily.InterNetwork &&
+                            !gateway.Address.Equals(IPAddress.Any)) hasGateway = true;
+                    foreach (var unicast in properties.UnicastAddresses)
+                    {
+                        if (unicast.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        byte[] bytes = unicast.Address.GetAddressBytes();
+                        if (bytes[0] == 10 || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+                            (bytes[0] == 192 && bytes[1] == 168))
+                            candidates.Add((unicast.Address.ToString(), adapter.Name, hasGateway));
+                    }
+                }
+            }
+            catch (NetworkInformationException exception)
+            {
+                Debug.LogWarning("[NGO LAN] Could not list local addresses: " + exception.Message);
+            }
+            candidates.Sort((left, right) =>
+            {
+                int gatewayOrder = right.Gateway.CompareTo(left.Gateway);
+                if (gatewayOrder != 0) return gatewayOrder;
+                int adapterOrder = StringComparer.OrdinalIgnoreCase.Compare(left.Adapter, right.Adapter);
+                return adapterOrder != 0 ? adapterOrder : StringComparer.Ordinal.Compare(left.Address, right.Address);
+            });
+            return candidates;
         }
 
         private void SetConnectionChoice()
@@ -216,6 +335,7 @@ namespace JujutsuDuel.NgoPrototype
         {
             if (!manager.IsServer)
             {
+                joiningEndpoint = null;
                 status = "Connected to host (client " + clientId + ")";
                 Debug.Log("[NGO LAN] CLIENT_READY id=" + clientId);
                 return;
@@ -277,9 +397,18 @@ namespace JujutsuDuel.NgoPrototype
         {
             slots.Remove(clientId);
             approvedChoices.Remove(clientId);
-            status = manager != null && manager.IsServer
-                ? "Connected players: " + slots.Count + "/" + maxPlayers
-                : string.IsNullOrEmpty(manager?.DisconnectReason) ? "Disconnected" : manager.DisconnectReason;
+            if (manager.IsServer) status = "Connected players: " + slots.Count + "/" + maxPlayers;
+            else if (joiningEndpoint != null)
+            {
+                status = cancelingJoin ? "Join canceled." :
+                    "Could not join " + joiningEndpoint + ". Check the host, same Wi-Fi and game build.";
+                if (!cancelingJoin && !string.IsNullOrWhiteSpace(manager.DisconnectReason))
+                    status += "\n" + manager.DisconnectReason;
+                joiningEndpoint = null;
+                cancelingJoin = false;
+                Debug.Log("[NGO LAN] " + status);
+            }
+            else status = string.IsNullOrEmpty(manager.DisconnectReason) ? "Disconnected" : manager.DisconnectReason;
             Debug.Log("[NGO LAN] LEAVE id=" + clientId);
         }
 
@@ -333,21 +462,23 @@ namespace JujutsuDuel.NgoPrototype
 
         private void OnGUI()
         {
+            if (manager == null) return;
+            var players = manager.SpawnManager?.PlayerObjects ?? Array.Empty<NetworkObject>();
             var style = new GUIStyle(GUI.skin.box);
             style.fontSize = 14;
             style.alignment = TextAnchor.UpperLeft;
             GUILayout.BeginArea(new Rect(15, 15, 420, 485), style);
-            GUILayout.Label("JUJUTSU DUEL - NGO HOST PROTOTYPE");
-            GUILayout.Label("Status: " + status);
-            GUILayout.Label("Clients: " + (manager != null && manager.IsListening
-                ? manager.ConnectedClients.Count.ToString() : "0") + " / " + maxPlayers);
+            GUILayout.Label("JUJUTSU DUEL - LAN / Protocol " + manager.NetworkConfig.ProtocolVersion);
+            GUILayout.Label("Status: " + status, new GUIStyle(GUI.skin.label) { wordWrap = true });
+            GUILayout.Label("Clients: " + players.Count + " / " + maxPlayers);
 
-            if (manager != null && !manager.IsListening)
+            if (!manager.IsListening)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Host IP", GUILayout.Width(55));
-                address = GUILayout.TextField(address, GUILayout.Width(175));
-                GUILayout.Label("UDP " + port);
+                GUILayout.Label("Host IP:port", GUILayout.Width(80));
+                address = GUILayout.TextField(address, 256, GUILayout.Width(210));
+                GUILayout.Label("UDP");
+                portInput = GUILayout.TextField(portInput, 5, GUILayout.Width(55));
                 GUILayout.EndHorizontal();
                 GUILayout.Label("Character");
                 characterChoice = (CharacterChoice)GUILayout.SelectionGrid((int)characterChoice,
@@ -357,7 +488,16 @@ namespace JujutsuDuel.NgoPrototype
                 if (GUILayout.Button("Join")) StartClient();
                 GUILayout.EndHorizontal();
             }
-            else if (manager != null)
+            else if (joiningEndpoint != null)
+            {
+                if (GUILayout.Button("Cancel Join"))
+                {
+                    cancelingJoin = true;
+                    status = "Join canceled.";
+                    manager.Shutdown();
+                }
+            }
+            else
             {
                 if (GUILayout.Button("Disconnect")) manager.Shutdown();
                 var localFighter = manager.LocalClient?.PlayerObject?.GetComponent<DuelNgoFighter>();
@@ -376,6 +516,7 @@ namespace JujutsuDuel.NgoPrototype
                 if (manager.IsHost && !roundActive && slots.Count >= 2 &&
                     GUILayout.Button(roundNumber == 0 ? "Start Round" : "Start Next Round"))
                     StartRound();
+                if (manager.IsHost && !roundActive) DrawHostInvite();
                 if (localFighter != null)
                 {
                     if (localFighter.Locked) GUILayout.Label("무량공처 · 행동 불가");
@@ -384,9 +525,9 @@ namespace JujutsuDuel.NgoPrototype
                 }
                 // All peers should see the same authoritative health and energy,
                 // not only the local player's HUD. Useful for LAN parity testing.
-                foreach (DuelNgoFighter fighter in FindObjectsByType<DuelNgoFighter>(FindObjectsSortMode.None))
+                foreach (NetworkObject player in players)
                 {
-                    if (!fighter.IsSpawned) continue;
+                    if (player == null || !player.TryGetComponent(out DuelNgoFighter fighter) || !fighter.IsSpawned) continue;
                     GUILayout.Label((fighter.IsOwner ? "[You] " : "") +
                         (fighter.Gojo ? "Gojo " : "Sukuna ") + fighter.OwnerClientId +
                         "  HP: " + fighter.HealthPoints.Value +
@@ -405,6 +546,39 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Label("RMB near punch contact: Black Flash");
             GUILayout.Label("LAN ONLY - prototype, not for public hosting");
             GUILayout.EndArea();
+        }
+
+        private void DrawHostInvite()
+        {
+            if (hostAddresses == null || hostAddresses.Count == 0)
+            {
+                GUILayout.Label("No private LAN IPv4 found. Same PC: " + FormatEndpoint("127.0.0.1", port));
+                if (GUILayout.Button("Refresh Adapters")) RefreshHostAddresses();
+                return;
+            }
+            var entry = hostAddresses[hostAddressIndex];
+            string invite = FormatEndpoint(entry.Address, port);
+            GUILayout.Label("Invite: " + invite + " (" + entry.Adapter + ")");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(inviteCopied ? "Copied" : "Copy Invite"))
+            {
+                GUIUtility.systemCopyBuffer = invite;
+                inviteCopied = true;
+            }
+            if (hostAddresses.Count > 1 && GUILayout.Button("Next Adapter"))
+            {
+                hostAddressIndex = (hostAddressIndex + 1) % hostAddresses.Count;
+                inviteCopied = false;
+            }
+            if (GUILayout.Button("Refresh Adapters")) RefreshHostAddresses();
+            GUILayout.EndHorizontal();
+        }
+
+        private void RefreshHostAddresses()
+        {
+            hostAddresses = FindHostAddresses();
+            hostAddressIndex = 0;
+            inviteCopied = false;
         }
 
         private void OnDestroy()

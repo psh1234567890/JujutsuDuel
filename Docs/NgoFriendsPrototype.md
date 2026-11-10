@@ -63,13 +63,17 @@ is incompatible with the v8 updater, connection protocol and binary.
    Select Auto, Gojo or Sukuna, then click Host on the desktop. Port is 27889.
 5. To build standalone: Tools > JujutsuDuel > NGO >
    Build isolated Windows test client. The builder takes only this scene.
-6. Copy the isolated test build to an additional PC. Enter the host's
-   private WiFi/Ethernet address, select a character, then click Join.
+6. Extract the same portable Windows ZIP on both PCs. The host clicks
+   **Copy Invite** to copy the local IPv4 and UDP port. On the other PC,
+   paste it into **Host IP:port**, select a character and click **Join**.
+   If the host lists multiple network adapters, use the one connected to
+   the same LAN. **Refresh Adapters** rereads the host's addresses.
+   If you enter a bare address, the separate UDP field supplies the port.
    To start from the command line, use one of these examples.
 
    ```text
    --ngo-host --ngo-port=27889 --ngo-character=sukuna
-   --ngo-client --ngo-address=HOST_PRIVATE_IP --ngo-port=27889 --ngo-character=gojo
+   --ngo-client --ngo-address=HOST_PRIVATE_IP:27889 --ngo-character=gojo
    ```
 
    Omitting `--ngo-character` uses Auto.
@@ -131,6 +135,11 @@ is incompatible with the v8 updater, connection protocol and binary.
     process. Verified cast pose and audio cues, fusion rings, Murasaki
     dissolve, Aka hit feedback, and a single original punch sound for a hit.
     The smoke checks presentation state and sound playback calls.
+[x] Windows invite build on 2026-11-10: 13 endpoint parser cases, eight
+    players joining on one PC and the ninth rejected. On one PC the host's
+    private Wi-Fi IPv4 and a custom port worked with the pasted endpoint
+    format. A client on the prior protocol 3 feedback build also joined.
+    An unused port returned a connection hint after about nine seconds.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host
