@@ -7,6 +7,7 @@ namespace JujutsuDuel.Prototype
     // The closed shell owns its colliders. The open field has visual guides only.
     internal sealed class DomainField : MonoBehaviour
     {
+        internal const int MaxVisibleSlashes = 16;
         private const int Segments = 64;
         private const int LatitudeBands = 32;
         private Material material;
@@ -14,8 +15,14 @@ namespace JujutsuDuel.Prototype
         private Mesh surfaceMesh;
         private Mesh innerCollisionMesh;
         private Color color;
-        private LineRenderer slash;
-        private float slashUntil;
+        private struct Slash
+        {
+            public LineRenderer Line;
+            public float Until;
+        }
+
+        private Slash[] slashes;
+        private int nextSlash;
 
         internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed,
             Material material, GameObject shrinePrefab, bool physical = true)
@@ -114,8 +121,7 @@ namespace JujutsuDuel.Prototype
             var shrine = Instantiate(shrinePrefab, transform, false);
             if (!physical)
                 foreach (var collider in shrine.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
-            slash = AddLine("Sure-hit slash", 2, 0.075f);
-            slash.enabled = false;
+            slashes = new Slash[MaxVisibleSlashes];
         }
 
         private void AddRing(float radius, float height, float width)
@@ -145,17 +151,24 @@ namespace JujutsuDuel.Prototype
 
         internal void FlashSlash(Vector3 target)
         {
+            if (slashes == null) return;
+            ref Slash effect = ref slashes[nextSlash];
+            nextSlash = (nextSlash + 1) % slashes.Length;
+            if (effect.Line == null) effect.Line = AddLine("Sure-hit slash", 2, 0.075f);
             Vector3 point = target - transform.position;
             float side = Mathf.Repeat(Time.time, 1f) < 0.5f ? -1f : 1f;
-            slash.SetPosition(0, point + new Vector3(-0.9f, 0.35f, side * -0.6f));
-            slash.SetPosition(1, point + new Vector3(0.9f, 1.75f, side * 0.6f));
-            slash.enabled = true;
-            slashUntil = Time.time + 0.15f;
+            effect.Line.SetPosition(0, point + new Vector3(-0.9f, 0.35f, side * -0.6f));
+            effect.Line.SetPosition(1, point + new Vector3(0.9f, 1.75f, side * 0.6f));
+            effect.Line.enabled = true;
+            effect.Until = Time.time + 0.15f;
         }
 
         private void LateUpdate()
         {
-            if (slash != null && slash.enabled && Time.time >= slashUntil) slash.enabled = false;
+            if (slashes == null) return;
+            foreach (Slash effect in slashes)
+                if (effect.Line != null && effect.Line.enabled && Time.time >= effect.Until)
+                    effect.Line.enabled = false;
         }
 
         private void OnDestroy()

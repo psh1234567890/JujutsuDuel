@@ -122,7 +122,7 @@ namespace JujutsuDuel.NgoPrototype
         private DomainField domainView;
         private SimpleDomainField simpleView;
         private MahoragaCombat summonView;
-        private Vector3? pendingDomainSlash;
+        private readonly Queue<Vector3> pendingDomainSlashes = new Queue<Vector3>(DomainField.MaxVisibleSlashes);
         private bool punchWasActive;
         private int lastComboStrike;
 
@@ -224,6 +224,7 @@ namespace JujutsuDuel.NgoPrototype
             purpleProxy?.Dispose();
             blueProxy = redProxy = purpleProxy = null;
             if (domainView != null) Destroy(domainView.gameObject);
+            pendingDomainSlashes.Clear();
             if (simpleView != null) Destroy(simpleView.gameObject);
             if (summonView != null) Destroy(summonView.gameObject);
             dismantleView?.Dispose();
@@ -581,7 +582,8 @@ namespace JujutsuDuel.NgoPrototype
         [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
         private void PresentDomainSlashRpc(Vector3 point)
         {
-            pendingDomainSlash = point;
+            if (pendingDomainSlashes.Count == DomainField.MaxVisibleSlashes) pendingDomainSlashes.Dequeue();
+            pendingDomainSlashes.Enqueue(point);
         }
 
         private void OnBlackFlashLanded(DamageResult result)
@@ -845,11 +847,11 @@ namespace JujutsuDuel.NgoPrototype
             {
                 Destroy(domainView.gameObject);
                 domainView = null;
+                pendingDomainSlashes.Clear();
             }
-            if (domainView != null && pendingDomainSlash.HasValue)
+            if (domainView != null)
             {
-                domainView.FlashSlash(pendingDomainSlash.Value);
-                pendingDomainSlash = null;
+                while (pendingDomainSlashes.TryDequeue(out Vector3 point)) domainView.FlashSlash(point);
             }
             if (simpleIntegrity.Value > 0 && simpleView == null && simple != null)
                 simpleView = simple.CreatePresentation();

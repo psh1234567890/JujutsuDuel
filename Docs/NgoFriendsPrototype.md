@@ -140,6 +140,13 @@ is incompatible with the v8 updater, connection protocol and binary.
     private Wi-Fi IPv4 and a custom port worked with the pasted endpoint
     format. A client on the prior protocol 3 feedback build also joined.
     An unused port returned a connection hint after about nine seconds.
+[x] Eight-process combat smoke on one PC, 2026-11-10: eight independent
+    movements, four Ao casts and four Mahoraga summons, round results and
+    clean rematch. In the rematch, overlapping Unlimited Voids kept their
+    locks until the last domain ended, Simple Domain protected its caster,
+    and each process showed at least four distinct Shrine slash renderers.
+    The test sent movement and technique requests through the game RPCs
+    and used scripted placement and KO to set up the domain and rematch cases.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host
