@@ -321,7 +321,7 @@ namespace JujutsuDuel.NgoPrototype
                 double now = Time.unscaledTimeAsDouble;
                 movementPrediction.Present(lobby.PredictLocalMovement && !Locked && HealthPoints.Value > 0 &&
                     Round.Value == RoundState.Active && !punchMotion.IsNetworkStriking &&
-                    !HoldsNetworkSpell && now >= suppressMovementUntil, now);
+                    !HoldsNetworkSpell && now >= suppressMovementUntil, now, ConfirmedAoTarget);
                 punchMotion.NetworkPresentationPosition = movementPrediction.Position;
             }
             if (IsSpawned && IsClient && dismantleView != null && Camera.main is Camera view)
@@ -385,13 +385,16 @@ namespace JujutsuDuel.NgoPrototype
                 simulatedMotionSeconds = 0f;
             }
             simulatedMotionSeconds = Mathf.Min(.3f, simulatedMotionSeconds + Time.fixedDeltaTime);
-            serverAllowsPrediction = !orbTarget.HasValue && Time.unscaledTime - lastMovementAt <= .30f &&
+            serverAllowsPrediction = Time.unscaledTime - lastMovementAt <= .30f &&
                 (combatMotion == null || !combatMotion.IsKnockedBack) && (Punch == null || !Punch.IsAttacking);
             RefreshAuthoritativeState();
         }
 
         private bool HoldsNetworkSpell => AoPhase.Value == (byte)SpellState.Holding ||
             AkaPhase.Value == (byte)SpellState.Holding || PurplePhase.Value == (byte)SpellState.Holding;
+
+        private Vector3? ConfirmedAoTarget => Gojo && ((SpellState)AoPhase.Value is SpellState.Flying or SpellState.Persistent)
+            ? AoPosition.Value : null;
 
         private void SetupMovementPrediction()
         {
@@ -505,10 +508,10 @@ namespace JujutsuDuel.NgoPrototype
 
         private void UpdateLocalMotion(Vector3 worldMove, float yaw, float pitch, byte flags)
         {
-            if ((flags & ChaseAo) != 0) SuppressMovementPrediction();
             double now = Time.unscaledTimeAsDouble;
             float vertical = (flags & Descend) != 0 ? -1f : Gojo && (flags & Ascend) != 0 ? 1f : 0f;
-            movementPrediction?.RecordFrame(worldMove, vertical, now, Time.unscaledDeltaTime);
+            bool chase = vertical >= 0f && (flags & ChaseAo) != 0 && ConfirmedAoTarget.HasValue;
+            movementPrediction?.RecordFrame(worldMove, vertical, chase, now, Time.unscaledDeltaTime);
             if (Time.unscaledTime < nextInputAt) return;
             nextInputAt = Time.unscaledTime + 1f / 30f;
             if (++localMotionSequence == 0) localMotionSequence = 1;

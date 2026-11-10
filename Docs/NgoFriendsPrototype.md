@@ -32,8 +32,8 @@ is incompatible with the v8 updater, connection protocol and binary.
   its current opponent leaves or is defeated.
 - Only host writes health, energy, position and orb states. Other clients
   do not run these combat MonoBehaviours and show simplified orb proxies.
-- NetworkTransform handles remote movement presentation; no custom local
-  movement prediction/reconciliation has been added in this prototype yet.
+- NetworkTransform handles remote movement presentation. Participants can
+  predict their own movement and reconcile it with host snapshots.
 - The new visual-only DuelNgoOrbProxy clones the original Ao/Aka/Murasaki
   prefabs' **Visual** child (not SpellOrb or Colliders) and renders the
   network-replicated phase/position. Flight trails, brief launch rings and
@@ -96,10 +96,12 @@ is incompatible with the v8 updater, connection protocol and binary.
 - Sukuna uses Space to step, Q for Dismantle, E for Cleave, F to summon
   Mahoraga, C for Domain Amplification and Ctrl + LMB for a powered hook.
 - Participants can press F2 to compare movement with prediction on and off.
-  Their own rig and camera respond to horizontal movement, ascent, descent
-  and Sukuna's air step. The host sends the step target and acknowledges
-  movement inputs so the participant can correct their view. Prediction
-  checks local collision geometry and limits its lead to 160 ms of movement.
+  Their own rig and camera respond to horizontal movement, ascent, descent,
+  Sukuna's air step and Gojo's Ao chase. The host sends the step target and
+  acknowledges movement inputs so the participant can correct their view.
+  Prediction checks local collision geometry and replays up to 160 ms of
+  input. During Ao chase it uses the latest replicated position of the
+  launched orb and caps the visual lead at 1.2 m.
 - To try prediction under added latency, choose **Join test delay per
   direction** before pressing **Join**. The default is **Off**. The 40, 85
   and 150 ms presets delay the participant's outgoing and incoming gameplay
@@ -121,7 +123,7 @@ is incompatible with the v8 updater, connection protocol and binary.
 - Original local scripts may depend on scene-specific references,
   animation events and timings. Their network behavior requires actual
   in-game testing; successful compilation is NOT proof of ability parity.
-- Free fall, Ao chase and combat outcomes follow the host. Movement
+- Free fall and combat outcomes follow the host. Movement
   prediction pauses during knockback and cast presentation. Performance
   for 8 players still needs device measurements for CPU/RAM, bandwidth and
   frame times.
@@ -177,6 +179,11 @@ is incompatible with the v8 updater, connection protocol and binary.
     85 and 150 ms each way. The local view responded before replication and
     settled at the host's height. The runs also checked the 5 m ceiling,
     landing, ground walking and movement with prediction off.
+[x] Ao chase smoke on one PC, 2026-11-11. With 85 ms of added delay each
+    way, Gojo's view moved ahead of replication for both flying and
+    persistent Ao. The visual offset stayed within 1.2 m during each
+    sample. The run also checked convergence after releasing X, stopping
+    after Ao expired while X was held, and chase with prediction disabled.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host

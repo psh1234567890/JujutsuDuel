@@ -9,6 +9,7 @@ namespace JujutsuDuel.NgoPrototype
     internal sealed class DuelNgoMovementPrediction
     {
         private const double ReplaySeconds = .16;
+        private const float ChaseLeadSeconds = .08f;
         private const double SnapshotTimeout = .25;
         private const double StepAckTimeout = .45;
         private const float CorrectionSpeed = 26f;
@@ -35,13 +36,15 @@ namespace JujutsuDuel.NgoPrototype
         {
             internal readonly Vector3 Intent;
             internal readonly float Vertical;
+            internal readonly bool Chase;
             internal readonly double End;
             internal readonly float Duration;
 
-            internal InputFrame(Vector3 intent, float vertical, double end, float duration)
+            internal InputFrame(Vector3 intent, float vertical, bool chase, double end, float duration)
             {
                 Intent = intent;
                 Vertical = vertical;
+                Chase = chase;
                 End = end;
                 Duration = duration;
             }
@@ -66,10 +69,10 @@ namespace JujutsuDuel.NgoPrototype
             Position = actor.position;
         }
 
-        internal void RecordFrame(Vector3 intent, float vertical, double now, float duration)
+        internal void RecordFrame(Vector3 intent, float vertical, bool chase, double now, float duration)
         {
             if (vertical < 0f) pendingStepSequence = 0;
-            latestFrame = new InputFrame(intent, vertical, now, Mathf.Min(duration, .05f));
+            latestFrame = new InputFrame(intent, vertical, chase, now, Mathf.Min(duration, .05f));
             while (frames.TryPeek(out var frame) && frame.End <= now - ReplaySeconds) frames.Dequeue();
             if (latestFrame.Duration > 0f) frames.Enqueue(latestFrame);
         }
@@ -105,7 +108,7 @@ namespace JujutsuDuel.NgoPrototype
             receivedAt = now;
         }
 
-        internal void Present(bool enabled, double now)
+        internal void Present(bool enabled, double now, Vector3? aoTarget)
         {
             Vector3 root = actor.position;
             if (!enabled || !body.enabled || now - receivedAt > SnapshotTimeout ||
@@ -118,23 +121,34 @@ namespace JujutsuDuel.NgoPrototype
             double start = Math.Max(now - ReplaySeconds, confirmedThrough);
             bool pendingStep = pendingStepSequence != 0 && now - pendingStepAt <= StepAckTimeout;
             bool predictHeight = gojo || pendingStep || serverStepTarget >= 0f;
+            bool replayedChase = false;
             Vector3 target = serverPosition;
             foreach (InputFrame frame in frames)
             {
                 if (frame.End <= start) continue;
                 predictHeight |= frame.Vertical != 0f;
-                target = Advance(target, frame, start, pendingStep);
+                target = Advance(target, frame, start, pendingStep, aoTarget, ref replayedChase);
             }
             // Keep new input responsive while easing corrections from the host.
             Vector3 continued = wasPredicting ? Position : target;
             if (wasPredicting && latestFrame.End == now)
-                continued = Advance(continued, latestFrame, now - latestFrame.Duration, pendingStep);
+                continued = Advance(continued, latestFrame, now - latestFrame.Duration, pendingStep, aoTarget, ref replayedChase);
             if (!predictHeight) target.y = continued.y = root.y;
             Vector3 corrected = Vector3.Lerp(continued, target, 1f - Mathf.Exp(-CorrectionSpeed * Time.unscaledDeltaTime));
             Vector3 delta = corrected - root;
-            float verticalLimit = PlayerMotor.VerticalSpeed * (float)ReplaySeconds;
-            Vector3 offset = Vector3.ClampMagnitude(new Vector3(delta.x, 0f, delta.z), speed * (float)ReplaySeconds);
-            offset.y = Mathf.Clamp(Mathf.Clamp(corrected.y, 0f, PlayerMotor.AirCeiling) - root.y, -verticalLimit, verticalLimit);
+            delta.y = Mathf.Clamp(corrected.y, 0f, PlayerMotor.AirCeiling) - root.y;
+            Vector3 offset;
+            if (replayedChase)
+            {
+                // Chase is faster than walking, so lead the replica by a shorter interval.
+                offset = Vector3.ClampMagnitude(delta, PlayerMotor.BlueTravelSpeed * ChaseLeadSeconds);
+            }
+            else
+            {
+                float verticalLimit = PlayerMotor.VerticalSpeed * (float)ReplaySeconds;
+                offset = Vector3.ClampMagnitude(new Vector3(delta.x, 0f, delta.z), speed * (float)ReplaySeconds);
+                offset.y = Mathf.Clamp(delta.y, -verticalLimit, verticalLimit);
+            }
             // Resolve wall clearance before height, so touching a wall does not block an ascent.
             float verticalOffset = offset.y;
             offset.y = 0f;
@@ -145,9 +159,16 @@ namespace JujutsuDuel.NgoPrototype
             wasPredicting = true;
         }
 
-        private Vector3 Advance(Vector3 position, InputFrame frame, double since, bool pendingStep)
+        private Vector3 Advance(Vector3 position, InputFrame frame, double since, bool pendingStep,
+            Vector3? aoTarget, ref bool replayedChase)
         {
             float duration = Mathf.Clamp((float)(frame.End - since), 0f, frame.Duration);
+            if (frame.Chase && aoTarget is Vector3 target &&
+                PlayerMotor.BlueChaseDisplacement(position, target, duration) is Vector3 chase)
+            {
+                replayedChase = true;
+                return position + chase;
+            }
             position += frame.Intent * (speed * duration);
             if (frame.Vertical != 0f)
             {

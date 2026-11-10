@@ -30,7 +30,7 @@ namespace JujutsuDuel.Prototype
         internal const float VerticalSpeed = 5f;
         internal const float AirStepHeight = 1.6f;
         private const float AirStepSeconds = 1.2f;
-        private const float BlueTravelSpeed = 15f;
+        internal const float BlueTravelSpeed = 15f;
 
         public bool IsAirborne => aerialCombat && transform.position.y > AirborneHeight;
         internal float ActiveStepTarget => Time.time < stepUntil ? stepHeight : -1f;
@@ -135,20 +135,23 @@ namespace JujutsuDuel.Prototype
             Vector3 displacement = Vector3.ClampMagnitude(movement, 1f) * (moveSpeed * deltaTime);
             displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
 
-            if (aerialCharacter == CombatCharacter.Gojo && blueTarget is Vector3 target)
-            {
-                target.y = Mathf.Clamp(target.y - 1f, 0f, AirCeiling);
-                Vector3 pull = target - transform.position;
-                float distance = pull.magnitude;
-                if (distance > 0.5f)
-                    displacement = pull / distance * Mathf.Min(BlueTravelSpeed * deltaTime, distance - 0.5f);
-            }
+            if (aerialCharacter == CombatCharacter.Gojo && blueTarget is Vector3 target &&
+                BlueChaseDisplacement(transform.position, target, deltaTime) is Vector3 chase)
+                displacement = chase;
 
             if ((MoveAndFace(displacement, aimPoint, deltaTime) & CollisionFlags.Above) != 0)
             {
                 stepHeight = transform.position.y;
                 verticalSpeed = 0f;
             }
+        }
+
+        internal static Vector3? BlueChaseDisplacement(Vector3 position, Vector3 orbPosition, float deltaTime)
+        {
+            orbPosition.y = Mathf.Clamp(orbPosition.y - 1f, 0f, AirCeiling);
+            Vector3 pull = orbPosition - position;
+            float distance = pull.magnitude;
+            return distance > .5f ? pull / distance * Mathf.Min(BlueTravelSpeed * deltaTime, distance - .5f) : null;
         }
 
         private float AerialVerticalDelta(float height, bool ascend, bool step, bool descend, float dt)
