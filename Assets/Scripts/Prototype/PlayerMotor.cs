@@ -25,13 +25,15 @@ namespace JujutsuDuel.Prototype
         private float stepHeight, stepUntil;
 
         internal const float AirCeiling = 5f;
+        internal const float AirborneHeight = 0.12f;
         internal float WalkSpeed => moveSpeed;
-        private const float VerticalSpeed = 5f;
-        private const float AirStepHeight = 1.6f;
+        internal const float VerticalSpeed = 5f;
+        internal const float AirStepHeight = 1.6f;
         private const float AirStepSeconds = 1.2f;
         private const float BlueTravelSpeed = 15f;
 
-        public bool IsAirborne => aerialCombat && transform.position.y > 0.12f;
+        public bool IsAirborne => aerialCombat && transform.position.y > AirborneHeight;
+        internal float ActiveStepTarget => Time.time < stepUntil ? stepHeight : -1f;
 
         public bool IsDashing => dashTimeRemaining > 0f;
         // Presentation must recognize the final clamped dash step even though

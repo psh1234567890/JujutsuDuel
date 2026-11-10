@@ -82,7 +82,7 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
    and cooldowns, keeping their selected character. New players can join
-   between rounds. Everyone in the room needs the same protocol 4 build.
+   between rounds. Everyone in the room needs the same protocol 5 build.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
   descend and G to expand their domain. LMB punches and can queue a second
@@ -95,11 +95,11 @@ is incompatible with the v8 updater, connection protocol and binary.
   Shift + wheel adjusts the held orb's range. Hold X to chase launched Ao.
 - Sukuna uses Space to step, Q for Dismantle, E for Cleave, F to summon
   Mahoraga, C for Domain Amplification and Ctrl + LMB for a powered hook.
-- Participants can press F2 to compare ground movement with prediction on
-  and off. When on, the participant's own rig and camera react to recent
-  input and correct toward the host as movement acknowledgments arrive.
-  Prediction checks the local collision geometry and can lead the
-  replicated position by up to 160 ms of walking.
+- Participants can press F2 to compare movement with prediction on and off.
+  Their own rig and camera respond to horizontal movement, ascent, descent
+  and Sukuna's air step. The host sends the step target and acknowledges
+  movement inputs so the participant can correct their view. Prediction
+  checks local collision geometry and limits its lead to 160 ms of movement.
 - To try prediction under added latency, choose **Join test delay per
   direction** before pressing **Join**. The default is **Off**. The 40, 85
   and 150 ms presets delay the participant's outgoing and incoming gameplay
@@ -121,10 +121,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 - Original local scripts may depend on scene-specific references,
   animation events and timings. Their network behavior requires actual
   in-game testing; successful compilation is NOT proof of ability parity.
-- Prediction covers ground walking. Flight, air step, Ao chase and combat
-  outcomes follow the host, and prediction pauses during knockback and cast
-  presentation. Performance for 8 players still needs device measurements
-  for CPU/RAM, bandwidth and frame times.
+- Free fall, Ao chase and combat outcomes follow the host. Movement
+  prediction pauses during knockback and cast presentation. Performance
+  for 8 players still needs device measurements for CPU/RAM, bandwidth and
+  frame times.
 - The 2-8-player architecture does not require restarting native v8, which
   must remain separately deployable.
 
@@ -172,6 +172,11 @@ is incompatible with the v8 updater, connection protocol and binary.
     times were 34, 166, 233 and 367 ms for the Off, 40, 85 and 150 ms
     presets, respectively. Ground prediction responded before replication
     with 85 and 150 ms of added delay and settled after release.
+[x] Protocol 5 air movement smoke on one PC, 2026-11-11. Gojo's ascent and
+    descent passed at 85 ms each way. Sukuna's step and descent passed at
+    85 and 150 ms each way. The local view responded before replication and
+    settled at the host's height. The runs also checked the 5 m ceiling,
+    landing, ground walking and movement with prediction off.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host

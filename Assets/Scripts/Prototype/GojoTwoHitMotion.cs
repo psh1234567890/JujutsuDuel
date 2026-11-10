@@ -198,7 +198,8 @@ namespace JujutsuDuel.Prototype
             int stage = networkPresentation ? networkStage : combo.Stage;
             bool empowered = networkPresentation ? networkEmpowered : combo.Punch.IsEmpowered;
             DashPoseFrame = motor != null && (motor.IsDashing || (keepMovingLegs && motor.DashedThisTick));
-            bool moving = speed > 0.05f && (motor == null || !motor.IsAirborne);
+            bool airborne = networkPresentation ? position.y > PlayerMotor.AirborneHeight : motor != null && motor.IsAirborne;
+            bool moving = speed > 0.05f && !airborne;
             bool walking = moving && !DashPoseFrame;
             float blend = dt / Mathf.Max(0.01f, blendSeconds);
             // Ease from idle into the original heavy guard pose without changing

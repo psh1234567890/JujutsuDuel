@@ -69,7 +69,7 @@ namespace JujutsuDuel.NgoPrototype
         private int activeJoinDelayMs;
         private ulong lastRttMs;
         private float nextRttSampleAt;
-        internal bool PredictLocalWalk { get; private set; } = true;
+        internal bool PredictLocalMovement { get; private set; } = true;
 
         internal IEnumerable<DuelNgoFighter> Fighters()
         {
@@ -89,7 +89,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 4;
+            manager.NetworkConfig.ProtocolVersion = 5;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -489,7 +489,7 @@ namespace JujutsuDuel.NgoPrototype
         {
             if (!manager.IsConnectedClient || manager.IsServer || manager.ShutdownInProgress) return;
             if (Keyboard.current?.f2Key.wasPressedThisFrame == true)
-                PredictLocalWalk = !PredictLocalWalk;
+                PredictLocalMovement = !PredictLocalMovement;
             if (Time.unscaledTime < nextRttSampleAt) return;
             nextRttSampleAt = Time.unscaledTime + .5f;
             lastRttMs = transport.GetCurrentRtt(Unity.Netcode.NetworkManager.ServerClientId);
@@ -562,8 +562,8 @@ namespace JujutsuDuel.NgoPrototype
                         string delay = activeJoinDelayMs > 0 ? "  |  Test +" + activeJoinDelayMs + " ms each way" : "";
                         GUILayout.Label("RTT: " + latency + delay);
                     }
-                    if (localFighter.HasWalkPrediction)
-                        GUILayout.Label("Walk prediction: " + (PredictLocalWalk ? "ON" : "OFF") + "  (F2)");
+                    if (localFighter.HasMovementPrediction)
+                        GUILayout.Label("Movement prediction: " + (PredictLocalMovement ? "ON" : "OFF") + "  (F2)");
                     if (localFighter.Locked) GUILayout.Label("무량공처 · 행동 불가");
                     if (localFighter.FocusWindow) GUILayout.Label("흑섬 · 지금 우클릭");
                     if (localFighter.HeldRange > 0f) GUILayout.Label($"Ao / Aka range: {localFighter.HeldRange:0} m");

@@ -100,15 +100,16 @@ namespace JujutsuDuel.NgoPrototype
         private readonly float[] lastActionAt = new float[(int)Technique.Count];
         private float lastStepAt = -10f;
         private bool pendingServerStep;
+        private uint localStepSequence, serverStepSequence, processedStepSequence;
         private float nextInputAt;
         private uint localMotionSequence, serverMotionSequence, simulatedMotionSequence;
         private float simulatedMotionSeconds;
-        private bool serverWalking;
-        private DuelNgoWalkPrediction walkPrediction;
+        private bool serverAllowsPrediction;
+        private DuelNgoMovementPrediction movementPrediction;
         private CombatMotion combatMotion;
-        private int lastWalkSnapshotTick;
-        private bool receivedWalkSnapshot;
-        private double suppressWalkUntil;
+        private int lastMovementSnapshotTick;
+        private bool receivedMovementSnapshot;
+        private double suppressMovementUntil;
         private DuelNgoOrbProxy blueProxy;
         private DuelNgoOrbProxy redProxy;
         private DuelNgoOrbProxy purpleProxy;
@@ -143,8 +144,8 @@ namespace JujutsuDuel.NgoPrototype
         internal int SummonHealth => summonHealth.Value;
         internal int BlackFlashCount => blackFlashCount.Value;
         internal float HeldRange => heldRange.Value;
-        internal bool HasWalkPrediction => walkPrediction != null;
-        internal Vector3 PresentationPosition => walkPrediction != null ? walkPrediction.Position : transform.position;
+        internal bool HasMovementPrediction => movementPrediction != null;
+        internal Vector3 PresentationPosition => movementPrediction != null ? movementPrediction.Position : transform.position;
         internal bool FocusWindow
         {
             get
@@ -195,7 +196,7 @@ namespace JujutsuDuel.NgoPrototype
                     Motor.EnableAerialCombat(Gojo ? CombatCharacter.Gojo : CombatCharacter.Sukuna);
                 }
                 serverYaw = transform.eulerAngles.y;
-                if (!IsOwner) NetworkManager.NetworkTickSystem.Tick += PublishWalkingSnapshot;
+                if (!IsOwner) NetworkManager.NetworkTickSystem.Tick += PublishMovementSnapshot;
                 RefreshAuthoritativeState();
             }
             else
@@ -214,7 +215,7 @@ namespace JujutsuDuel.NgoPrototype
                 " health=" + HealthPoints.Value + " energy=" + EnergyPoints.Value);
             if (IsOwner && IsClient)
             {
-                if (!IsServer) SetupWalkPrediction();
+                if (!IsServer) SetupMovementPrediction();
                 DuelNgoCamera.AttachTo(this);
             }
 
@@ -227,10 +228,10 @@ namespace JujutsuDuel.NgoPrototype
         public override void OnNetworkDespawn()
         {
             if (IsServer && NetworkManager?.NetworkTickSystem is NetworkTickSystem tickSystem)
-                tickSystem.Tick -= PublishWalkingSnapshot;
-            walkPrediction?.Reset();
+                tickSystem.Tick -= PublishMovementSnapshot;
+            movementPrediction?.Reset();
             if (punchMotion != null) punchMotion.NetworkPresentationPosition = null;
-            walkPrediction = null;
+            movementPrediction = null;
             if (IsServer) StopCombat();
             if (domain != null) domain.SlashLanded -= PresentDomainSlashRpc;
             if (blackFlash != null) blackFlash.Landed -= OnBlackFlashLanded;
@@ -274,7 +275,7 @@ namespace JujutsuDuel.NgoPrototype
         private void OnProxyHealthChanged(int previous, int next)
         {
             if (next >= previous) return;
-            SuppressWalkPrediction();
+            SuppressMovementPrediction();
             var hitMotion = GetComponentInChildren<SukunaHitMotion>();
             if (hitMotion != null) hitMotion.PlayNetworkHit();
         }
@@ -315,13 +316,13 @@ namespace JujutsuDuel.NgoPrototype
 
         private void LateUpdate()
         {
-            if (IsSpawned && walkPrediction != null)
+            if (IsSpawned && movementPrediction != null)
             {
                 double now = Time.unscaledTimeAsDouble;
-                walkPrediction.Present(lobby.PredictLocalWalk && !Locked && HealthPoints.Value > 0 &&
+                movementPrediction.Present(lobby.PredictLocalMovement && !Locked && HealthPoints.Value > 0 &&
                     Round.Value == RoundState.Active && !punchMotion.IsNetworkStriking &&
-                    !HoldsNetworkSpell && now >= suppressWalkUntil, now);
-                punchMotion.NetworkPresentationPosition = walkPrediction.Position;
+                    !HoldsNetworkSpell && now >= suppressMovementUntil, now);
+                punchMotion.NetworkPresentationPosition = movementPrediction.Position;
             }
             if (IsSpawned && IsClient && dismantleView != null && Camera.main is Camera view)
                 foreach (Vector3 point in dismantlePositions) dismantleView.DrawSlash(view, point);
@@ -346,10 +347,11 @@ namespace JujutsuDuel.NgoPrototype
             {
                 return;
             }
+            processedStepSequence = serverStepSequence;
             if (Round.Value != RoundState.Active || Health == null || Health.IsDefeated ||
                 Health.ActionsLocked || Motor == null)
             {
-                serverWalking = false;
+                serverAllowsPrediction = false;
                 pendingServerStep = false;
                 RefreshAuthoritativeState();
                 return;
@@ -383,8 +385,7 @@ namespace JujutsuDuel.NgoPrototype
                 simulatedMotionSeconds = 0f;
             }
             simulatedMotionSeconds = Mathf.Min(.3f, simulatedMotionSeconds + Time.fixedDeltaTime);
-            serverWalking = !step && serverFlags == 0 && !Motor.IsAirborne &&
-                Time.unscaledTime - lastMovementAt <= .30f &&
+            serverAllowsPrediction = !orbTarget.HasValue && Time.unscaledTime - lastMovementAt <= .30f &&
                 (combatMotion == null || !combatMotion.IsKnockedBack) && (Punch == null || !Punch.IsAttacking);
             RefreshAuthoritativeState();
         }
@@ -392,34 +393,37 @@ namespace JujutsuDuel.NgoPrototype
         private bool HoldsNetworkSpell => AoPhase.Value == (byte)SpellState.Holding ||
             AkaPhase.Value == (byte)SpellState.Holding || PurplePhase.Value == (byte)SpellState.Holding;
 
-        private void SetupWalkPrediction()
+        private void SetupMovementPrediction()
         {
             if (Motor == null || punchMotion == null || punchMotion.transform == transform) return;
             Transform visual = punchMotion.transform;
             while (visual.parent != transform) visual = visual.parent;
             foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true))
                 if (collider.enabled) return;
-            walkPrediction = new DuelNgoWalkPrediction(transform, visual, GetComponent<CharacterController>(), Motor.WalkSpeed);
+            movementPrediction = new DuelNgoMovementPrediction(transform, visual,
+                GetComponent<CharacterController>(), Motor.WalkSpeed, Gojo);
         }
 
-        private void SuppressWalkPrediction() => suppressWalkUntil = Time.unscaledTimeAsDouble + .18;
+        private void SuppressMovementPrediction() => suppressMovementUntil = Time.unscaledTimeAsDouble + .18;
 
-        private void PublishWalkingSnapshot()
+        private void PublishMovementSnapshot()
         {
             if (simulatedMotionSequence != 0 && IsSpawned)
-                ReceiveWalkingSnapshotRpc(NetworkManager.ServerTime.Tick, simulatedMotionSequence,
-                    transform.position, simulatedMotionSeconds, serverWalking);
+                ReceiveMovementSnapshotRpc(NetworkManager.ServerTime.Tick, simulatedMotionSequence,
+                    transform.position, simulatedMotionSeconds, serverAllowsPrediction, processedStepSequence,
+                    Motor != null ? Motor.ActiveStepTarget : -1f);
         }
 
         [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
-        private void ReceiveWalkingSnapshotRpc(int tick, uint sequence, Vector3 position,
-            float appliedSeconds, bool walking, RpcParams context = default)
+        private void ReceiveMovementSnapshotRpc(int tick, uint sequence, Vector3 position,
+            float appliedSeconds, bool allowed, uint processedStep, float stepTarget, RpcParams context = default)
         {
             if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId ||
-                walkPrediction == null || (receivedWalkSnapshot && unchecked(tick - lastWalkSnapshotTick) <= 0)) return;
-            receivedWalkSnapshot = true;
-            lastWalkSnapshotTick = tick;
-            walkPrediction.Acknowledge(sequence, position, appliedSeconds, walking, Time.unscaledTimeAsDouble);
+                movementPrediction == null || (receivedMovementSnapshot && unchecked(tick - lastMovementSnapshotTick) <= 0)) return;
+            receivedMovementSnapshot = true;
+            lastMovementSnapshotTick = tick;
+            movementPrediction.Acknowledge(sequence, position, appliedSeconds, allowed, processedStep,
+                stepTarget, Time.unscaledTimeAsDouble);
         }
 
         private void CollectLocalInput()
@@ -452,29 +456,26 @@ namespace JujutsuDuel.NgoPrototype
             // Unlike 30 Hz replaceable movement, Sukuna's one-frame air step
             // must use a reliable edge-triggered command, not a sampled flag.
             if (!Gojo && keyboard.spaceKey.wasPressedThisFrame)
-            {
-                SuppressWalkPrediction();
-                SubmitStepRpc();
-            }
+                RequestAirStep();
 
             UpdateLocalMotion(worldMove, yaw, pitch, flags);
 
             // Edge-triggered actions go reliably; hold/release movement is replaceable.
             if (Gojo && keyboard.hKey.wasPressedThisFrame)
             {
-                SuppressWalkPrediction();
+                SuppressMovementPrediction();
                 SubmitActionRpc(Technique.SimpleDomain, yaw, pitch, 0);
             }
             if (keyboard.gKey.wasPressedThisFrame)
             {
-                SuppressWalkPrediction();
+                SuppressMovementPrediction();
                 SubmitActionRpc(Technique.Domain, yaw, pitch, 0);
             }
             if (keyboard.cKey.wasPressedThisFrame) SubmitActionRpc(Technique.Defense, yaw, pitch, 0);
             bool special = keyboard.fKey.wasPressedThisFrame;
             bool primary = keyboard.qKey.wasPressedThisFrame;
             bool secondary = keyboard.eKey.wasPressedThisFrame;
-            if (primary || secondary || special) SuppressWalkPrediction();
+            if (primary || secondary || special) SuppressMovementPrediction();
             if (Gojo && special) SubmitActionRpc(Technique.Special, yaw, pitch, 0);
             else
             {
@@ -489,7 +490,7 @@ namespace JujutsuDuel.NgoPrototype
             bool ctrl = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
             if (mouse.leftButton.wasPressedThisFrame && (Gojo || !(primary || secondary || special)))
             {
-                SuppressWalkPrediction();
+                SuppressMovementPrediction();
                 SubmitActionRpc(Technique.Punch, yaw, pitch, ctrl ? (sbyte)2 : shift ? (sbyte)1 : (sbyte)0);
             }
             if (mouse.rightButton.wasPressedThisFrame)
@@ -504,13 +505,14 @@ namespace JujutsuDuel.NgoPrototype
 
         private void UpdateLocalMotion(Vector3 worldMove, float yaw, float pitch, byte flags)
         {
-            if (flags != 0) SuppressWalkPrediction();
+            if ((flags & ChaseAo) != 0) SuppressMovementPrediction();
             double now = Time.unscaledTimeAsDouble;
-            walkPrediction?.RecordFrame(worldMove, now, Time.unscaledDeltaTime);
+            float vertical = (flags & Descend) != 0 ? -1f : Gojo && (flags & Ascend) != 0 ? 1f : 0f;
+            movementPrediction?.RecordFrame(worldMove, vertical, now, Time.unscaledDeltaTime);
             if (Time.unscaledTime < nextInputAt) return;
             nextInputAt = Time.unscaledTime + 1f / 30f;
             if (++localMotionSequence == 0) localMotionSequence = 1;
-            walkPrediction?.RecordSent(localMotionSequence, now);
+            movementPrediction?.RecordSent(localMotionSequence, now);
             SubmitMotionRpc(new Vector2(worldMove.x, worldMove.z), yaw, pitch, flags, localMotionSequence);
         }
 
@@ -536,11 +538,20 @@ namespace JujutsuDuel.NgoPrototype
             lastMovementAt = Time.unscaledTime;
         }
 
-        [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
-        private void SubmitStepRpc(RpcParams context = default)
+        private void RequestAirStep()
         {
-            if (!IsServer || Round.Value != RoundState.Active || Gojo || context.Receive.SenderClientId != OwnerClientId ||
-                Motor == null || Health == null || Health.IsDefeated || Health.ActionsLocked ||
+            if (++localStepSequence == 0) localStepSequence = 1;
+            movementPrediction?.PredictStep(localStepSequence, Time.unscaledTimeAsDouble);
+            SubmitStepRpc(localStepSequence);
+        }
+
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
+        private void SubmitStepRpc(uint sequence, RpcParams context = default)
+        {
+            if (!IsServer || Gojo || context.Receive.SenderClientId != OwnerClientId || sequence == 0 ||
+                (serverStepSequence != 0 && unchecked((int)(sequence - serverStepSequence)) <= 0)) return;
+            serverStepSequence = sequence;
+            if (Round.Value != RoundState.Active || Motor == null || Health == null || Health.IsDefeated || Health.ActionsLocked ||
                 Time.unscaledTime - lastStepAt < .10f)
             {
                 return;
