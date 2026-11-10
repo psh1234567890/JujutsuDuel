@@ -56,14 +56,19 @@ namespace JujutsuDuel.Prototype
             if (slashGuide.enabled)
                 DrawGuide(slashGuide, view, dismantle.AimOrigin, dismantle.AimDirection(aimPoint, spatialAim), 0.22f, dismantle.AimRange);
 
-            // Render for this camera only, even if a second camera observes the same arena.
-            var render = new RenderParams(slashMaterial) { camera = view, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
-            Quaternion tilt = view.transform.rotation * Quaternion.Euler(0f, 0f, -28f);
             foreach (SpellOrb shot in dismantle.Shots)
             {
                 if (shot == null || !shot.IsAvailable || !shot.IsLaunched) continue;
-                Graphics.RenderMesh(render, slashMesh, 0, Matrix4x4.TRS(shot.transform.position, tilt, Vector3.one));
+                DrawSlash(view, shot.transform.position);
             }
+        }
+
+        internal void DrawSlash(Camera view, Vector3 position)
+        {
+            // Render for this camera only, even if a second camera observes the same arena.
+            var render = new RenderParams(slashMaterial) { camera = view, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            Quaternion tilt = view.transform.rotation * Quaternion.Euler(0f, 0f, -28f);
+            Graphics.RenderMesh(render, slashMesh, 0, Matrix4x4.TRS(position, tilt, Vector3.one));
         }
 
         internal static void DrawGuide(LineRenderer line, Camera view, Vector3 origin, Vector3 launch, float startOffset, float range)

@@ -44,6 +44,34 @@ namespace JujutsuDuel.Prototype
         private bool hasVisualBasis;
         private const float HeavyEntryBlendSeconds = 0.1f;
         private const float HeavyPullbackRightYaw = 15f;
+        private bool networkPresentation;
+        private bool networkStrike;
+        private int networkStage;
+        private bool networkEmpowered, networkHeavy, networkHook;
+        private float networkStart, networkWindup, networkRecovery, networkContactSource;
+
+        internal void UseNetworkPresentation() => networkPresentation = true;
+
+        internal void PresentNetworkStrike(int stage, bool empowered, bool heavy, bool hook,
+            float elapsed, float windup, float recovery)
+        {
+            AnimationClip clip = heavy ? hook ? combo.empoweredHook : combo.empoweredPunch :
+                stage == 1 ? combo.straight : combo.jab;
+            if (clip == null) return;
+            float contact = heavy ? hook ? combo.hookContact : combo.empoweredContact :
+                stage == 1 ? combo.straightContact : combo.jabContact;
+            networkStage = stage;
+            networkEmpowered = empowered;
+            networkHeavy = heavy;
+            networkHook = hook;
+            networkStart = Time.time - elapsed;
+            networkWindup = windup;
+            networkRecovery = recovery;
+            networkContactSource = clip.length * contact;
+            networkStrike = true;
+        }
+
+        internal void CancelNetworkStrike() => networkStrike = false;
 
         public bool GraphReady => graph.IsValid();
         public float SourceTime { get; private set; }
@@ -161,23 +189,27 @@ namespace JujutsuDuel.Prototype
             delta.y = 0f;
             if (dt <= 0f) return;
             float speed = delta.magnitude / dt;
-            bool attacking = combo.Punch.IsAttacking && combo.Stage >= 0;
+            float elapsed = networkPresentation ? Time.time - networkStart : combo.Punch.AttackElapsed;
+            bool attacking = networkPresentation ? networkStrike && elapsed < networkWindup + networkRecovery
+                : combo.Punch.IsAttacking && combo.Stage >= 0;
+            int stage = networkPresentation ? networkStage : combo.Stage;
+            bool empowered = networkPresentation ? networkEmpowered : combo.Punch.IsEmpowered;
             DashPoseFrame = motor != null && (motor.IsDashing || (keepMovingLegs && motor.DashedThisTick));
             bool moving = speed > 0.05f && (motor == null || !motor.IsAirborne);
             bool walking = moving && !DashPoseFrame;
             float blend = dt / Mathf.Max(0.01f, blendSeconds);
             // Ease from idle into the original heavy guard pose without changing
             // its source clock or borrowing another punch/walking animation.
-            bool heavyStrike = attacking && combo.UsesEmpoweredClip;
-            attackWeight = heavyStrike ? Mathf.SmoothStep(0f, 1f, combo.Punch.AttackElapsed / HeavyEntryBlendSeconds)
+            bool heavyStrike = attacking && (networkPresentation ? networkHeavy : combo.UsesEmpoweredClip);
+            attackWeight = heavyStrike ? Mathf.SmoothStep(0f, 1f, elapsed / HeavyEntryBlendSeconds)
                 : Mathf.MoveTowards(attackWeight, attacking ? 1f : 0f, blend);
             walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1f : 0f, blend);
             // During fade-out retain the last strike, not the preceding jab input.
-            int displayStage = attacking ? combo.Stage : VisibleStage;
+            int displayStage = attacking ? stage : VisibleStage;
             if (attacking)
             {
-                VisibleEmpoweredPunch = combo.UsesEmpoweredClip;
-                VisibleHook = combo.UsesHookClip;
+                VisibleEmpoweredPunch = heavyStrike;
+                VisibleHook = networkPresentation ? networkHook : combo.UsesHookClip;
             }
             empoweredWeight = VisibleEmpoweredPunch ? 1f : 0f;
             straightWeight = Mathf.MoveTowards(straightWeight, displayStage == 1 ? 1f : 0f, dt / 0.08f);
@@ -191,13 +223,13 @@ namespace JujutsuDuel.Prototype
             walkPlayable.SetTime(Wrap(walkTime, walk.length));
             if (attacking)
             {
-                VisibleStage = combo.Stage;
-                SourceTime = combo.SourceTime;
+                VisibleStage = stage;
+                SourceTime = networkPresentation ? NetworkSourceTime(elapsed) : combo.SourceTime;
                 if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(SourceTime);
-                else if (combo.Stage == 0) jabPlayable.Play("Jab", 0, SourceTime / combo.jab.length);
+                else if (stage == 0) jabPlayable.Play("Jab", 0, SourceTime / combo.jab.length);
                 else straightPlayable.SetTime(SourceTime);
             }
-            else if (VisibleStage >= 0 && combo.Punch.LastAttackCompleted)
+            else if (VisibleStage >= 0 && (networkPresentation ? networkStrike : combo.Punch.LastAttackCompleted))
             {
                 SourceTime = VisibleEmpoweredPunch ? VisibleHeavyClip.length : VisibleStage == 0 ? combo.jab.length : combo.straight.length;
                 if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(SourceTime);
@@ -222,13 +254,22 @@ namespace JujutsuDuel.Prototype
                 legMixer.SetInputWeight(1, MovingLegWeight);
             }
             ApplyWholeBodyFacing();
-            hitMotion?.Sample(combo.Punch.IsAttacking);
+            hitMotion?.Sample(networkPresentation ? attacking : combo.Punch.IsAttacking);
             EvaluatePose();
             ApplyCorrection();
             AlignHeavyWholeBody();
             if (!attacking && attackWeight <= 0.001f) { VisibleStage = -1; VisibleEmpoweredPunch = VisibleHook = false; }
-            ShowFists(attacking && combo.Punch.IsEmpowered && combo.Stage == 0 && !VisibleEmpoweredPunch,
-                attacking && combo.Punch.IsEmpowered && (VisibleEmpoweredPunch || combo.Stage == 1));
+            ShowFists(attacking && empowered && stage == 0 && !VisibleEmpoweredPunch,
+                attacking && empowered && (VisibleEmpoweredPunch || stage == 1));
+        }
+
+        private float NetworkSourceTime(float elapsed)
+        {
+            if (elapsed <= networkWindup)
+                return Mathf.Lerp(0f, networkContactSource, elapsed / networkWindup);
+            float clipLength = VisibleEmpoweredPunch ? VisibleHeavyClip.length :
+                VisibleStage == 1 ? combo.straight.length : combo.jab.length;
+            return Mathf.Lerp(networkContactSource, clipLength, (elapsed - networkWindup) / networkRecovery);
         }
 
         private static double Wrap(double time, float length) => (time % length + length) % length;

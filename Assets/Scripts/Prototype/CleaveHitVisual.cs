@@ -21,7 +21,11 @@ namespace JujutsuDuel.Prototype
             {
                 return;
             }
+            Show(contact.bounds, target.transform.forward, caster.position, target.transform);
+        }
 
+        internal static void Show(Bounds bounds, Vector3 targetForward, Vector3 casterPosition, Transform target = null)
+        {
             Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null)
             {
@@ -34,11 +38,10 @@ namespace JujutsuDuel.Prototype
                 return;
             }
 
-            Bounds bounds = contact.bounds;
-            Vector3 towardCaster = Vector3.ProjectOnPlane(caster.position - bounds.center, Vector3.up);
+            Vector3 towardCaster = Vector3.ProjectOnPlane(casterPosition - bounds.center, Vector3.up);
             if (towardCaster.sqrMagnitude < 0.0001f)
             {
-                towardCaster = -target.transform.forward;
+                towardCaster = -targetForward;
             }
             towardCaster.Normalize();
 
@@ -48,7 +51,7 @@ namespace JujutsuDuel.Prototype
 
             var effect = new GameObject("Cleave triple slash").AddComponent<CleaveHitVisual>();
             effect.transform.SetPositionAndRotation(surface, Quaternion.LookRotation(towardCaster, Vector3.up));
-            effect.transform.SetParent(target.transform, true);
+            if (target != null) effect.transform.SetParent(target, true);
             effect.startedAt = Time.time;
             effect.size = Mathf.Clamp(bounds.size.y * 0.5f, 0.7f, 1.35f);
             effect.slashMaterial = new Material(shader)

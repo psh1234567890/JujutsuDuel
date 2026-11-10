@@ -1,10 +1,11 @@
+using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
 namespace JujutsuDuel.Prototype
 {
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(LocalDuelNavigation))]
     [DefaultExecutionOrder(-150)]
     public sealed class DuelDomain : MonoBehaviour
     {
@@ -26,7 +27,11 @@ namespace JujutsuDuel.Prototype
         private LocalDuelNavigation navigation;
         private CursedEnergy energy;
         private MahoragaSummon opposingSummon;
-        private Health lockedOpponent, lockedSummon;
+        private Health caster;
+        private Func<bool> networkRound;
+        private Func<IEnumerable<Health>> networkTargets;
+        private readonly HashSet<Health> lockedTargets = new HashSet<Health>();
+        private readonly HashSet<Health> nextLocks = new HashSet<Health>();
         private DomainField field;
         private bool used;
         private float endsAt, nextSlashAt;
@@ -36,25 +41,43 @@ namespace JujutsuDuel.Prototype
         public bool HasClosedBarrier { get; private set; }
         public float Radius => HasClosedBarrier ? voidRadius : shrineRadius;
         public string DomainName => HasClosedBarrier ? "무량공처" : "복마어주자";
+        internal Vector3 Center => field != null ? field.transform.position : Vector3.zero;
+        internal Material LineMaterial => lineMaterial;
+        internal event Action<Vector3> SlashLanded;
 
         private void Awake()
         {
             navigation = GetComponent<LocalDuelNavigation>();
-            energy = navigation.player.GetComponent<CursedEnergy>();
+            if (navigation == null) return;
+            caster = navigation.player;
+            energy = caster.GetComponent<CursedEnergy>();
             opposingSummon = navigation.opponent.GetComponent<MahoragaSummon>();
             HasClosedBarrier = navigation.player.GetComponent<PlayerInputReader>().Character == CombatCharacter.Gojo;
             SetStatus($"G  {DomainName}  ·  주력 {energyCost}");
         }
 
+        internal void ConfigureForNetwork(Health owner, bool closed, Func<bool> roundLive,
+            Func<IEnumerable<Health>> targets)
+        {
+            caster = owner;
+            energy = owner.GetComponent<CursedEnergy>();
+            HasClosedBarrier = closed;
+            networkRound = roundLive;
+            networkTargets = targets;
+        }
+
+        internal DomainField CreatePresentation(Vector3 center) => DomainField.Create(
+            gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, shrinePrefab, false);
+
         internal bool TryExpand()
         {
             if (used || !isActiveAndEnabled || !RoundIsLive() || energy == null
-                || (!HasClosedBarrier && shrinePrefab == null)
-                || PracticeSessionControls.BlocksInput(navigation.player) || !energy.TrySpend(energyCost))
+                || lineMaterial == null || (!HasClosedBarrier && shrinePrefab == null)
+                || PracticeSessionControls.BlocksInput(caster) || !energy.TrySpend(energyCost))
                 return false;
 
             used = true;
-            Vector3 center = navigation.player.transform.position;
+            Vector3 center = caster.transform.position;
             center.y = Mathf.Max(0f, center.y);
             field = DomainField.Create(gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, shrinePrefab);
             endsAt = Time.time + (HasClosedBarrier ? voidDuration : shrineDuration);
@@ -80,18 +103,30 @@ namespace JujutsuDuel.Prototype
 
         private bool RoundIsLive()
         {
-            return !navigation.IsLoading && navigation.duel.Outcome == DuelOutcome.Fighting
-                && !navigation.duel.IsRestarting && IsAlive(navigation.player) && IsAlive(navigation.opponent);
+            if (!IsAlive(caster)) return false;
+            if (networkRound != null) return networkRound();
+            return navigation != null && !navigation.IsLoading && navigation.duel.Outcome == DuelOutcome.Fighting
+                && !navigation.duel.IsRestarting && IsAlive(navigation.opponent);
+        }
+
+        private IEnumerable<Health> Targets()
+        {
+            if (networkTargets != null) return networkTargets();
+            return LocalTargets();
+        }
+
+        private IEnumerable<Health> LocalTargets()
+        {
+            yield return navigation.opponent;
+            if (opposingSummon != null && opposingSummon.Active != null)
+                yield return opposingSummon.Active.Health;
         }
 
         private void TickEffect(float now)
         {
-            Health summon = opposingSummon != null && opposingSummon.Active != null
-                ? opposingSummon.Active.Health : null;
             if (HasClosedBarrier)
             {
-                SetActionLock(ref lockedOpponent, SureHitTarget(navigation.opponent));
-                SetActionLock(ref lockedSummon, SureHitTarget(summon));
+                RefreshActionLocks();
                 return;
             }
 
@@ -103,18 +138,22 @@ namespace JujutsuDuel.Prototype
                 Slash(prop);
                 if (prop.IsDefeated) prop.gameObject.SetActive(false);
             }
-            Slash(navigation.opponent);
-            if (RoundIsLive()) Slash(summon);
+            foreach (Health target in Targets())
+            {
+                if (!RoundIsLive()) break;
+                Slash(target);
+            }
         }
 
         private void Slash(Health target)
         {
             if (!IsInRange(target)) return;
-            Transform caster = navigation.player.transform;
             bool hasCursedEnergy = target.TryGetComponent<CursedEnergy>(out _) || target.TryGetComponent<MahoragaCombat>(out _);
-            var attack = AttackContext.CreateDomainSlash(caster, hasCursedEnergy, slashDamage,
+            var attack = AttackContext.CreateDomainSlash(caster.transform, hasCursedEnergy, slashDamage,
                 (target.transform.position - field.transform.position).normalized);
-            if (target.ApplyDamage(attack).Applied) field.FlashSlash(target.transform.position);
+            if (!target.ApplyDamage(attack).Applied) return;
+            field.FlashSlash(target.transform.position);
+            SlashLanded?.Invoke(target.transform.position);
         }
 
         private bool IsInRange(Health actor)
@@ -125,22 +164,26 @@ namespace JujutsuDuel.Prototype
             return (point - field.transform.position).sqrMagnitude < Radius * Radius;
         }
 
-        internal bool Threatens(Health actor) => IsActive && actor != navigation.player && IsInRange(actor);
-
-        private Health SureHitTarget(Health actor) => IsInRange(actor)
-            && (!actor.TryGetComponent(out SimpleDomain simple) || !simple.IsActive) ? actor : null;
+        internal bool Threatens(Health actor) => IsActive && actor != caster && IsInRange(actor);
 
         private static bool IsAlive(Health actor) => actor != null && actor.isActiveAndEnabled
             && !actor.IsDefeated && !actor.IsDamageStopped;
 
-        private static void SetActionLock(ref Health locked, Health next)
+        private void RefreshActionLocks()
         {
-            if (locked == next) return;
-            if (locked != null) locked.ActionsLocked = false;
-            locked = next;
-            if (locked == null) return;
-            locked.ActionsLocked = true;
-            if (locked.TryGetComponent(out PunchAttack punch) && punch.IsAttacking) punch.CancelAttack();
+            nextLocks.Clear();
+            foreach (Health target in Targets())
+            {
+                if (!IsInRange(target) || (target.TryGetComponent(out SimpleDomain simple) && simple.IsActive))
+                    continue;
+                if (!nextLocks.Add(target) || lockedTargets.Contains(target)) continue;
+                target.SetDomainLock(this, true);
+                if (target.TryGetComponent(out PunchAttack punch) && punch.IsAttacking) punch.CancelAttack();
+            }
+            foreach (Health target in lockedTargets)
+                if (target != null && !nextLocks.Contains(target)) target.SetDomainLock(this, false);
+            lockedTargets.Clear();
+            lockedTargets.UnionWith(nextLocks);
         }
 
         private void RefreshActiveStatus()
@@ -160,8 +203,10 @@ namespace JujutsuDuel.Prototype
 
         private void End()
         {
-            SetActionLock(ref lockedOpponent, null);
-            SetActionLock(ref lockedSummon, null);
+            foreach (Health target in lockedTargets)
+                if (target != null) target.SetDomainLock(this, false);
+            lockedTargets.Clear();
+            nextLocks.Clear();
             if (field != null)
             {
                 field.gameObject.SetActive(false);

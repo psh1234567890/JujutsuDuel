@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 
@@ -25,19 +26,31 @@ namespace JujutsuDuel.Prototype
             amplification = GetComponent<DomainAmplification>();
         }
 
-        public bool TrySummon()
+        public bool TrySummon() => TrySummon(opponent);
+
+        internal bool TrySummon(Health target, Func<Health> retarget = null)
         {
-            if (!isActiveAndEnabled || used || prefab == null || opponent == null || opponent.IsDefeated
-                || opponent.IsDamageStopped || owner.IsDefeated || owner.IsDamageStopped
+            if (!isActiveAndEnabled || used || prefab == null || target == null || target.IsDefeated
+                || target.IsDamageStopped || owner.IsDefeated || owner.IsDamageStopped
                 || PracticeSessionControls.BlocksInput(this) || (amplification != null && amplification.RestrictsTechniques))
                 return false;
             var body = prefab.GetComponent<CharacterController>();
             if (!TryPosition(body, out Vector3 point) || !energy.TrySpend(cost)) return false;
             used = true;
             Active = Instantiate(prefab, point, transform.rotation);
-            Active.Initialize(owner, opponent, amplification);
-            if (opponent.TryGetComponent(out PracticeOpponent ai)) ai.PrioritizeSummon(Active.Health);
+            Active.Initialize(owner, target, amplification, retarget);
+            if (target.TryGetComponent(out PracticeOpponent ai)) ai.PrioritizeSummon(Active.Health);
             return true;
+        }
+
+        internal MahoragaCombat CreatePresentation(Vector3 point, Quaternion facing)
+        {
+            var view = Instantiate(prefab, point, facing);
+            view.enabled = false;
+            view.Health.enabled = false;
+            foreach (var motion in view.GetComponentsInChildren<CombatMotion>(true)) motion.enabled = false;
+            foreach (var collider in view.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+            return view;
         }
 
         private bool TryPosition(CharacterController body, out Vector3 point)

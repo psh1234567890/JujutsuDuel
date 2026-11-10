@@ -38,6 +38,7 @@ namespace JujutsuDuel.Prototype
         private readonly Dictionary<Phenomenon, Analysis> analysis = new Dictionary<Phenomenon, Analysis>();
         private readonly HashSet<long> blueExposures = new HashSet<long>();
         private Health owner, target;
+        private System.Func<Health> retarget;
         private DomainAmplification amplification;
         private CharacterController controller;
         private float adaptationTime, nextRegenAt, firstAttackAt, impactAt, actionEndsAt, wheelAngle;
@@ -49,6 +50,8 @@ namespace JujutsuDuel.Prototype
         public Health Health { get; private set; }
         public int WheelTurns { get; private set; }
         public float WheelAngle => wheelAngle;
+        internal int PoseHash => currentPose;
+        internal bool WarnsSlam => slamWarning.enabled;
         public bool BypassesInfinity => StageOf(Phenomenon.Infinity) > 0;
         private bool AdaptationPaused => amplification != null && amplification.IsActive;
 
@@ -82,11 +85,13 @@ namespace JujutsuDuel.Prototype
             Health.Damaged += React;
         }
 
-        internal void Initialize(Health summoner, Health opponent, DomainAmplification ownerAmplification)
+        internal void Initialize(Health summoner, Health opponent, DomainAmplification ownerAmplification,
+            System.Func<Health> findNextTarget = null)
         {
             owner = summoner;
             target = opponent;
             amplification = ownerAmplification;
+            retarget = findNextTarget;
             firstAttackAt = Time.time + 0.4f;
             started = true;
             SetPose(Idle);
@@ -153,11 +158,24 @@ namespace JujutsuDuel.Prototype
         private void Update()
         {
             if (!started) return;
-            if (Health.IsDefeated || owner == null || owner.IsDefeated || owner.IsDamageStopped || target == null
-                || target.IsDefeated || target.IsDamageStopped)
+            if (Health.IsDefeated || owner == null || owner.IsDefeated || owner.IsDamageStopped)
             {
                 Dismiss();
                 return;
+            }
+            if (target == null || target.IsDefeated || target.IsDamageStopped)
+            {
+                target = retarget?.Invoke();
+                if (target == null)
+                {
+                    Dismiss();
+                    return;
+                }
+                pendingDamage = 0;
+                actionEndsAt = Time.time;
+                firstAttackAt = Time.time + 0.4f;
+                slamWarning.enabled = false;
+                SetPose(Idle);
             }
             if (PracticeSessionControls.IsSimulationPaused(this)) return;
             float now = Time.time;
@@ -278,6 +296,16 @@ namespace JujutsuDuel.Prototype
             Destroy(gameObject);
         }
 
-        private void OnDestroy() { Health.Damaged -= React; }
+        internal void Present(int pose, float spin, bool warning)
+        {
+            if (pose != 0) SetPose(pose);
+            wheel.SetSpin(spin);
+            slamWarning.enabled = warning;
+        }
+
+        private void OnDestroy()
+        {
+            if (Health != null) Health.Damaged -= React;
+        }
     }
 }

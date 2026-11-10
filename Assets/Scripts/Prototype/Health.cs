@@ -15,7 +15,14 @@ namespace JujutsuDuel.Prototype
         public int CurrentHealth { get; private set; }
         public bool IsDefeated => CurrentHealth <= 0;
         public bool IsDamageStopped { get; private set; }
-        public bool ActionsLocked { get; internal set; }
+        private readonly HashSet<DuelDomain> domainLocks = new HashSet<DuelDomain>();
+        public bool ActionsLocked => domainLocks.Count != 0;
+
+        internal void SetDomainLock(DuelDomain domain, bool locked)
+        {
+            if (locked) domainLocks.Add(domain);
+            else domainLocks.Remove(domain);
+        }
         public event Action Changed;
         public event Action<DamageResult> Damaged;
 

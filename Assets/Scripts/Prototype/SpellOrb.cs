@@ -40,6 +40,8 @@ namespace JujutsuDuel.Prototype
         public bool IsPersistent { get; private set; }
         public bool IsAvailable => !consumed && isActiveAndEnabled && gameObject.activeInHierarchy;
         public Transform Owner => owner;
+        internal RemoteMurasaki RemoteFusionSource => remoteFusionPrefab;
+        internal event System.Action<Vector3> RemoteFusionCreated;
         internal float MaximumDistance => maximumDistance;
         // Read-only presentation data. Existing pull/lifetime logic remains below.
         public float ConfiguredPullRadius => Mathf.Max(0f, pullRadius);
@@ -350,6 +352,7 @@ namespace JujutsuDuel.Prototype
             // Both are retired before another projectile or input request can reuse the field.
             field.ConsumeForFusion();
             ConsumeForFusion();
+            RemoteFusionCreated?.Invoke(result.transform.position);
             return true;
         }
 

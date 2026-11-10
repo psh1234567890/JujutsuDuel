@@ -106,6 +106,7 @@ namespace JujutsuDuel.EditorTools
             reader.enabled = false;
 
             var fighter = copy.AddComponent<DuelNgoFighter>();
+            CopyDomainSettings(scene, copy);
             fighter.Gojo = gojo;
             fighter.Motor = copy.GetComponent<PlayerMotor>();
             fighter.Health = copy.GetComponent<Health>();
@@ -142,6 +143,24 @@ namespace JujutsuDuel.EditorTools
             if (!ok || prefab == null) throw new InvalidOperationException("Prefab creation failed: " + output);
             Debug.Log("[NGO LAN] Exported " + output);
             return prefab;
+        }
+
+        internal static void CopyDomainSettings(Scene source, GameObject target)
+        {
+            var domain = source.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<DuelDomain>(true)).Single();
+            if (!target.TryGetComponent(out DuelDomain copy)) copy = target.AddComponent<DuelDomain>();
+            EditorUtility.CopySerialized(domain, copy);
+            var properties = new SerializedObject(copy);
+            properties.FindProperty("status").objectReferenceValue = null;
+            properties.FindProperty("scenery").arraySize = 0;
+            properties.ApplyModifiedPropertiesWithoutUndo();
+            var flash = source.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<BlackFlashHud>(true)).FirstOrDefault();
+            if (flash != null && target.TryGetComponent(out DuelNgoFighter fighter))
+            {
+                fighter.BlackFlashContour = flash.blackMaterial;
+                fighter.BlackFlashCore = flash.redMaterial;
+            }
         }
 
         private static SpellOrb OriginalOrbPrefab(HeldSpell spell)

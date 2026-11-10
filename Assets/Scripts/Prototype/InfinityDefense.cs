@@ -100,7 +100,7 @@ namespace JujutsuDuel.Prototype
             ShowIndicator(false);
         }
 
-        private void ShowIndicator(bool visible)
+        internal void ShowIndicator(bool visible)
         {
             if (indicator != null)
             {

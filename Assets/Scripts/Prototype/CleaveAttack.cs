@@ -82,6 +82,8 @@ namespace JujutsuDuel.Prototype
             }
         }
 
+        internal event System.Action<Bounds, Vector3> Contact;
+
         private void ResolveHit()
         {
             Vector3 origin = transform.position + Vector3.up * hitCenter.y;
@@ -133,6 +135,7 @@ namespace JujutsuDuel.Prototype
                 if (result.Applied)
                 {
                     CleaveHitVisual.Show(nearest, nearestCollider, transform);
+                    Contact?.Invoke(nearestCollider.bounds, nearest.transform.forward);
                 }
             }
         }

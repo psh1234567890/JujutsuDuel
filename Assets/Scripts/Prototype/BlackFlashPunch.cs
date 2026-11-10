@@ -39,7 +39,9 @@ namespace JujutsuDuel.Prototype
             LastTimingError = float.NaN;
         }
 
-        public bool TryFocus()
+        public bool TryFocus() => TryFocus(0f);
+
+        internal bool TryFocus(float estimatedTransit)
         {
             var life = GetComponent<CombatantDefeat>();
             if (!isActiveAndEnabled || PracticeSessionControls.BlocksInput(this)
@@ -51,7 +53,7 @@ namespace JujutsuDuel.Prototype
             // One paid attempt per accepted punch. Holding or spamming the focus
             // button cannot keep testing for a lucky frame or spend repeatedly.
             Attempted = true;
-            LastTimingError = punch.AttackElapsed - punch.WindupDuration;
+            LastTimingError = punch.AttackElapsed - estimatedTransit - punch.WindupDuration;
             // Input Update precedes hit resolution in LateUpdate. A crossing
             // frame may be just past contact; no resolved hit can be changed.
             TimingMatched = Mathf.Abs(LastTimingError) <= timingWindow;

@@ -20,12 +20,15 @@ namespace JujutsuDuel.Prototype
         private float startedAt;
         private bool initialized;
         private bool cancelled;
+        private bool visualOnly;
         private MaterialPropertyBlock coreProperties;
 
         public bool IsDetonated { get; private set; }
         public Transform Owner => owner;
 
-        public bool Initialize(Transform attacker)
+        public bool Initialize(Transform attacker) => Initialize(attacker, false);
+
+        internal bool Initialize(Transform attacker, bool presentationOnly)
         {
             if (initialized || cancelled || !isActiveAndEnabled || attacker == null
                 || !attacker.gameObject.activeInHierarchy)
@@ -34,7 +37,8 @@ namespace JujutsuDuel.Prototype
             }
 
             owner = attacker;
-            attack = AttackContext.Create(owner, AttackKind.RemoteMurasaki, damage, Vector3.zero);
+            visualOnly = presentationOnly;
+            if (!visualOnly) attack = AttackContext.Create(owner, AttackKind.RemoteMurasaki, damage, Vector3.zero);
             startedAt = Time.time;
             initialized = true;
             coreProperties = new MaterialPropertyBlock();
@@ -93,6 +97,7 @@ namespace JujutsuDuel.Prototype
         {
             // Commit before damage callbacks so re-entry cannot create another damage pulse.
             IsDetonated = true;
+            if (visualOnly) return;
             foreach (Collider collider in Physics.OverlapSphere(transform.position, blastRadius,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {

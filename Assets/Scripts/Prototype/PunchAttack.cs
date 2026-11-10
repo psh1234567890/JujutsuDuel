@@ -40,6 +40,7 @@ namespace JujutsuDuel.Prototype
         public float RecoveryDuration => IsAttacking ? activeRecovery : recovery;
         public float AttackElapsed => IsAttacking ? Mathf.Max(0f, Time.time - startedAt) : 0f;
         public bool HasResolvedImpact => hitResolved;
+        internal float ImpactGrace { get; set; }
 
         private void Awake()
         {
@@ -118,7 +119,7 @@ namespace JujutsuDuel.Prototype
 
             float elapsed = Time.time - startedAt;
 
-            if (!hitResolved && elapsed >= activeWindup)
+            if (!hitResolved && elapsed >= activeWindup + ImpactGrace)
             {
                 hitResolved = true;
                 ResolveHit();
@@ -135,7 +136,7 @@ namespace JujutsuDuel.Prototype
                     Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(extension)));
             }
 
-            if (elapsed >= activeWindup + activeRecovery)
+            if (hitResolved && elapsed >= activeWindup + activeRecovery)
             {
                 IsAttacking = false;
                 IsEmpowered = false;

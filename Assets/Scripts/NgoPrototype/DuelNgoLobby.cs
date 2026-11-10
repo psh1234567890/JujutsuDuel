@@ -53,6 +53,12 @@ namespace JujutsuDuel.NgoPrototype
         private bool roundActive;
         private int roundNumber;
 
+        internal IEnumerable<DuelNgoFighter> Fighters()
+        {
+            foreach (PlayerSlot slot in slots.Values)
+                if (slot.Fighter != null && slot.Fighter.IsSpawned) yield return slot.Fighter;
+        }
+
         private void Awake()
         {
             // Cap idle/background rendering. The server simulation still runs at 60 Hz.
@@ -64,7 +70,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 1;
+            manager.NetworkConfig.ProtocolVersion = 2;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -370,6 +376,12 @@ namespace JujutsuDuel.NgoPrototype
                 if (manager.IsHost && !roundActive && slots.Count >= 2 &&
                     GUILayout.Button(roundNumber == 0 ? "Start Round" : "Start Next Round"))
                     StartRound();
+                if (localFighter != null)
+                {
+                    if (localFighter.Locked) GUILayout.Label("무량공처 · 행동 불가");
+                    if (localFighter.FocusWindow) GUILayout.Label("흑섬 · 지금 우클릭");
+                    if (localFighter.HeldRange > 0f) GUILayout.Label($"Ao / Aka range: {localFighter.HeldRange:0} m");
+                }
                 // All peers should see the same authoritative health and energy,
                 // not only the local player's HUD. Useful for LAN parity testing.
                 foreach (DuelNgoFighter fighter in FindObjectsByType<DuelNgoFighter>(FindObjectsSortMode.None))
@@ -378,12 +390,19 @@ namespace JujutsuDuel.NgoPrototype
                     GUILayout.Label((fighter.IsOwner ? "[You] " : "") +
                         (fighter.Gojo ? "Gojo " : "Sukuna ") + fighter.OwnerClientId +
                         "  HP: " + fighter.HealthPoints.Value +
-                        "  Energy: " + fighter.EnergyPoints.Value);
+                        "  Energy: " + fighter.EnergyPoints.Value +
+                        (fighter.Defending ? fighter.Gojo ? "  무하한" : "  영역전연" : "") +
+                        (fighter.SimpleIntegrity > 0 ? "  간이영역 " + fighter.SimpleIntegrity + "%" : "") +
+                        (fighter.SummonHealth > 0 ? "  마허라 HP " + fighter.SummonHealth : "") +
+                        (fighter.BlackFlashCount > 0 ? "  흑섬 " + fighter.BlackFlashCount : ""));
                 }
             }
 
             GUILayout.Label("WASD move | RMB camera | SPACE jump/step | ALT descend");
-            GUILayout.Label("Q/E spells | F fusion(Gojo) | C defense | LMB punch");
+            GUILayout.Label("Q/E spells | F fusion / Mahoraga | C defense | G domain");
+            GUILayout.Label("Gojo: H simple domain | X chase Ao | Shift + wheel range");
+            GUILayout.Label("LMB punch | Shift + LMB powered | Ctrl + LMB Sukuna hook");
+            GUILayout.Label("RMB near punch contact: Black Flash");
             GUILayout.Label("LAN ONLY - prototype, not for public hosting");
             GUILayout.EndArea();
         }

@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 
@@ -23,9 +24,20 @@ namespace JujutsuDuel.Prototype
         private PracticeOpponent opponent;
         private SimpleDomainField field;
         private float remaining, readyAt;
+        private Func<Health, bool> networkPressure;
 
         public bool IsActive => field != null && CanAct();
         public float Remaining => IsActive ? remaining : 0f;
+        internal byte Integrity => IsActive ? (byte)Mathf.CeilToInt(remaining / duration * 100f) : (byte)0;
+        internal bool UnderPressure { get; private set; }
+
+        internal void ConfigureNetworkPressure(Func<Health, bool> pressure)
+        {
+            networkPressure = pressure;
+            automaticDefense = false;
+        }
+
+        internal SimpleDomainField CreatePresentation() => SimpleDomainField.Create(transform, radius, fieldMaterial);
 
         private void Awake()
         {
@@ -63,7 +75,9 @@ namespace JujutsuDuel.Prototype
         {
             if (!CanAct()) { End(); return; }
             if (PracticeSessionControls.IsSimulationPaused(this)) return;
-            bool underPressure = hostileDomain != null && hostileDomain.Threatens(health);
+            bool underPressure = networkPressure != null ? networkPressure(health)
+                : hostileDomain != null && hostileDomain.Threatens(health);
+            UnderPressure = underPressure;
             if (automaticDefense && underPressure && !IsActive && energy.CurrentEnergy >= energyCost
                 && opponent != null && opponent.isActiveAndEnabled && !opponent.IsPassive)
                 TryActivate();

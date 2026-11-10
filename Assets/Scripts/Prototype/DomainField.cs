@@ -17,7 +17,8 @@ namespace JujutsuDuel.Prototype
         private LineRenderer slash;
         private float slashUntil;
 
-        internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed, Material material, GameObject shrinePrefab)
+        internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed,
+            Material material, GameObject shrinePrefab, bool physical = true)
         {
             var root = new GameObject(closed ? "Unlimited Void barrier" : "Malevolent Shrine");
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -26,8 +27,8 @@ namespace JujutsuDuel.Prototype
             field.material = material;
             field.color = closed ? new Color(0.16f, 0.18f, 0.24f) : new Color(1f, 0.18f, 0.24f);
             field.AddRing(radius, 0.045f, radius * 0.012f);
-            if (!closed) field.AddShrine(shrinePrefab);
-            field.AddSphere(radius, closed);
+            if (!closed) field.AddShrine(shrinePrefab, physical);
+            field.AddSphere(radius, closed, physical);
             return field;
         }
 
@@ -48,7 +49,7 @@ namespace JujutsuDuel.Prototype
             interior.sharedMesh = innerCollisionMesh;
         }
 
-        private void AddSphere(float radius, bool closed)
+        private void AddSphere(float radius, bool closed, bool physical)
         {
             var surface = new GameObject("Domain surface", typeof(MeshFilter), typeof(MeshRenderer));
             surface.transform.SetParent(transform, false);
@@ -94,7 +95,7 @@ namespace JujutsuDuel.Prototype
             surfaceMesh.triangles = triangles;
             surfaceMesh.RecalculateNormals();
             surface.GetComponent<MeshFilter>().sharedMesh = surfaceMesh;
-            if (closed) AddBarrierColliders(surface, triangles);
+            if (closed && physical) AddBarrierColliders(surface, triangles);
 
             surfaceMaterial = new Material(material) { name = "Domain surface", renderQueue = (int)RenderQueue.Transparent - 10 };
             surfaceMaterial.SetTexture("_BaseMap", Texture2D.whiteTexture);
@@ -108,9 +109,11 @@ namespace JujutsuDuel.Prototype
             renderer.receiveShadows = false;
         }
 
-        private void AddShrine(GameObject shrinePrefab)
+        private void AddShrine(GameObject shrinePrefab, bool physical)
         {
-            Instantiate(shrinePrefab, transform, false);
+            var shrine = Instantiate(shrinePrefab, transform, false);
+            if (!physical)
+                foreach (var collider in shrine.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
             slash = AddLine("Sure-hit slash", 2, 0.075f);
             slash.enabled = false;
         }

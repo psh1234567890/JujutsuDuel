@@ -126,7 +126,7 @@ namespace JujutsuDuel.Prototype
             // No refund; a new activation must prepay its first maintenance interval again.
         }
 
-        private void ShowIndicator(bool visible)
+        internal void ShowIndicator(bool visible)
         {
             if (indicator != null)
             {

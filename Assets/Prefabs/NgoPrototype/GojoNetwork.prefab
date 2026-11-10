@@ -1428,6 +1428,7 @@ GameObject:
   - component: {fileID: 3660520212574516805}
   - component: {fileID: 6694684361751210169}
   - component: {fileID: 6174142734050977012}
+  - component: {fileID: 8076827039013837193}
   m_Layer: 0
   m_Name: GojoNetwork
   m_TagString: Untagged
@@ -1980,6 +1981,30 @@ MonoBehaviour:
   AoVisualSource: {fileID: 3494160970936431334, guid: dc972bd16011ad0469e96794717b6507, type: 3}
   AkaVisualSource: {fileID: 5645437110112588741, guid: 8041a36c5c4eab8459bdd4ec20ae2555, type: 3}
   PurpleVisualSource: {fileID: 467250362355073622, guid: 517b2e4617645764c8e027a3a4d9a8d5, type: 3}
+  BlackFlashContour: {fileID: 2100000, guid: ec764f4cc5fa3024d8bf9108ba422227, type: 2}
+  BlackFlashCore: {fileID: 2100000, guid: 777ee82f79b91644a8ad1dc5f1d931ec, type: 2}
+--- !u!114 &8076827039013837193
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3035879165894647735}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40e54a0a5ef2da244ae2ffb81811da09, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.DuelDomain
+  status: {fileID: 0}
+  lineMaterial: {fileID: 2100000, guid: 8dec4e2628611774fa0878a4f14b2173, type: 2}
+  shrinePrefab: {fileID: 0}
+  scenery: []
+  energyCost: 300
+  voidRadius: 10
+  shrineRadius: 32
+  voidDuration: 5
+  shrineDuration: 6
+  slashDamage: 6
 --- !u!1 &3051983924577134781
 GameObject:
   m_ObjectHideFlags: 0

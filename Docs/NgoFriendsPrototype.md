@@ -25,10 +25,11 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 - Movement requests are owner-checked RPCs, clamped on server and consumed
   by the real local PlayerMotor. Host updates movement at 60 Hz fixed time.
-- Server calls the original local combat methods for Q/E/F/C and LMB on
-  genuine local gameplay components: HeldSpell, SpellOrb, Health,
-  CursedEnergy, PunchAttack, DismantleAttack, CleaveAttack, InfinityDefense,
-  DomainAmplification and MurasakiSpell.
+- The host runs the local combat rules for both fighters, including domains,
+  Simple Domain, Mahoraga, punch combos, powered strikes and Black Flash.
+  Domain targets are the opposing players and summons in the round. Overlapping
+  Unlimited Voids each keep their own lock. Mahoraga selects a new target when
+  its current opponent leaves or is defeated.
 - Only host writes health, energy, position and orb states. Other clients
   do not run these combat MonoBehaviours and show simplified orb proxies.
 - NetworkTransform handles remote movement presentation; no custom local
@@ -38,10 +39,10 @@ is incompatible with the v8 updater, connection protocol and binary.
   network-replicated phase/position. Flight trails, brief launch rings and
   Ao persistent pull-boundary rings are reconstructed on remote clients.
   Orb motion and hits remain exclusively server authoritative.
-- Gojo Murasaki phase/position now replicate as separate NetworkVariables.
-  Accepted punches send a cosmetic RPC to existing GojoMotionPresenter, and
-  damage-based health changes can trigger SukunaHitMotion on remote visual rigs.
-  This is partial presentation parity, NOT exact local clip/impact parity.
+- Clients render authoritative domain fields, Simple Domain integrity, Mahoraga
+  motion and wheel, Dismantle projectiles, Cleave impact, Black Flash and punch
+  clips. For remote Black Flash, the host estimates one-way transit from its
+  measured RTT and caps the correction and impact grace at 60 ms.
 - Sukuna's air-step now uses a separate reliable edge-command rather than
   sampling a short keypress in 30 Hz unreliable movement updates. Action
   throttling is tracked per ability, so Q+E pressed together no longer
@@ -72,11 +73,19 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
    and cooldowns, keeping their selected character. New players can join
-   between rounds. Everyone in the room needs the same round-enabled build.
+   between rounds. Everyone in the room needs the same protocol 2 build.
 
-Gameplay input: WASD move, hold RMB and move mouse to rotate camera,
-Space Gojo ascend / Sukuna step, Alt descend, Q/E main abilities,
-F Gojo fusion, C defense, left-click normal action.
+- Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
+  descend and G to expand their domain. LMB punches and can queue a second
+  punch. Shift + LMB powers the punch. Click RMB near punch contact to focus
+  for Black Flash.
+- Gojo uses Space to ascend, Q for Ao, E for Aka, C for Infinity and H for
+  Simple Domain. Q/E create and launch their orbs on separate presses. Hold
+  both orbs and press F to fuse them, then F again to launch Murasaki.
+  Aka can also detonate an established Ao field for a remote Murasaki.
+  Shift + wheel adjusts the held orb's range. Hold X to chase launched Ao.
+- Sukuna uses Space to step, Q for Dismantle, E for Cleave, F to summon
+  Mahoraga, C for Domain Amplification and Ctrl + LMB for a powered hook.
 
 ## Limits and safety
 
@@ -85,8 +94,7 @@ F Gojo fusion, C defense, left-click normal action.
   Do not expose the prototype's UDP port to the public internet.
 - Remote orbs use original meshes/materials when their prefab Visual children
   are present, but trail/ring timing is approximate (network snapshots).
-  There is still no full sync of every original VFX, animation event,
-  domain scene, summon or Sukuna projectile/impact presentation.
+  Cast animations, audio and effect timings still require a visual parity pass.
 - Original local scripts may depend on scene-specific references,
   animation events and timings. Their network behavior requires actual
   in-game testing; successful compilation is NOT proof of ability parity.
@@ -109,7 +117,12 @@ F Gojo fusion, C defense, left-click normal action.
 [x] Windows loopback recovery after a force-quit: the remaining client
     stayed connected and a replacement reused the vacated slot.
 [x] Earlier NGO build connected on two real PCs (user confirmed basic play);
-    this NEW visual/punch/step build still requires its own two-PC playtest
+    the protocol 2 build still requires its own two-PC playtest.
+[x] Protocol 2 Windows build and two processes on one PC, 2026-11-10:
+    domain damage and lock, Simple Domain protection and drain, Mahoraga
+    spawning and cleanup, Ao range/chase, Aka, Dismantle, Cleave damage,
+    Black Flash, remote hook animation state, both Murasaki routes and
+    round restart. Technique checks sent actions through the game RPCs.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host
