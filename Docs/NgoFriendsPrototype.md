@@ -82,17 +82,22 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
    and cooldowns, keeping their selected character. New players can join
-   between rounds. Everyone in the room needs the same protocol 5 build.
+   between rounds. Everyone in the room needs a protocol 6 build.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
   descend and G to expand their domain. LMB punches and can queue a second
   punch. Shift + LMB powers the punch. Click RMB near punch contact to focus
   for Black Flash.
+- Scroll to zoom between 3 and 18 m during a round. At maximum zoom the
+  camera switches to first person, with mouse look and a center reticle.
+  Scroll back or press Esc to return to third person. The host uses the
+  first-person aim pitch for casts, including downward aim from the ground.
 - Gojo uses Space to ascend, Q for Ao, E for Aka, C for Infinity and H for
   Simple Domain. Q/E create and launch their orbs on separate presses. Hold
   both orbs and press F to fuse them, then F again to launch Murasaki.
   Aka can also detonate an established Ao field for a remote Murasaki.
-  Shift + wheel adjusts the held orb's range. Hold X to chase launched Ao.
+  Shift + wheel adjusts the held orb's range without zooming. Hold X to
+  chase launched Ao.
 - Sukuna uses Space to step, Q for Dismantle, E for Cleave, F to summon
   Mahoraga, C for Domain Amplification and Ctrl + LMB for a powered hook.
 - Participants can press F2 to compare movement with prediction on and off.
@@ -184,6 +189,11 @@ is incompatible with the v8 updater, connection protocol and binary.
     persistent Ao. The visual offset stayed within 1.2 m during each
     sample. The run also checked convergence after releasing X, stopping
     after Ao expired while X was held, and chase with prediction disabled.
+[x] Protocol 6 camera smoke on one PC, 2026-11-11. Simulated keyboard and
+    mouse input exercised zoom, first-person eye height and body visibility,
+    Esc, wheel exit and disconnect. With 85 ms of added delay each way,
+    Shift + wheel adjusted the held Ao range without zooming and the host
+    launched Ao downward from the participant's first-person aim.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host

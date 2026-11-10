@@ -105,6 +105,7 @@ namespace JujutsuDuel.NgoPrototype
         private uint localMotionSequence, serverMotionSequence, simulatedMotionSequence;
         private float simulatedMotionSeconds;
         private bool serverAllowsPrediction;
+        private DuelNgoCamera localCamera;
         private DuelNgoMovementPrediction movementPrediction;
         private CombatMotion combatMotion;
         private int lastMovementSnapshotTick;
@@ -216,7 +217,7 @@ namespace JujutsuDuel.NgoPrototype
             if (IsOwner && IsClient)
             {
                 if (!IsServer) SetupMovementPrediction();
-                DuelNgoCamera.AttachTo(this);
+                localCamera = DuelNgoCamera.AttachTo(this);
             }
 
             if (!IsServer)
@@ -227,6 +228,8 @@ namespace JujutsuDuel.NgoPrototype
 
         public override void OnNetworkDespawn()
         {
+            if (localCamera != null) localCamera.DetachFrom(this);
+            localCamera = null;
             if (IsServer && NetworkManager?.NetworkTickSystem is NetworkTickSystem tickSystem)
                 tickSystem.Tick -= PublishMovementSnapshot;
             movementPrediction?.Reset();
@@ -308,10 +311,9 @@ namespace JujutsuDuel.NgoPrototype
 
         private void Update()
         {
-            if (IsSpawned && IsOwner && IsClient && Round.Value == RoundState.Active && HealthPoints.Value > 0)
-            {
-                CollectLocalInput();
-            }
+            if (!IsSpawned || !IsOwner || !IsClient) return;
+            if (Round.Value == RoundState.Active && HealthPoints.Value > 0) CollectLocalInput();
+            else if (localCamera != null) localCamera.ReadInput(Mouse.current, 0f, true);
         }
 
         private void LateUpdate()
@@ -437,8 +439,21 @@ namespace JujutsuDuel.NgoPrototype
                 return;
             }
 
-            Camera camera = Camera.main;
-            Vector3 look = camera != null ? camera.transform.forward : transform.forward;
+            Mouse mouse = Mouse.current;
+            bool shift = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            bool adjustsRange = Gojo && shift && (AoPhase.Value == (byte)SpellState.Holding ||
+                AkaPhase.Value == (byte)SpellState.Holding);
+            float scroll = mouse != null ? mouse.scroll.ReadValue().y : 0f;
+            if (Mathf.Abs(scroll) > 10f) scroll /= 120f;
+            scroll = Mathf.Clamp(scroll, -3f, 3f);
+            bool firstPerson = false;
+            Vector3 look = transform.forward;
+            if (localCamera != null)
+            {
+                localCamera.ReadInput(mouse, adjustsRange ? 0f : scroll, keyboard.escapeKey.wasPressedThisFrame);
+                look = localCamera.LookDirection;
+                firstPerson = localCamera.IsFirstPerson;
+            }
             Vector3 planar = Vector3.ProjectOnPlane(look, Vector3.up).normalized;
             if (planar.sqrMagnitude < .01f) planar = transform.forward;
             Vector3 right = Vector3.Cross(Vector3.up, planar);
@@ -450,6 +465,8 @@ namespace JujutsuDuel.NgoPrototype
             Vector3 worldMove = Vector3.ClampMagnitude(right * x + planar * z, 1f);
             float yaw = Mathf.Atan2(planar.x, planar.z) * Mathf.Rad2Deg;
             float pitch = Mathf.Asin(Mathf.Clamp(look.normalized.y, -.99f, .99f)) * Mathf.Rad2Deg;
+            void SendAction(Technique technique, sbyte detail = 0) =>
+                SubmitActionRpc(technique, yaw, pitch, detail, firstPerson);
 
             byte flags = 0;
             if (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed) flags |= Descend;
@@ -467,43 +484,38 @@ namespace JujutsuDuel.NgoPrototype
             if (Gojo && keyboard.hKey.wasPressedThisFrame)
             {
                 SuppressMovementPrediction();
-                SubmitActionRpc(Technique.SimpleDomain, yaw, pitch, 0);
+                SendAction(Technique.SimpleDomain);
             }
             if (keyboard.gKey.wasPressedThisFrame)
             {
                 SuppressMovementPrediction();
-                SubmitActionRpc(Technique.Domain, yaw, pitch, 0);
+                SendAction(Technique.Domain);
             }
-            if (keyboard.cKey.wasPressedThisFrame) SubmitActionRpc(Technique.Defense, yaw, pitch, 0);
+            if (keyboard.cKey.wasPressedThisFrame) SendAction(Technique.Defense);
             bool special = keyboard.fKey.wasPressedThisFrame;
             bool primary = keyboard.qKey.wasPressedThisFrame;
             bool secondary = keyboard.eKey.wasPressedThisFrame;
             if (primary || secondary || special) SuppressMovementPrediction();
-            if (Gojo && special) SubmitActionRpc(Technique.Special, yaw, pitch, 0);
+            if (Gojo && special) SendAction(Technique.Special);
             else
             {
-                if (primary) SubmitActionRpc(Technique.Primary, yaw, pitch, 0);
-                if (secondary && (Gojo || !primary)) SubmitActionRpc(Technique.Secondary, yaw, pitch, 0);
-                if (!Gojo && special && !primary && !secondary) SubmitActionRpc(Technique.Special, yaw, pitch, 0);
+                if (primary) SendAction(Technique.Primary);
+                if (secondary && (Gojo || !primary)) SendAction(Technique.Secondary);
+                if (!Gojo && special && !primary && !secondary) SendAction(Technique.Special);
             }
 
-            Mouse mouse = Mouse.current;
             if (mouse == null) return;
-            bool shift = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
             bool ctrl = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
             if (mouse.leftButton.wasPressedThisFrame && (Gojo || !(primary || secondary || special)))
             {
                 SuppressMovementPrediction();
-                SubmitActionRpc(Technique.Punch, yaw, pitch, ctrl ? (sbyte)2 : shift ? (sbyte)1 : (sbyte)0);
+                SendAction(Technique.Punch, ctrl ? (sbyte)2 : shift ? (sbyte)1 : (sbyte)0);
             }
             if (mouse.rightButton.wasPressedThisFrame)
-                SubmitActionRpc(Technique.Focus, yaw, pitch, 0);
-            if (!Gojo || !shift || (AoPhase.Value != (byte)SpellState.Holding &&
-                AkaPhase.Value != (byte)SpellState.Holding)) return;
-            float scroll = mouse.scroll.ReadValue().y;
-            if (Mathf.Abs(scroll) > 10f) scroll /= 120f;
-            int steps = Mathf.Clamp(Mathf.RoundToInt(scroll), -3, 3);
-            if (steps != 0) SubmitActionRpc(Technique.Range, yaw, pitch, (sbyte)steps);
+                SendAction(Technique.Focus);
+            if (!adjustsRange) return;
+            int steps = Mathf.RoundToInt(scroll);
+            if (steps != 0) SendAction(Technique.Range, (sbyte)steps);
         }
 
         private void UpdateLocalMotion(Vector3 worldMove, float yaw, float pitch, byte flags)
@@ -564,7 +576,8 @@ namespace JujutsuDuel.NgoPrototype
         }
 
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
-        private void SubmitActionRpc(Technique ability, float yaw, float pitch, sbyte detail, RpcParams context = default)
+        private void SubmitActionRpc(Technique ability, float yaw, float pitch, sbyte detail, bool firstPerson,
+            RpcParams context = default)
         {
             int index = (int)ability;
             if (!IsServer || Round.Value != RoundState.Active || context.Receive.SenderClientId != OwnerClientId ||
@@ -579,7 +592,7 @@ namespace JujutsuDuel.NgoPrototype
             // Aim is bounded but range/damage/cooldowns remain determined by
             // the original local game components on the server.
             Vector3 aim = AimPoint(Mathf.Repeat(yaw + 180f, 360f) - 180f,
-                Mathf.Clamp(pitch, -80f, 80f));
+                Mathf.Clamp(pitch, -80f, 80f), firstPerson);
             switch (ability)
             {
                 case Technique.Domain:
@@ -880,16 +893,17 @@ namespace JujutsuDuel.NgoPrototype
             }
         }
 
-        private Vector3 AimPoint(float yaw, float pitch)
+        private Vector3 AimPoint(float yaw, float pitch, bool firstPerson = false)
         {
             // The default third-person camera looks down. Ground casts should
             // still travel forward, as in the local duel's planar ground aim.
-            if (Motor != null && !Motor.IsAirborne) pitch = Mathf.Max(0f, pitch);
+            if (!firstPerson && Motor != null && !Motor.IsAirborne) pitch = Mathf.Max(0f, pitch);
             float y = yaw * Mathf.Deg2Rad;
             float p = pitch * Mathf.Deg2Rad;
             var direction = new Vector3(Mathf.Sin(y) * Mathf.Cos(p),
                 Mathf.Sin(p), Mathf.Cos(y) * Mathf.Cos(p));
-            return transform.position + Vector3.up * 1.4f + direction * 22f;
+            float originHeight = firstPerson ? DuelNgoCamera.EyeHeight(GetComponent<CharacterController>()) : 1.4f;
+            return transform.position + Vector3.up * originHeight + direction * 22f;
         }
 
         private void RefreshAuthoritativeState()

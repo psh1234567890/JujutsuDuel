@@ -89,7 +89,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 5;
+            manager.NetworkConfig.ProtocolVersion = 6;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -585,6 +585,7 @@ namespace JujutsuDuel.NgoPrototype
             }
 
             GUILayout.Label("WASD move | RMB camera | SPACE jump/step | ALT descend");
+            GUILayout.Label("Wheel zoom / first person | Esc returns to third person");
             GUILayout.Label("Q/E spells | F fusion / Mahoraga | C defense | G domain");
             GUILayout.Label("Gojo: H simple domain | X chase Ao | Shift + wheel range");
             GUILayout.Label("LMB punch | Shift + LMB powered | Ctrl + LMB Sukuna hook");
