@@ -194,11 +194,15 @@ is incompatible with the v8 updater, connection protocol and binary.
     Esc, wheel exit and disconnect. With 85 ms of added delay each way,
     Shift + wheel adjusted the held Ao range without zooming and the host
     launched Ao downward from the participant's first-person aim.
+[x] Protocol 6 on two Windows PCs, 2026-11-11, build b9fa0b5. The player
+    confirmed basic attacks, domain expansion, Mahoraga and first-person Ao
+    aiming. The host log recorded both players starting and finishing 19
+    rounds and respawning with their chosen fighters, 100 HP and 1000 energy.
 [ ] Both clients show equivalent visual orb phases/trails/fusion and real hit reactions
 [ ] Gojo Q (create) then Q (launch) applies identical local Ao geometry and damage
 [ ] Sukuna and Gojo techniques consume energy / deal damage only on host
 [ ] Disconnected slot reused; reconnect and combat stress in real-world session
-[ ] New version actual two-PC LAN combat and camera/animation/VFX review
+[ ] Detailed two-PC review of animation, effects and sound during combat
 [ ] 8 active combatants latency, CPU, stress and upload bandwidth tests
 [ ] Do not touch the four pre-existing dirty ProjectSettings files
 
