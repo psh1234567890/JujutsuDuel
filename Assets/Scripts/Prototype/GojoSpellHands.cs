@@ -597,6 +597,15 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             if (leftHand == null || rightHand == null) return;
+            if (motion.ShowingDomainCast)
+            {
+                RestoreAkaFingers();
+                ResetAkaCast();
+                UpdateAkaCharge();
+                UpdateSockets();
+                HideAim();
+                return;
+            }
             bool stopped = (life != null && life.IsStopped) || (health != null && (health.IsDefeated || health.IsDamageStopped));
             if (stopped || networkStopped)
             {

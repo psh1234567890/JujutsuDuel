@@ -82,12 +82,11 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
   and cooldowns, keeping their selected character. New players can join
-  between rounds. Everyone in the room needs a protocol 7 build for the combat rework.
+  between rounds. Everyone in the room needs the same Unity NGO protocol 8 build.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
-  descend and G to expand their domain. LMB punches and can queue a second
-  punch. Shift + LMB powers the punch. Click RMB near punch contact to focus
-  for Black Flash.
+  descend and G to expand their domain. LMB advances the six-hit chain.
+  Click RMB during each strike to infuse it, with Black Flash near contact.
 - Scroll to zoom between 3 and 18 m during a round. At maximum zoom the
   camera switches to first person, with mouse look and a center reticle.
   Scroll back or press Esc to return to third person. The host uses the
@@ -99,7 +98,7 @@ is incompatible with the v8 updater, connection protocol and binary.
   Shift + wheel adjusts the held orb's range without zooming. Hold X to
   chase launched Ao. V is a separate short Ao dash.
 - Sukuna uses Space to step, Q for Dismantle, E for Cleave, F to summon
-  Mahoraga, C for Domain Amplification and Ctrl + LMB for a powered hook.
+  Mahoraga and C for Domain Amplification.
 - During a round, hold R to heal and use B to repair technique burnout.
   The host replicates burnout, healing output and the number of repairs.
 - Participants can press F2 to compare movement with prediction on and off.

@@ -78,7 +78,7 @@ namespace JujutsuDuel.NgoPrototype
         public readonly NetworkVariable<RoundState> Round = new NetworkVariable<RoundState>(RoundState.Waiting);
         private readonly NetworkVariable<bool> domainActive = new NetworkVariable<bool>();
         private readonly NetworkVariable<bool> domainCasting = new NetworkVariable<bool>();
-        private readonly NetworkVariable<byte> domainGrowth = new NetworkVariable<byte>();
+        private readonly NetworkVariable<byte> domainProgress = new NetworkVariable<byte>();
         private readonly NetworkVariable<byte> burnoutSeconds = new NetworkVariable<byte>();
         private readonly NetworkVariable<byte> healingOutput = new NetworkVariable<byte>(100);
         private readonly NetworkVariable<byte> brainRepairs = new NetworkVariable<byte>();
@@ -177,6 +177,7 @@ namespace JujutsuDuel.NgoPrototype
         private void Awake()
         {
             dismantlePositions = new NetworkList<Vector3>();
+            GetComponent<GojoTwoHitCombo>()?.EnableDuelCombo();
         }
 
         public override void OnNetworkSpawn()
@@ -978,7 +979,7 @@ namespace JujutsuDuel.NgoPrototype
                 domainCenter.Value = domain.Center;
             domainActive.Value = domain != null && domain.IsActive;
             domainCasting.Value = domain != null && domain.IsCasting;
-            domainGrowth.Value = domain != null ? (byte)Mathf.RoundToInt(domain.CastGrowth * 100f) : (byte)0;
+            domainProgress.Value = domain != null ? (byte)Mathf.RoundToInt(domain.CastProgress * 100f) : (byte)0;
             burnoutSeconds.Value = domain != null ? (byte)domain.BurnoutSeconds : (byte)0;
             healingOutput.Value = recovery != null ? (byte)recovery.OutputPercent : (byte)100;
             brainRepairs.Value = recovery != null ? (byte)recovery.RepairCount : (byte)0;
@@ -1023,10 +1024,13 @@ namespace JujutsuDuel.NgoPrototype
             bool burnedOut = BurnoutSeconds > 0;
             if (burnedOut && !burnoutPresented) spellHands?.ClearNetworkHeldSpells();
             burnoutPresented = burnedOut;
-            if (domainCasting.Value && domainGrowth.Value > 0 && domain != null)
+            float progress = domainProgress.Value / 100f;
+            punchMotion?.SetDomainCastProgress(domainCasting.Value ? progress : -1f);
+            float growth = DuelDomain.BarrierGrowth(progress);
+            if (domainCasting.Value && growth > 0f && domain != null)
             {
                 if (domainPreview == null) domainPreview = domain.CreatePreview(domainCenter.Value);
-                domainPreview.SetGrowth(domainGrowth.Value / 100f);
+                domainPreview.SetGrowth(growth);
             }
             else if (domainPreview != null)
             {

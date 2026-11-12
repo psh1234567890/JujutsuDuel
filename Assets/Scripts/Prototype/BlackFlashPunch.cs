@@ -71,10 +71,16 @@ namespace JujutsuDuel.Prototype
 
         internal AttackContext EnhanceImpact(AttackContext attack)
         {
-            if (!isActiveAndEnabled || !TimingMatched || attack.AttackId != activeAttackId
+            if (!isActiveAndEnabled || !Attempted || attack.AttackId != activeAttackId
                 || (attack.Kind != AttackKind.BasicPunch && attack.Kind != AttackKind.EmpoweredPunch)) return attack;
-            int damage = Mathf.Max(attack.RequestedDamage, Mathf.RoundToInt(attack.RequestedDamage * damageMultiplier));
-            return attack.WithImpact(AttackKind.BlackFlash, damage);
+            if (TimingMatched)
+            {
+                int damage = Mathf.Max(attack.RequestedDamage, Mathf.RoundToInt(attack.RequestedDamage * damageMultiplier));
+                return attack.WithImpact(AttackKind.BlackFlash, damage);
+            }
+            if (timingBonusEnabled && attack.Kind == AttackKind.BasicPunch)
+                return attack.WithImpact(AttackKind.EmpoweredPunch, Mathf.RoundToInt(attack.RequestedDamage * 1.35f));
+            return attack;
         }
 
         internal void ConfirmImpact(DamageResult result)

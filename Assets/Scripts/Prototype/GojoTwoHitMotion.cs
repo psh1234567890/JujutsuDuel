@@ -29,6 +29,12 @@ namespace JujutsuDuel.Prototype
         private AnimationMixerPlayable mixer;
         private AnimationClipPlayable idlePlayable, walkPlayable, straightPlayable, empoweredPlayable;
         private AnimationClipPlayable hookPlayable;
+        private AnimationClipPlayable domainCastPlayable;
+        private AnimationClip domainCastClip;
+        private float domainProgress = -1f, domainWeight;
+        private const int DomainInput = 6;
+        private const int FirstDuelStrikeInput = 7;
+        private readonly AnimationClipPlayable[] duelStrikes = new AnimationClipPlayable[4];
         private SukunaHitMotion hitMotion;
         private AnimationClipPlayable movingLegPlayable;
         private AnimationLayerMixerPlayable legMixer;
@@ -55,10 +61,10 @@ namespace JujutsuDuel.Prototype
         internal void PresentNetworkStrike(int stage, bool empowered, bool heavy, bool hook,
             float elapsed, float windup, float recovery)
         {
-            AnimationClip clip = heavy ? hook ? combo.empoweredHook : combo.empoweredPunch :
+            AnimationClip clip = combo.SixHitEnabled ? combo.DuelClip(stage) : heavy ? hook ? combo.empoweredHook : combo.empoweredPunch :
                 stage == 1 ? combo.straight : combo.jab;
             if (clip == null) return;
-            float contact = heavy ? hook ? combo.hookContact : combo.empoweredContact :
+            float contact = combo.SixHitEnabled ? combo.DuelContact(stage) : heavy ? hook ? combo.hookContact : combo.empoweredContact :
                 stage == 1 ? combo.straightContact : combo.jabContact;
             networkStage = stage;
             networkEmpowered = empowered;
@@ -73,6 +79,8 @@ namespace JujutsuDuel.Prototype
 
         internal void CancelNetworkStrike() => networkStrike = false;
         internal bool IsNetworkStriking => networkStrike && Time.time - networkStart < networkWindup + networkRecovery;
+        internal bool ShowingDomainCast => domainCastPlayable.IsValid() && (domainProgress >= 0f || domainWeight > 0f);
+        internal void SetDomainCastProgress(float progress) => domainProgress = progress;
         internal Vector3? NetworkPresentationPosition { get; set; }
 
         public bool GraphReady => graph.IsValid();
@@ -124,7 +132,20 @@ namespace JujutsuDuel.Prototype
             DashPoseFrame = false;
             graph = PlayableGraph.Create("Gojo two-hit full source presentation");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            mixer = AnimationMixerPlayable.Create(graph, combo.empoweredHook != null ? 6 : 5);
+            if (actor.TryGetComponent(out PlayerInputReader input) && input.Character == CombatCharacter.Gojo)
+            {
+                foreach (AnimationClip clip in Resources.LoadAll<AnimationClip>("DuelCombat/GojoUnlimitedVoid"))
+                    if (clip.humanMotion && !clip.name.StartsWith("__preview__", System.StringComparison.Ordinal))
+                    {
+                        domainCastClip = clip;
+                        break;
+                    }
+            }
+            domainProgress = -1f;
+            domainWeight = 0f;
+            int inputs = combo.SixHitEnabled ? FirstDuelStrikeInput + duelStrikes.Length
+                : domainCastClip != null ? DomainInput + 1 : combo.empoweredHook != null ? 6 : 5;
+            mixer = AnimationMixerPlayable.Create(graph, inputs);
             idlePlayable = AddClip(idle, 0);
             walkPlayable = AddClip(walk, 1);
             jabPlayable = AnimatorControllerPlayable.Create(graph, jabController);
@@ -133,6 +154,10 @@ namespace JujutsuDuel.Prototype
             straightPlayable = AddClip(combo.straight, 3);
             if (combo.empoweredPunch != null) empoweredPlayable = AddClip(combo.empoweredPunch, 4);
             if (combo.empoweredHook != null) hookPlayable = AddClip(combo.empoweredHook, 5);
+            if (domainCastClip != null) domainCastPlayable = AddClip(domainCastClip, DomainInput);
+            if (combo.SixHitEnabled)
+                for (int i = 0; i < duelStrikes.Length; i++)
+                    duelStrikes[i] = AddClip(combo.DuelClip(i + 2), FirstDuelStrikeInput + i);
             var output = AnimationPlayableOutput.Create(graph, "Pose", animator);
             if (keepMovingLegs)
             {
@@ -210,6 +235,7 @@ namespace JujutsuDuel.Prototype
             walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1f : 0f, blend);
             // During fade-out retain the last strike, not the preceding jab input.
             int displayStage = attacking ? stage : VisibleStage;
+            bool extraStrike = IsExtraStrike(displayStage);
             if (attacking)
             {
                 VisibleEmpoweredPunch = heavyStrike;
@@ -229,39 +255,57 @@ namespace JujutsuDuel.Prototype
             {
                 VisibleStage = stage;
                 SourceTime = networkPresentation ? NetworkSourceTime(elapsed) : combo.SourceTime;
-                if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(SourceTime);
-                else if (stage == 0) jabPlayable.Play("Jab", 0, SourceTime / combo.jab.length);
-                else straightPlayable.SetTime(SourceTime);
+                SampleStrike(stage, SourceTime);
             }
             else if (VisibleStage >= 0 && (networkPresentation ? networkStrike : combo.Punch.LastAttackCompleted))
             {
-                SourceTime = VisibleEmpoweredPunch ? VisibleHeavyClip.length : VisibleStage == 0 ? combo.jab.length : combo.straight.length;
-                if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(SourceTime);
-                else if (VisibleStage == 0) jabPlayable.Play("Jab", 0, 1f);
-                else straightPlayable.SetTime(SourceTime);
+                SourceTime = ClipLength(VisibleStage);
+                SampleStrike(VisibleStage, SourceTime);
             }
             float locomotionWalkWeight = heavyStrike ? 0f : walkWeight;
             mixer.SetInputWeight(0, (1f - attackWeight) * (1f - locomotionWalkWeight));
             mixer.SetInputWeight(1, (1f - attackWeight) * locomotionWalkWeight);
-            mixer.SetInputWeight(2, attackWeight * (1f - empoweredWeight) * (1f - straightWeight));
-            mixer.SetInputWeight(3, attackWeight * (1f - empoweredWeight) * straightWeight);
-            mixer.SetInputWeight(4, VisibleHook ? 0f : attackWeight * empoweredWeight);
-            if (hookPlayable.IsValid()) mixer.SetInputWeight(5, VisibleHook ? attackWeight * empoweredWeight : 0f);
+            float basicAttackWeight = extraStrike ? 0f : attackWeight;
+            mixer.SetInputWeight(2, basicAttackWeight * (1f - empoweredWeight) * (1f - straightWeight));
+            mixer.SetInputWeight(3, basicAttackWeight * (1f - empoweredWeight) * straightWeight);
+            mixer.SetInputWeight(4, VisibleHook ? 0f : basicAttackWeight * empoweredWeight);
+            if (hookPlayable.IsValid()) mixer.SetInputWeight(5, VisibleHook ? basicAttackWeight * empoweredWeight : 0f);
+            if (combo.SixHitEnabled)
+                for (int i = 0; i < duelStrikes.Length; i++)
+                    mixer.SetInputWeight(FirstDuelStrikeInput + i, displayStage == i + 2 ? attackWeight : 0f);
+            if (domainCastPlayable.IsValid())
+            {
+                domainWeight = Mathf.MoveTowards(domainWeight, domainProgress >= 0f ? 1f : 0f, dt / 0.12f);
+                if (domainProgress >= 0f)
+                    domainCastPlayable.SetTime(Mathf.Clamp01(domainProgress) * domainCastClip.length);
+                for (int index = 0; index < mixer.GetInputCount(); index++)
+                    if (index != DomainInput)
+                        mixer.SetInputWeight(index, mixer.GetInputWeight(index) * (1f - domainWeight));
+                mixer.SetInputWeight(DomainInput, domainWeight);
+            }
             if (legMixer.IsValid())
             {
-                bool steppingDuringStrike = keepMovingLegs && moving && attackWeight > 0.001f;
+                bool steppingDuringStrike = keepMovingLegs && moving && attackWeight > 0.001f && !ShowingDomainCast;
                 // Keep the heavy punch's own hips/legs, including its weight
                 // transfer. A previous moving jab must not bleed into this clip.
-                MovingLegWeight = VisibleEmpoweredPunch ? 0f : Mathf.MoveTowards(MovingLegWeight,
+                MovingLegWeight = VisibleEmpoweredPunch || extraStrike || ShowingDomainCast ? 0f : Mathf.MoveTowards(MovingLegWeight,
                     steppingDuringStrike ? 1f : 0f, dt / Mathf.Max(0.01f, movingLegBlendSeconds));
                 movingLegPlayable.SetTime(Wrap(walkTime, walk.length));
                 legMixer.SetInputWeight(1, MovingLegWeight);
             }
-            ApplyWholeBodyFacing();
+            if ((ShowingDomainCast || extraStrike) && hasVisualBasis)
+            {
+                AppliedFacingYaw = extraStrike && displayStage == 5 ? EmpoweredFacingYaw * attackWeight : 0f;
+                animator.transform.localRotation = Quaternion.AngleAxis(AppliedFacingYaw, Vector3.up) * neutralVisualRotation;
+            }
+            else ApplyWholeBodyFacing();
             hitMotion?.Sample(networkPresentation ? attacking : combo.Punch.IsAttacking);
             EvaluatePose();
-            ApplyCorrection();
-            AlignHeavyWholeBody();
+            if (!ShowingDomainCast && !extraStrike)
+            {
+                ApplyCorrection();
+                AlignHeavyWholeBody();
+            }
             if (!attacking && attackWeight <= 0.001f) { VisibleStage = -1; VisibleEmpoweredPunch = VisibleHook = false; }
             ShowFists(attacking && empowered && stage == 0 && !VisibleEmpoweredPunch,
                 attacking && empowered && (VisibleEmpoweredPunch || stage == 1));
@@ -271,9 +315,20 @@ namespace JujutsuDuel.Prototype
         {
             if (elapsed <= networkWindup)
                 return Mathf.Lerp(0f, networkContactSource, elapsed / networkWindup);
-            float clipLength = VisibleEmpoweredPunch ? VisibleHeavyClip.length :
-                VisibleStage == 1 ? combo.straight.length : combo.jab.length;
-            return Mathf.Lerp(networkContactSource, clipLength, (elapsed - networkWindup) / networkRecovery);
+            return Mathf.Lerp(networkContactSource, ClipLength(VisibleStage), (elapsed - networkWindup) / networkRecovery);
+        }
+
+        private bool IsExtraStrike(int stage) => combo.SixHitEnabled && stage >= 2 && stage < 2 + duelStrikes.Length;
+
+        private float ClipLength(int stage) => IsExtraStrike(stage) ? combo.DuelClip(stage).length
+            : VisibleEmpoweredPunch ? VisibleHeavyClip.length : stage == 1 ? combo.straight.length : combo.jab.length;
+
+        private void SampleStrike(int stage, float time)
+        {
+            if (IsExtraStrike(stage)) duelStrikes[stage - 2].SetTime(time);
+            else if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(time);
+            else if (stage == 0) jabPlayable.Play("Jab", 0, time / combo.jab.length);
+            else if (stage == 1) straightPlayable.SetTime(time);
         }
 
         private static double Wrap(double time, float length) => (time % length + length) % length;
@@ -294,9 +349,7 @@ namespace JujutsuDuel.Prototype
             graph.Evaluate(0f);
             Vector3 originalHips = hips.localPosition;
             legMixer.SetInputWeight(1, legWeight);
-            if (VisibleEmpoweredPunch) VisibleHeavyPlayable.SetTime(SourceTime);
-            else if (VisibleStage == 0) jabPlayable.Play("Jab", 0, SourceTime / combo.jab.length);
-            else if (VisibleStage == 1) straightPlayable.SetTime(SourceTime);
+            if (VisibleStage >= 0) SampleStrike(VisibleStage, SourceTime);
             graph.Evaluate(0f);
             hips.localPosition = originalHips;
         }

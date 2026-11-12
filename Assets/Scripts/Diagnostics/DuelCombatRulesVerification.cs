@@ -68,6 +68,16 @@ namespace JujutsuDuel.Diagnostics
                 motor.TickAerial(Vector3.zero, before + Vector3.forward * 20f, 0.02f, false, false, false, null);
             Check("Ao dash travels seven metres and costs five", Mathf.Abs(nav.player.transform.position.x - before.x - 7f) < 0.2f
                 && Energy(nav.player).CurrentEnergy == 980 && !motor.TryAoDash(Vector3.right));
+            var localVoid = nav.GetComponent<DuelDomain>();
+            var motion = nav.player.GetComponentInChildren<GojoTwoHitMotion>();
+            Check("Gojo starts the imported domain cast", localVoid.TryExpand());
+            yield return new WaitForSeconds(0.85f);
+            Check("the runtime Gojo plays the humanoid domain hand sign", motion.ShowingDomainCast);
+            nav.player.GetComponent<CombatMotion>().TryKnockback(Vector3.right, 0.3f, 0.15f);
+            yield return new WaitForSeconds(0.2f);
+            Check("knockback cancels the domain hand sign before charging energy", !localVoid.IsCasting
+                && !localVoid.IsActive && !motion.ShowingDomainCast && Energy(nav.player).CurrentEnergy == 980);
+            yield return CheckDuelCombo(nav);
 
             yield return SceneManager.LoadSceneAsync(LocalDuelMenu.SukunaScene);
             yield return null;
@@ -119,7 +129,78 @@ namespace JujutsuDuel.Diagnostics
             Time.timeScale = 1f;
             Check("Shrine destroys the exposed barrier", shrine.IsActive && !voidDomain.IsActive
                 && gojoRecovery.IsBurnedOut && !sukuna.ActionsLocked);
+
+            yield return SceneManager.LoadSceneAsync(LocalDuelMenu.SukunaScene);
+            yield return null;
+            yield return null;
+            nav = FindAnyObjectByType<LocalDuelNavigation>();
+            DisableInputs(nav);
+            sukuna = nav.player;
+            gojo = nav.opponent;
+            Check("Sukuna has the six-hit duel clips", sukuna.GetComponent<GojoTwoHitCombo>().SixHitEnabled);
+            Place(sukuna, Vector3.zero);
+            Place(gojo, new Vector3(0f, 4f, 4f));
+            var summon = sukuna.GetComponent<MahoragaSummon>();
+            Check("summon Mahoraga against an airborne Gojo", summon.TrySummon(gojo));
+            float jumpDeadline = Time.time + 3f;
+            yield return new WaitUntil(() => summon.Active == null || summon.Active.transform.position.y > 3f
+                || Time.time > jumpDeadline);
+            Check("Mahoraga jumps toward an airborne target", summon.Active != null && summon.Active.transform.position.y > 3f);
+            Place(gojo, Vector3.forward * 4f);
+            yield return new WaitForSeconds(1.5f);
+            Check("Mahoraga returns to the ground after the jump", summon.Active != null && summon.Active.transform.position.y < 0.25f);
             Finish();
+        }
+
+        private IEnumerator CheckDuelCombo(LocalDuelNavigation nav)
+        {
+            Place(nav.player, Vector3.zero);
+            Place(nav.opponent, Vector3.forward * 1.45f);
+            nav.player.transform.rotation = Quaternion.identity;
+            var combo = nav.player.GetComponent<GojoTwoHitCombo>();
+            var punch = nav.player.GetComponent<PunchAttack>();
+            var flash = nav.player.GetComponent<BlackFlashPunch>();
+            var energy = Energy(nav.player);
+            int enemyBefore = nav.opponent.CurrentHealth;
+            int energyBefore = energy.CurrentEnergy;
+            Check("Gojo starts the six-hit duel chain", combo.SixHitEnabled && combo.RequestPunch());
+            Check("early right-click infusion charges once", flash.TryFocus() && !flash.TimingMatched
+                && !flash.TryFocus() && energy.CurrentEnergy == energyBefore - 2);
+            string[] clipNames = { null, null, "LeftKick", "RightKick", "LeftHook", null };
+            for (int stage = 0; stage < clipNames.Length; stage++)
+            {
+                int expectedStage = stage;
+                float startsBy = Time.time + 1.5f;
+                yield return new WaitUntil(() => combo.Stage == expectedStage && punch.IsAttacking || Time.time > startsBy);
+                bool valid = combo.Stage == stage && punch.IsAttacking
+                    && (clipNames[stage] == null || combo.CurrentClip.name == clipNames[stage]);
+                Check("combo stage " + (stage + 1), valid);
+                if (!valid) yield break;
+                if (stage == clipNames.Length - 1) break;
+                yield return new WaitUntil(() => !punch.IsAttacking
+                    || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= 0.16f);
+                Check("follow-up input " + (stage + 2), combo.RequestPunch());
+            }
+            yield return new WaitUntil(() => !punch.IsAttacking);
+            Check("all six strikes land with one infused hit", enemyBefore - nav.opponent.CurrentHealth == 177);
+
+            var recovery = nav.player.GetComponent<DuelTechniqueRecovery>();
+            for (int repair = 0; repair < 3; repair++)
+            {
+                recovery.BeginBurnout();
+                Check("Gojo brain repair " + (repair + 1), recovery.TryRepair());
+            }
+            Check("third repair disables the domain and reduces output", recovery.DomainLocked
+                && recovery.OutputPercent == 50 && !nav.GetComponent<DuelDomain>().TryExpand());
+            enemyBefore = nav.opponent.CurrentHealth;
+            Check("new first strike after the chain", combo.RequestPunch() && combo.Stage == 0);
+            yield return new WaitUntil(() => punch.AttackElapsed >= punch.WindupDuration - 0.045f);
+            Check("timed infusion arms Black Flash", flash.TryFocus() && flash.TimingMatched);
+            yield return new WaitUntil(() => !punch.IsAttacking);
+            Check("Black Flash applies damage and restores 25 output points",
+                enemyBefore - nav.opponent.CurrentHealth == 50 && recovery.OutputPercent == 75);
+            Check("next infusion window is wider", combo.RequestPunch()
+                && Mathf.Abs(flash.WindowSeconds - 0.091f) < 0.001f);
         }
 
         private static CursedEnergy Energy(Health health) => health.GetComponent<CursedEnergy>();

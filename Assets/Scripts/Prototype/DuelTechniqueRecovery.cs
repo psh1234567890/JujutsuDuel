@@ -47,6 +47,7 @@ namespace JujutsuDuel.Prototype
             owner.GetComponent<DismantleAttack>()?.SetDuelCost();
             owner.GetComponent<CleaveAttack>()?.SetDuelCost();
             owner.GetComponent<MahoragaSummon>()?.SetDuelCost();
+            owner.GetComponent<GojoTwoHitCombo>()?.EnableDuelCombo();
             return state;
         }
 

@@ -89,7 +89,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 7;
+            manager.NetworkConfig.ProtocolVersion = 8;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -593,7 +593,7 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Label("Q/E spells | F fusion / Mahoraga | C defense | G domain");
             GUILayout.Label("Gojo: H simple domain | X chase Ao | V Ao dash");
             GUILayout.Label("R heal | B repair burnout | Shift + wheel range");
-            GUILayout.Label("LMB punch | Shift + LMB powered | Ctrl + LMB Sukuna hook");
+            GUILayout.Label("LMB combo | RMB during strike: energy infusion / Black Flash");
             GUILayout.Label("RMB near punch contact: Black Flash");
             GUILayout.Label("LAN ONLY - prototype, not for public hosting");
             GUILayout.EndArea();

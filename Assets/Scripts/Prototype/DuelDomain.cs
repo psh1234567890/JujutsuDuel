@@ -36,6 +36,7 @@ namespace JujutsuDuel.Prototype
         private MahoragaSummon opposingSummon;
         private Health caster;
         private DuelTechniqueRecovery recovery;
+        private GojoTwoHitMotion casterMotion;
         private Func<bool> networkRound;
         private Func<IEnumerable<Health>> networkTargets;
         private readonly HashSet<Health> lockedTargets = new HashSet<Health>();
@@ -50,7 +51,9 @@ namespace JujutsuDuel.Prototype
 
         public bool IsActive => field != null;
         internal bool IsCasting => completesAt > 0f;
-        internal float CastGrowth => IsCasting ? Mathf.Clamp01(1f - (completesAt - Time.time) / ExpansionSeconds) : 0f;
+        internal float CastProgress => IsCasting ? Mathf.Clamp01(1f - (completesAt - Time.time) / CastSeconds) : 0f;
+        internal static float BarrierGrowth(float castProgress) =>
+            Mathf.Clamp01(1f - (1f - castProgress) * CastSeconds / ExpansionSeconds);
         internal int BurnoutSeconds => recovery != null ? Mathf.CeilToInt(recovery.BurnoutRemaining) : 0;
         public bool HasClosedBarrier { get; private set; }
         public float Radius => HasClosedBarrier ? voidRadius : shrineRadius;
@@ -96,6 +99,7 @@ namespace JujutsuDuel.Prototype
             slashDamage = 8;
             if (!simulate) return;
             recovery = DuelTechniqueRecovery.Configure(caster, HasClosedBarrier);
+            if (HasClosedBarrier) casterMotion = caster.GetComponentInChildren<GojoTwoHitMotion>();
             caster.Damaged += CountClashDamage;
         }
 
@@ -115,6 +119,7 @@ namespace JujutsuDuel.Prototype
             caster.GetComponent<PlayerMotor>()?.CancelDash();
             recovery?.InterruptHealing();
             completesAt = Time.time + CastSeconds;
+            casterMotion?.SetDomainCastProgress(0f);
             SetStatus($"{DomainName}  ·  전개 중");
             return true;
         }
@@ -144,10 +149,16 @@ namespace JujutsuDuel.Prototype
                     || (caster.TryGetComponent(out CombatMotion motion) && motion.IsKnockedBack))
                     CancelCast();
                 else if (now >= completesAt) CompleteCast();
-                else if (CastGrowth > 0f)
+                else
                 {
-                    if (preview == null) preview = CreatePreview(castCenter);
-                    preview.SetGrowth(CastGrowth);
+                    float progress = CastProgress;
+                    casterMotion?.SetDomainCastProgress(progress);
+                    float growth = BarrierGrowth(progress);
+                    if (growth > 0f)
+                    {
+                        if (preview == null) preview = CreatePreview(castCenter);
+                        preview.SetGrowth(growth);
+                    }
                 }
                 return;
             }
@@ -173,6 +184,7 @@ namespace JujutsuDuel.Prototype
         {
             if (!IsCasting) return;
             completesAt = 0f;
+            casterMotion?.SetDomainCastProgress(-1f);
             if (caster != null) caster.CastingDomain = false;
             if (preview != null)
             {

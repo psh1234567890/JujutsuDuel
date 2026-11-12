@@ -25,6 +25,7 @@ namespace JujutsuDuel.Prototype
         private float startedAt;
         private bool hitResolved;
         private float activeWindup, activeRecovery;
+        private Vector3 activeHitCenter;
         private AttackContext attack;
         private BlackFlashPunch blackFlash;
         private Renderer fistRenderer;
@@ -71,6 +72,12 @@ namespace JujutsuDuel.Prototype
         // Optional per-start timing; does not change serialized legacy defaults,
         // damage, cost, blocking rules, range, wall checks or attack identity.
         public bool TryPunchTimed(bool empowered, float preparation, float returnTime)
+            => TryStrike(empowered, preparation, returnTime, empowered ? empoweredDamage : damage, false);
+
+        internal bool TryDuelStrike(float preparation, float returnTime, int strikeDamage, bool kick)
+            => TryStrike(false, preparation, returnTime, strikeDamage, kick);
+
+        private bool TryStrike(bool empowered, float preparation, float returnTime, int strikeDamage, bool kick)
         {
             if (float.IsNaN(preparation) || float.IsInfinity(preparation) || preparation < 0.01f
                 || float.IsNaN(returnTime) || float.IsInfinity(returnTime) || returnTime < 0.01f) return false;
@@ -93,9 +100,10 @@ namespace JujutsuDuel.Prototype
             LastAttackCompleted = false;
             activeWindup = preparation;
             activeRecovery = returnTime;
+            activeHitCenter = hitCenter + (kick ? Vector3.forward * 0.30f : Vector3.zero);
             attack = AttackContext.Create(transform,
                 empowered ? AttackKind.EmpoweredPunch : AttackKind.BasicPunch,
-                empowered ? empoweredDamage : damage, transform.forward);
+                strikeDamage, transform.forward);
             IsAttacking = true;
             startedAt = Time.time;
             hitResolved = false;
@@ -153,7 +161,7 @@ namespace JujutsuDuel.Prototype
             attack = attack.WithDirection(transform.forward);
             if (blackFlash != null) attack = blackFlash.EnhanceImpact(attack);
             Vector3 origin = transform.position + Vector3.up * hitCenter.y;
-            Vector3 center = transform.TransformPoint(hitCenter);
+            Vector3 center = transform.TransformPoint(activeHitCenter);
             Collider[] colliders = Physics.OverlapSphere(center, hitRadius,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             struckTargets.Clear();

@@ -33,6 +33,7 @@ namespace JujutsuDuel.Prototype
         private SpellState lastAo = (SpellState)(-1), lastAka = (SpellState)(-1), lastFusion = (SpellState)(-1);
         private float lastAoRange = -1f, lastAkaRange = -1f;
         private HeldSpell lastSelectedRange;
+        private bool duelMatch, lastAkaReady;
 
         public bool IsPaused => ownsPause;
         public GameObject PausePanel => pausePanel;
@@ -81,6 +82,7 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             current = this;
+            duelMatch = GetComponent<LocalDuelNavigation>() != null;
             if (pausePanel != null) pausePanel.SetActive(false);
             if (helpButton != null) helpButton.onClick.AddListener(TogglePause);
             if (resumeButton != null) resumeButton.onClick.AddListener(Resume);
@@ -167,35 +169,41 @@ namespace JujutsuDuel.Prototype
         {
             if (character == CombatCharacter.Sukuna)
             {
-                if (aoStatus != null) aoStatus.text = "Q  해    주력 15";
-                if (akaStatus != null) akaStatus.text = "E  팔    주력 25 / 근거리";
+                if (aoStatus != null) aoStatus.text = duelMatch ? "Q  해    주력 30" : "Q  해    주력 15";
+                if (akaStatus != null) akaStatus.text = duelMatch ? "E  팔    주력 50 / 근거리" : "E  팔    주력 25 / 근거리";
                 if (fusionStatus != null) fusionStatus.text = amplification != null && amplification.IsActive
                     ? "C  영역전연 작동 중 / 술식 사용 불가" : mahoraga != null ? "C  영역전연" : "C  영역전연    |    F  미지정";
-                if (punchHint != null) punchHint.text = "왼쪽 클릭  2연타  |  Shift  강화";
+                if (punchHint != null) punchHint.text = PunchHint();
                 return;
             }
             SpellState a = ao != null ? ao.State : SpellState.Empty;
             SpellState b = aka != null ? aka.State : SpellState.Empty;
             SpellState f = fusion != null ? fusion.State : SpellState.Empty;
+            bool akaReady = aka != null && aka.ReadyToRelease;
             float aoRange = ao != null ? ao.SelectedRange : 12f;
             float akaRange = aka != null ? aka.SelectedRange : 12f;
             var selected = ao != null ? ao.GetComponent<PlayerInputReader>()?.SelectedRangeSpell : null;
             if (a == lastAo && b == lastAka && f == lastFusion
                 && Mathf.Approximately(aoRange, lastAoRange) && Mathf.Approximately(akaRange, lastAkaRange)
-                && selected == lastSelectedRange) return;
+                && selected == lastSelectedRange && akaReady == lastAkaReady) return;
             lastAo = a; lastAka = b; lastFusion = f;
             lastAoRange = aoRange; lastAkaRange = akaRange; lastSelectedRange = selected;
+            lastAkaReady = akaReady;
             if (aoStatus != null) aoStatus.text = "Q  아오    " + aoRange.ToString("0") + "미터 " + StateLabel(a)
                 + (a == SpellState.Holding && selected == ao ? " [Shift+휠]" : "");
-            if (akaStatus != null) akaStatus.text = "E  아카    " + akaRange.ToString("0") + "미터 " + StateLabel(b)
+            if (akaStatus != null) akaStatus.text = "E  아카    " + akaRange.ToString("0") + "미터 "
+                + (b == SpellState.Holding && !akaReady ? "준비 중" : StateLabel(b))
                 + (b == SpellState.Holding && selected == aka ? " [Shift+휠]" : "");
             if (fusionStatus != null)
                 fusionStatus.text = "F  무라사키  " + (f != SpellState.Empty ? StateLabel(f)
-                    : a == SpellState.Holding && b == SpellState.Holding ? "합성 가능" : "아오·아카 보유 필요");
+                    : a == SpellState.Holding && akaReady ? "합성 가능" : "아오·아카 준비 필요");
             if (punchHint != null)
                 punchHint.text = a == SpellState.Holding || b == SpellState.Holding || f == SpellState.Holding
-                    ? "술식 보유 중에는 펀치 불가" : "왼쪽 클릭  2연타  |  Shift  강화";
+                    ? "술식 보유 중에는 펀치 불가" : PunchHint();
         }
+
+        private string PunchHint() => duelMatch ? "좌클릭  6연타  |  우클릭  주력 주입"
+            : "왼쪽 클릭  2연타  |  Shift  강화";
 
         private static string StateLabel(SpellState state)
         {

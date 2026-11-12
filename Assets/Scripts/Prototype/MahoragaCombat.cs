@@ -35,6 +35,11 @@ namespace JujutsuDuel.Prototype
         private const float RegenDelay = 0.6f;
         private const float RegenInterval = 0.2f;
         private const int RegenPerTick = 4;
+        private const float JumpGravity = 25f;
+        private const float JumpHeight = 5.25f;
+        private const float JumpCooldown = 2f;
+        private const float JumpApproachRange = 6.5f;
+        private const float VerticalStrikeRange = 1.8f;
         private readonly Dictionary<Phenomenon, Analysis> analysis = new Dictionary<Phenomenon, Analysis>();
         private readonly HashSet<long> blueExposures = new HashSet<long>();
         private Health owner, target;
@@ -45,6 +50,9 @@ namespace JujutsuDuel.Prototype
         private int currentPose, moveIndex, pendingDamage;
         private float pendingRange;
         private SpellOrb pendingInterception;
+        private Vector3 jumpVelocity;
+        private float nextJumpAt;
+        private bool jumping;
         private Phenomenon latest;
         private bool started;
 
@@ -221,6 +229,11 @@ namespace JujutsuDuel.Prototype
         {
             Vector3 offset = Vector3.ProjectOnPlane(target.transform.position - transform.position, Vector3.up);
             if (pendingDamage > 0 && now >= impactAt) ResolveStrike(offset);
+            if (jumping)
+            {
+                TickJump();
+                return;
+            }
             if (now < actionEndsAt)
             {
                 controller.SimpleMove(Vector3.zero);
@@ -229,7 +242,15 @@ namespace JujutsuDuel.Prototype
             if (TryPursueSpell(now)) return;
             float distance = offset.magnitude;
             if (distance > 0.01f) transform.rotation = Quaternion.LookRotation(offset);
-            if (distance <= (moveIndex == 2 ? 1.65f : 2.05f) && now >= firstAttackAt && HasSight())
+            float targetHeight = target.transform.position.y - transform.position.y;
+            if (targetHeight > 0.85f && distance <= JumpApproachRange && controller.isGrounded
+                && now >= nextJumpAt && now >= firstAttackAt && HasSight())
+            {
+                BeginJump(offset, now);
+                return;
+            }
+            if (Mathf.Abs(targetHeight) <= VerticalStrikeRange
+                && distance <= (moveIndex == 2 ? 1.65f : 2.05f) && now >= firstAttackAt && HasSight())
             {
                 if (moveIndex == 1) BeginStrike(Slam, slam, 16, SlamRadius, SlamContactSeconds, now);
                 else if (moveIndex == 2) BeginStrike(Left, leftSwing, 8, 1.8f, SwingContactSeconds, now);
@@ -240,6 +261,28 @@ namespace JujutsuDuel.Prototype
             bool moving = distance > (moveIndex == 2 ? 1.55f : 1.85f);
             SetPose(moving ? Walk : Idle);
             controller.SimpleMove(moving ? offset.normalized * 3.6f : Vector3.zero);
+        }
+
+        private void BeginJump(Vector3 offset, float now)
+        {
+            float initialSpeed = Mathf.Sqrt(2f * JumpGravity * JumpHeight);
+            float timeToApex = initialSpeed / JumpGravity;
+            jumpVelocity = Vector3.ClampMagnitude(offset / timeToApex, 8.5f) + Vector3.up * initialSpeed;
+            jumping = true;
+            BeginStrike(Right, rightSlash, 10, 2.35f, SlashContactSeconds, now);
+        }
+
+        private void TickJump()
+        {
+            float deltaTime = Time.deltaTime;
+            Vector3 displacement = jumpVelocity * deltaTime - Vector3.up * (0.5f * JumpGravity * deltaTime * deltaTime);
+            jumpVelocity.y -= JumpGravity * deltaTime;
+            CollisionFlags contacts = controller.Move(displacement);
+            if ((contacts & CollisionFlags.Sides) != 0) jumpVelocity = Vector3.up * jumpVelocity.y;
+            if ((contacts & CollisionFlags.Above) != 0 && jumpVelocity.y > 0f) jumpVelocity.y = 0f;
+            if ((contacts & CollisionFlags.Below) == 0 || jumpVelocity.y > 0f) return;
+            jumping = false;
+            nextJumpAt = Time.time + JumpCooldown;
         }
 
         private bool TryPursueSpell(float now)
@@ -311,7 +354,9 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             if (offset.sqrMagnitude > pendingRange * pendingRange
-                || (currentPose != Slam && Vector3.Dot(transform.forward, offset.normalized) < 0.55f)
+                || Mathf.Abs(target.transform.position.y - transform.position.y) > VerticalStrikeRange
+                || (currentPose != Slam && offset.sqrMagnitude > 0.01f
+                    && Vector3.Dot(transform.forward, offset.normalized) < 0.55f)
                 || !HasSight()) return;
             if (target.TryGetComponent(out InfinityDefense infinity) && infinity.IsActive && !BypassesInfinity)
                 Observe(Phenomenon.Infinity);
