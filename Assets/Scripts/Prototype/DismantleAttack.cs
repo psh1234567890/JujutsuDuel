@@ -24,7 +24,6 @@ namespace JujutsuDuel.Prototype
         internal Vector3 AimOrigin => castOrigin.position;
         internal float AimRange => slashPrefab.MaximumDistance;
         internal bool CanPreview => CanFire() && energy.CurrentEnergy >= energyCost;
-        internal void SetDuelCost() => energyCost = 30;
 
         private void Awake()
         {

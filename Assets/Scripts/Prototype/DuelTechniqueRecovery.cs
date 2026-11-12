@@ -44,9 +44,6 @@ namespace JujutsuDuel.Prototype
             state.energy?.SetDuelMaximum(gojo ? 1000 : 4000);
             foreach (var spell in owner.GetComponents<HeldSpell>()) spell.SetDuelCost();
             owner.GetComponent<InfinityDefense>()?.SetDuelCost();
-            owner.GetComponent<DismantleAttack>()?.SetDuelCost();
-            owner.GetComponent<CleaveAttack>()?.SetDuelCost();
-            owner.GetComponent<MahoragaSummon>()?.SetDuelCost();
             owner.GetComponent<GojoTwoHitCombo>()?.EnableDuelCombo();
             return state;
         }

@@ -56,8 +56,6 @@ namespace JujutsuDuel.Prototype
             return true;
         }
 
-        internal void SetDuelCost() => energyCost = 50;
-
         private void LateUpdate()
         {
             if (PracticeSessionControls.IsSimulationPaused(this)) return;

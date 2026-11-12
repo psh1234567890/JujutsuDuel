@@ -43,6 +43,8 @@ namespace JujutsuDuel.Prototype
         private readonly HashSet<Health> nextLocks = new HashSet<Health>();
         private DomainField field;
         private DomainField preview;
+        private AudioSource castVoice;
+        private bool presentingCastVoice;
         private Vector3 castCenter;
         private float completesAt, barrierHealth;
         private int clashDamage;
@@ -121,6 +123,7 @@ namespace JujutsuDuel.Prototype
             recovery?.InterruptHealing();
             completesAt = Time.time + CastSeconds;
             casterMotion?.SetDomainCastProgress(0f);
+            PlayCastVoice(0f);
             SetStatus($"{DomainName}  ·  전개 중");
             return true;
         }
@@ -186,6 +189,7 @@ namespace JujutsuDuel.Prototype
             if (!IsCasting) return;
             completesAt = 0f;
             casterMotion?.SetDomainCastProgress(-1f);
+            castVoice?.Stop();
             if (caster != null) caster.CastingDomain = false;
             if (preview != null)
             {
@@ -193,6 +197,40 @@ namespace JujutsuDuel.Prototype
                 Destroy(preview.gameObject);
                 preview = null;
             }
+        }
+
+        internal void PresentCastVoice(bool casting, float progress)
+        {
+            if (casting == presentingCastVoice) return;
+            presentingCastVoice = casting;
+            if (casting) PlayCastVoice(progress);
+            else castVoice?.Stop();
+        }
+
+        private void PlayCastVoice(float progress)
+        {
+            if (!HasClosedBarrier || caster == null) return;
+            if (castVoice == null)
+            {
+                var clip = Resources.Load<AudioClip>("DuelCombat/GojoDomainVoice");
+                if (clip == null) return;
+                var voiceObject = new GameObject("Unlimited Void chant");
+                voiceObject.transform.SetParent(transform, false);
+                castVoice = voiceObject.AddComponent<AudioSource>();
+                castVoice.playOnAwake = false;
+                castVoice.clip = clip;
+                castVoice.spatialBlend = 1f;
+                castVoice.volume = .8f;
+                castVoice.dopplerLevel = 0f;
+                castVoice.rolloffMode = AudioRolloffMode.Linear;
+                castVoice.minDistance = 6f;
+                castVoice.maxDistance = 34f;
+            }
+            float offset = progress * CastSeconds;
+            if (offset >= castVoice.clip.length) return;
+            castVoice.transform.position = caster.transform.position + Vector3.up * 1.65f;
+            castVoice.time = offset;
+            castVoice.Play();
         }
 
         private static void RefreshActiveLocks()

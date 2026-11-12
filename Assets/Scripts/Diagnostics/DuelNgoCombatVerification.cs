@@ -75,6 +75,9 @@ namespace JujutsuDuel.Diagnostics
 
             yield return Until(() => gojo.CastingDomain && sukuna.CastingDomain);
             if (!Check("both domain startup states replicated", gojo.CastingDomain && sukuna.CastingDomain)) yield break;
+            yield return null;
+            var voice = gojo.transform.Find("Unlimited Void chant")?.GetComponent<AudioSource>();
+            if (!Check("Gojo domain chant plays on this peer", voice != null && voice.isPlaying)) yield break;
             yield return Until(() => gojo.DomainActive && sukuna.DomainActive);
             if (!Check("both domains finished", gojo.DomainActive && sukuna.DomainActive)) yield break;
             int gojoHealth = gojo.HealthPoints.Value;

@@ -73,10 +73,14 @@ namespace JujutsuDuel.Diagnostics
             Check("Gojo starts the imported domain cast", localVoid.TryExpand());
             yield return new WaitForSeconds(0.85f);
             Check("the runtime Gojo plays the humanoid domain hand sign", motion.ShowingDomainCast);
+            var voice = localVoid.transform.Find("Unlimited Void chant")?.GetComponent<AudioSource>();
+            Check("Gojo plays the trimmed chant during the cast", voice != null && voice.isPlaying
+                && Mathf.Abs(voice.clip.length - 1.565f) < .01f);
             nav.player.GetComponent<CombatMotion>().TryKnockback(Vector3.right, 0.3f, 0.15f);
             yield return new WaitForSeconds(0.2f);
             Check("knockback cancels the domain hand sign before charging energy", !localVoid.IsCasting
                 && !localVoid.IsActive && !motion.ShowingDomainCast && Energy(nav.player).CurrentEnergy == 980);
+            Check("the interrupted chant stops", voice != null && !voice.isPlaying);
             Place(nav.player, Vector3.up * 3f);
             yield return new WaitForSeconds(.25f);
             Check("Gojo blends into the airborne stance", motion.AerialPoseWeight > .9f);
@@ -143,8 +147,15 @@ namespace JujutsuDuel.Diagnostics
             Check("Sukuna has the six-hit duel clips", sukuna.GetComponent<GojoTwoHitCombo>().SixHitEnabled);
             Place(sukuna, Vector3.zero);
             Place(gojo, new Vector3(0f, 4f, 4f));
+            Check("Dismantle keeps its existing 15 energy cost",
+                sukuna.GetComponent<DismantleAttack>().TryFire(Vector3.back * 20f, true)
+                && Energy(sukuna).CurrentEnergy == 3985);
+            Check("Cleave keeps its existing 25 energy cost",
+                sukuna.GetComponent<CleaveAttack>().TryCleave() && Energy(sukuna).CurrentEnergy == 3960);
+            yield return new WaitForSeconds(.6f);
             var summon = sukuna.GetComponent<MahoragaSummon>();
-            Check("summon Mahoraga against an airborne Gojo", summon.TrySummon(gojo));
+            Check("summon Mahoraga against an airborne Gojo for the existing 200 energy",
+                summon.TrySummon(gojo) && Energy(sukuna).CurrentEnergy == 3760);
             float jumpDeadline = Time.time + 3f;
             yield return new WaitUntil(() => summon.Active == null || summon.Active.transform.position.y > 3f
                 || Time.time > jumpDeadline);

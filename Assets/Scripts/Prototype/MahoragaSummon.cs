@@ -27,7 +27,6 @@ namespace JujutsuDuel.Prototype
         }
 
         public bool TrySummon() => TrySummon(opponent);
-        internal void SetDuelCost() => cost = 450;
 
         internal bool TrySummon(Health target, Func<Health> retarget = null)
         {

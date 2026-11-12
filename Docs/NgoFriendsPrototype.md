@@ -136,6 +136,14 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 9 combat, reconnect and audio
+
+- Two Windows development processes on one PC verify movement, a remote punch,
+  both domains, the Gojo chant on each peer, the disconnect result and
+  reconnect into a new round. Use the same build on both PCs for LAN play.
+- The local combat smoke checks Mahoraga's Ao and Aka interceptions and
+  cancellation of Gojo's chant when a cast is interrupted.
+
 ### Protocol 8 combat and reconnect
 
 - On one PC, the Windows development player connected two processes over UDP
