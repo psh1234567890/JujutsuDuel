@@ -1,0 +1,129 @@
+#if DEVELOPMENT_BUILD
+using System;
+using System.Collections;
+using System.Linq;
+using JujutsuDuel.NgoPrototype;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace JujutsuDuel.Diagnostics
+{
+    internal sealed class DuelNgoCombatVerification : MonoBehaviour
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void StartIfRequested()
+        {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--ngo-combat-smoke") < 0) return;
+            var lobby = FindAnyObjectByType<DuelNgoLobby>();
+            if (lobby == null) return;
+            var test = lobby.gameObject.AddComponent<DuelNgoCombatVerification>();
+            test.StartCoroutine(test.Run(lobby));
+        }
+
+        private DuelNgoFighter OwnFighter => Fighter(true);
+        private DuelNgoFighter OtherFighter => Fighter(false);
+
+        private static DuelNgoFighter Fighter(bool owner) =>
+            NetworkManager.Singleton.SpawnManager?.PlayerObjects
+                .Where(player => player.IsOwner == owner)
+                .Select(player => player.GetComponent<DuelNgoFighter>())
+                .FirstOrDefault();
+
+        private IEnumerator Run(DuelNgoLobby lobby)
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            yield return Until(() => OwnFighter != null && OtherFighter != null);
+            if (!Check("two players spawned", OwnFighter != null && OtherFighter != null)) yield break;
+
+            bool host = NetworkManager.Singleton.IsHost;
+            if (host) lobby.StartRound();
+            yield return Until(() => OwnFighter != null && OtherFighter != null &&
+                OwnFighter.Round.Value == DuelNgoFighter.RoundState.Active &&
+                OtherFighter.Round.Value == DuelNgoFighter.RoundState.Active);
+            var local = OwnFighter;
+            var remote = OtherFighter;
+            if (!Check("round active with selected fighters", local != null && remote != null &&
+                local.Round.Value == DuelNgoFighter.RoundState.Active && local.Gojo != host && remote.Gojo == host))
+                yield break;
+
+            var gojo = host ? remote : local;
+            var sukuna = host ? local : remote;
+            yield return new WaitForSeconds(.2f);
+            if (!host)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                yield return Until(() => Vector3.Distance(local.transform.position, remote.transform.position) < 1.85f);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                if (!Check("client approaches via movement input",
+                    Vector3.Distance(local.transform.position, remote.transform.position) < 1.85f))
+                    yield break;
+                yield return new WaitForSeconds(.2f);
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+            }
+
+            yield return Until(() => sukuna.HealthPoints.Value < 3000);
+            if (!Check("remote punch replicated", sukuna.HealthPoints.Value == 2980)) yield break;
+            yield return new WaitForSeconds(.9f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.G));
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+
+            yield return Until(() => gojo.CastingDomain && sukuna.CastingDomain);
+            if (!Check("both domain startup states replicated", gojo.CastingDomain && sukuna.CastingDomain)) yield break;
+            yield return Until(() => gojo.DomainActive && sukuna.DomainActive);
+            if (!Check("both domains finished", gojo.DomainActive && sukuna.DomainActive)) yield break;
+            int gojoHealth = gojo.HealthPoints.Value;
+            yield return new WaitForSeconds(.4f);
+            if (!Check("overlap cancels sure hits", gojo.ClashesWith(sukuna) && !gojo.Locked && !sukuna.Locked
+                && gojo.HealthPoints.Value == gojoHealth && gojoHealth >= 976
+                && gojo.EnergyPoints.Value == 950 && sukuna.EnergyPoints.Value == 3800)) yield break;
+
+            if (!host)
+            {
+                NetworkManager.Singleton.Shutdown();
+                yield return Until(() => !NetworkManager.Singleton.IsListening && !NetworkManager.Singleton.ShutdownInProgress);
+                yield return new WaitForSeconds(.35f);
+                lobby.StartClient();
+            }
+            else
+            {
+                yield return Until(() => sukuna.Round.Value == DuelNgoFighter.RoundState.Won);
+                if (!Check("disconnect awards remaining player the round", sukuna.Round.Value == DuelNgoFighter.RoundState.Won))
+                    yield break;
+            }
+
+            yield return Until(() => OwnFighter != null && OtherFighter != null &&
+                (host ? OtherFighter != gojo : OwnFighter != gojo));
+            if (!Check("reconnected player spawned", OwnFighter != null && OtherFighter != null &&
+                (host ? OtherFighter != gojo : OwnFighter != gojo))) yield break;
+            if (host) lobby.StartRound();
+            yield return Until(() => OwnFighter != null && OtherFighter != null &&
+                OwnFighter.Round.Value == DuelNgoFighter.RoundState.Active);
+            if (!Check("next round resets health and energy", OwnFighter != null && OtherFighter != null &&
+                OwnFighter.Round.Value == DuelNgoFighter.RoundState.Active &&
+                OwnFighter.HealthPoints.Value == (host ? 3000 : 1000) &&
+                OtherFighter.HealthPoints.Value == (host ? 1000 : 3000) &&
+                OwnFighter.EnergyPoints.Value == (host ? 4000 : 1000))) yield break;
+            Debug.Log("[NGO Combat] PASS complete");
+        }
+
+        private static IEnumerator Until(Func<bool> condition)
+        {
+            float stopAt = Time.realtimeSinceStartup + 10f;
+            while (!condition() && Time.realtimeSinceStartup < stopAt) yield return null;
+        }
+
+        private static bool Check(string label, bool passed)
+        {
+            Debug.Log("[NGO Combat] " + (passed ? "PASS " : "FAIL ") + label);
+            if (!passed) Application.Quit(1);
+            return passed;
+        }
+    }
+}
+#endif

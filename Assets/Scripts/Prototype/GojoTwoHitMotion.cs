@@ -32,6 +32,10 @@ namespace JujutsuDuel.Prototype
         private AnimationClipPlayable domainCastPlayable;
         private AnimationClip domainCastClip;
         private float domainProgress = -1f, domainWeight;
+        private Transform chest, leftThigh, rightThigh, leftShin, rightShin;
+        private CombatMotion combatMotion;
+        private bool isGojo;
+        private Vector3 airVelocity;
         private const int DomainInput = 6;
         private const int FirstDuelStrikeInput = 7;
         private readonly AnimationClipPlayable[] duelStrikes = new AnimationClipPlayable[4];
@@ -82,6 +86,7 @@ namespace JujutsuDuel.Prototype
         internal bool ShowingDomainCast => domainCastPlayable.IsValid() && (domainProgress >= 0f || domainWeight > 0f);
         internal void SetDomainCastProgress(float progress) => domainProgress = progress;
         internal Vector3? NetworkPresentationPosition { get; set; }
+        internal float AerialPoseWeight { get; private set; }
 
         public bool GraphReady => graph.IsValid();
         public float SourceTime { get; private set; }
@@ -132,7 +137,19 @@ namespace JujutsuDuel.Prototype
             DashPoseFrame = false;
             graph = PlayableGraph.Create("Gojo two-hit full source presentation");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            if (actor.TryGetComponent(out PlayerInputReader input) && input.Character == CombatCharacter.Gojo)
+            isGojo = actor.TryGetComponent(out PlayerInputReader input) && input.Character == CombatCharacter.Gojo;
+            if (combo.SixHitEnabled)
+            {
+                combatMotion = actor.GetComponent<CombatMotion>();
+                chest = animator.GetBoneTransform(HumanBodyBones.Chest) ?? animator.GetBoneTransform(HumanBodyBones.Spine);
+                leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                rightThigh = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                leftShin = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+                rightShin = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            }
+            AerialPoseWeight = 0f;
+            airVelocity = Vector3.zero;
+            if (isGojo)
             {
                 foreach (AnimationClip clip in Resources.LoadAll<AnimationClip>("DuelCombat/GojoUnlimitedVoid"))
                     if (clip.humanMotion && !clip.name.StartsWith("__preview__", System.StringComparison.Ordinal))
@@ -214,8 +231,9 @@ namespace JujutsuDuel.Prototype
             Vector3 position = NetworkPresentationPosition ?? actor.position;
             Vector3 delta = position - previous;
             previous = position;
-            delta.y = 0f;
             if (dt <= 0f) return;
+            Vector3 velocity = delta / dt;
+            delta.y = 0f;
             float speed = delta.magnitude / dt;
             float elapsed = networkPresentation ? Time.time - networkStart : combo.Punch.AttackElapsed;
             bool attacking = networkPresentation ? networkStrike && elapsed < networkWindup + networkRecovery
@@ -301,6 +319,8 @@ namespace JujutsuDuel.Prototype
             else ApplyWholeBodyFacing();
             hitMotion?.Sample(networkPresentation ? attacking : combo.Punch.IsAttacking);
             EvaluatePose();
+            if (combo.SixHitEnabled)
+                ApplyAerialPose(airborne, velocity, dt);
             if (!ShowingDomainCast && !extraStrike)
             {
                 ApplyCorrection();
@@ -309,6 +329,33 @@ namespace JujutsuDuel.Prototype
             if (!attacking && attackWeight <= 0.001f) { VisibleStage = -1; VisibleEmpoweredPunch = VisibleHook = false; }
             ShowFists(attacking && empowered && stage == 0 && !VisibleEmpoweredPunch,
                 attacking && empowered && (VisibleEmpoweredPunch || stage == 1));
+        }
+
+        private void ApplyAerialPose(bool airborne, Vector3 velocity, float dt)
+        {
+            bool casting = domainProgress >= 0f || ShowingDomainCast || health != null && health.CastingDomain;
+            bool interrupted = casting || attackWeight > .01f || combatMotion != null && combatMotion.IsKnockedBack;
+            AerialPoseWeight = interrupted ? 0f :
+                Mathf.MoveTowards(AerialPoseWeight, airborne ? 1f : 0f, dt / .16f);
+            airVelocity = Vector3.Lerp(airVelocity, actor.InverseTransformDirection(velocity), dt * 10f);
+            float weight = AerialPoseWeight;
+            if (weight <= 0f) return;
+
+            float forward = Mathf.Clamp(airVelocity.z / 8f, -1f, 1f);
+            float sideways = Mathf.Clamp(airVelocity.x / 8f, -1f, 1f);
+            float rising = Mathf.Clamp(airVelocity.y / 8f, -1f, 1f);
+            float sway = Mathf.Sin(Time.time * 3.5f) * 3f;
+            Turn(chest, actor.right, (forward * (isGojo ? 16f : 10f) - rising * 4f) * weight);
+            Turn(chest, actor.forward, -sideways * 10f * weight);
+            Turn(leftThigh, actor.right, (isGojo ? -15f + sway : -35f - rising * 10f) * weight);
+            Turn(rightThigh, actor.right, (isGojo ? 8f - sway : -12f + rising * 8f) * weight);
+            Turn(leftShin, actor.right, (isGojo ? 18f : 32f) * weight);
+            Turn(rightShin, actor.right, (isGojo ? 12f : 26f) * weight);
+        }
+
+        private static void Turn(Transform bone, Vector3 axis, float degrees)
+        {
+            if (bone != null) bone.rotation = Quaternion.AngleAxis(degrees, axis) * bone.rotation;
         }
 
         private float NetworkSourceTime(float elapsed)

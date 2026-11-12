@@ -437,7 +437,7 @@ namespace JujutsuDuel.NgoPrototype
             Debug.Log("[NGO LAN] LEAVE id=" + clientId);
         }
 
-        private void StartRound()
+        internal void StartRound()
         {
             if (!manager.IsHost || manager.ShutdownInProgress || roundActive || slots.Count < 2) return;
 
@@ -566,6 +566,13 @@ namespace JujutsuDuel.NgoPrototype
                         GUILayout.Label("Movement prediction: " + (PredictLocalMovement ? "ON" : "OFF") + "  (F2)");
                     if (localFighter.CastingDomain) GUILayout.Label("영역 전개 중");
                     else if (localFighter.Locked) GUILayout.Label("무량공처 · 행동 불가");
+                    foreach (NetworkObject player in players)
+                    {
+                        if (player == null || !player.TryGetComponent(out DuelNgoFighter other)
+                            || !localFighter.ClashesWith(other)) continue;
+                        GUILayout.Label("영역 충돌 · 겹친 구역 필중 상쇄");
+                        break;
+                    }
                     if (localFighter.BurnoutSeconds > 0) GUILayout.Label($"술식 소진 {localFighter.BurnoutSeconds}초");
                     if (round == DuelNgoFighter.RoundState.Active)
                         GUILayout.Label($"반전술식 {localFighter.HealingOutput}% · 뇌 수복 {localFighter.BrainRepairs}/3");
@@ -594,7 +601,6 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Label("Gojo: H simple domain | X chase Ao | V Ao dash");
             GUILayout.Label("R heal | B repair burnout | Shift + wheel range");
             GUILayout.Label("LMB combo | RMB during strike: energy infusion / Black Flash");
-            GUILayout.Label("RMB near punch contact: Black Flash");
             GUILayout.Label("LAN ONLY - prototype, not for public hosting");
             GUILayout.EndArea();
         }

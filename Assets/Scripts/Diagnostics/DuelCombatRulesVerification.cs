@@ -77,6 +77,9 @@ namespace JujutsuDuel.Diagnostics
             yield return new WaitForSeconds(0.2f);
             Check("knockback cancels the domain hand sign before charging energy", !localVoid.IsCasting
                 && !localVoid.IsActive && !motion.ShowingDomainCast && Energy(nav.player).CurrentEnergy == 980);
+            Place(nav.player, Vector3.up * 3f);
+            yield return new WaitForSeconds(.25f);
+            Check("Gojo blends into the airborne stance", motion.AerialPoseWeight > .9f);
             yield return CheckDuelCombo(nav);
 
             yield return SceneManager.LoadSceneAsync(LocalDuelMenu.SukunaScene);

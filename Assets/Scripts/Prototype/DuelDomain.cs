@@ -48,6 +48,7 @@ namespace JujutsuDuel.Prototype
         private int clashDamage;
         private float endsAt, nextSlashAt;
         private int displayedSeconds = -1;
+        private bool displayedClash;
 
         public bool IsActive => field != null;
         internal bool IsCasting => completesAt > 0f;
@@ -205,6 +206,12 @@ namespace JujutsuDuel.Prototype
 
         private bool Contains(Vector3 point) => (point - castCenter).sqrMagnitude < Radius * Radius;
 
+        internal static bool AreasOverlap(Vector3 first, float firstRadius, Vector3 second, float secondRadius)
+        {
+            float span = firstRadius + secondRadius;
+            return (first - second).sqrMagnitude < span * span;
+        }
+
         private bool IsSuppressed(Vector3 point)
         {
             foreach (var other in activeDomains)
@@ -235,9 +242,8 @@ namespace JujutsuDuel.Prototype
             if (!IsActive || HasClosedBarrier || !result.Applied) return;
             foreach (var other in activeDomains)
             {
-                float span = Radius + other.Radius;
                 if (!IsOpposing(other) || !other.HasClosedBarrier
-                    || (other.castCenter - castCenter).sqrMagnitude >= span * span) continue;
+                    || !AreasOverlap(castCenter, Radius, other.castCenter, other.Radius)) continue;
                 clashDamage += result.ActualDamage;
                 break;
             }
@@ -333,12 +339,20 @@ namespace JujutsuDuel.Prototype
 
         private void RefreshActiveStatus()
         {
+            if (status == null) return;
             int seconds = Mathf.CeilToInt(endsAt - Time.time);
-            if (displayedSeconds == seconds) return;
+            bool clashing = false;
+            foreach (var other in activeDomains)
+            {
+                if (!IsOpposing(other) || !AreasOverlap(castCenter, Radius, other.castCenter, other.Radius)) continue;
+                clashing = true;
+                break;
+            }
+            if (displayedSeconds == seconds && displayedClash == clashing) return;
             displayedSeconds = seconds;
-            SetStatus(HasClosedBarrier
-                ? $"{DomainName}  ·  결계  ·  {seconds}초"
-                : $"{DomainName}  ·  범위 참격  ·  {seconds}초");
+            displayedClash = clashing;
+            string effect = clashing ? "겹친 구역 필중 상쇄" : HasClosedBarrier ? "결계" : "범위 참격";
+            SetStatus($"{DomainName}  ·  {effect}  ·  {seconds}초");
         }
 
         private void SetStatus(string value)

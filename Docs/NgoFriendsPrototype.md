@@ -136,6 +136,19 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 8 combat and reconnect
+
+- On one PC, the Windows development player connected two processes over UDP
+  loopback. The remote Gojo moved and punched the host Sukuna. Both processes
+  observed the same health, domain startup, completion and clash cancellation.
+  Disconnect awarded the host the round. The same client rejoined slot 1, and
+  the next round reset health and energy.
+- Reproduce with a development build made using `-ngo-development` and
+  `-ngo-build-output <absolute path to JujutsuDuelNGO.exe>` for
+  `DuelNgoSetup.BuildSavedArenaFromCommandLine`. Run
+  `Tools/VerifyNgoFriends.ps1 -Players 2 -Combat -BuildRoot <build directory>`.
+- Review current visuals, audio and reconnect on two PCs on the same LAN.
+
 ### Protocol 7 combat rework
 
 - Windows NGO build and two-process loopback join/replication passed on 2026-11-12.

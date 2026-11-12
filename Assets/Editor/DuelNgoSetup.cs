@@ -249,10 +249,15 @@ namespace JujutsuDuel.EditorTools
             int output = Array.IndexOf(arguments, "-ngo-build-output");
             if (output < 0 || output + 1 >= arguments.Length || string.IsNullOrWhiteSpace(arguments[output + 1]))
                 throw new ArgumentException("Supply -ngo-build-output with a standalone player path.");
-            BuildSavedArena(Path.GetFullPath(arguments[output + 1]));
+            string path = Path.GetFullPath(arguments[output + 1]);
+            if (!string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Supply a Windows .exe path for -ngo-build-output.");
+            var buildOptions = Array.IndexOf(arguments, "-ngo-development") >= 0
+                ? BuildOptions.Development : BuildOptions.None;
+            BuildSavedArena(path, buildOptions);
         }
 
-        private static void BuildSavedArena(string path)
+        private static void BuildSavedArena(string path, BuildOptions buildOptions = BuildOptions.None)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var options = new BuildPlayerOptions
@@ -260,7 +265,7 @@ namespace JujutsuDuel.EditorTools
                 scenes = new[] { ScenePath },
                 target = BuildTarget.StandaloneWindows64,
                 locationPathName = path,
-                options = BuildOptions.None
+                options = buildOptions
             };
             BuildReport report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != BuildResult.Succeeded)

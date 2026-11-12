@@ -3,9 +3,11 @@
     [ValidateRange(5,180)][int]$HoldSeconds = 15,
     [ValidateRange(1024,65535)][int]$Port = 27989,
     [string]$BuildRoot = "",
+    [switch]$Combat,
     [switch]$SkipNinthTest
 )
 $ErrorActionPreference = 'Stop'
+if($Combat -and $Players -ne 2){throw 'The combat smoke requires exactly two players.'}
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if([string]::IsNullOrWhiteSpace($BuildRoot)){
     $BuildRoot = Join-Path $repo 'Build\NgoPrototype'
@@ -35,6 +37,10 @@ function Start-Ngo([string]$mode,[int]$index){
     }else{
         $args += @('--ngo-client','--ngo-address=127.0.0.1',('--ngo-port=' + $Port))
     }
+    if($Combat){
+        $character = if($mode -eq 'host'){'sukuna'}else{'gojo'}
+        $args += @('--ngo-combat-smoke',('--ngo-character=' + $character))
+    }
     $proc = Start-Process -FilePath $exe -ArgumentList $args -PassThru -WindowStyle Hidden
     $procList.Add($proc)
     return $log
@@ -43,6 +49,8 @@ function Start-Ngo([string]$mode,[int]$index){
 function Await-Pattern([string]$log,[string]$pattern,[int]$seconds){
     $end = (Get-Date).AddSeconds($seconds)
     while((Get-Date) -lt $end){
+        $failures = @(Get-Events $log '\[NGO Combat\] FAIL')
+        if($failures.Count -gt 0){throw "$($failures[0]) in $log"}
         if((Get-Events $log $pattern).Count -gt 0){return}
         Start-Sleep -Milliseconds 200
     }
@@ -58,6 +66,17 @@ try{
         $log = Start-Ngo 'client' $slot
         $clientLogs += $log
         Await-Pattern $log '\[NGO LAN\] CLIENT_READY id=' 20
+    }
+    if($Combat){
+        foreach($file in @($hostLog) + $clientLogs){
+            Await-Pattern $file '\[NGO Combat\] PASS complete' 30
+            $problems = @(Get-Events $file 'duplicate GlobalObjectIdHash|Exception:|(?m)^.*Error:')
+            if($problems.Count -gt 0){throw "Runtime error in $file : $($problems[0])"}
+        }
+        $rejoins = @(Get-Events $hostLog '\[NGO LAN\] JOIN id=\d+ slot=1 ')
+        if($rejoins.Count -ne 2){throw 'The remote player did not reclaim slot 1 exactly once.'}
+        Write-Output ('NGO_COMBAT_PASS players=2 rejoined_slot=1 log_dir=' + $root)
+        return
     }
     $end = (Get-Date).AddSeconds(20)
     while((Get-Date) -lt $end){

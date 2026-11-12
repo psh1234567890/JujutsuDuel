@@ -152,6 +152,10 @@ namespace JujutsuDuel.NgoPrototype
 
         internal bool Locked => actionsLocked.Value;
         internal bool CastingDomain => domainCasting.Value;
+        internal bool DomainActive => domainActive.Value;
+        internal bool ClashesWith(DuelNgoFighter other) => other != this && DomainActive && other.DomainActive
+            && domain != null && other.domain != null
+            && DuelDomain.AreasOverlap(domainCenter.Value, domain.Radius, other.domainCenter.Value, other.domain.Radius);
         internal int BurnoutSeconds => burnoutSeconds.Value;
         internal int HealingOutput => healingOutput.Value;
         internal int BrainRepairs => brainRepairs.Value;
@@ -1039,9 +1043,9 @@ namespace JujutsuDuel.NgoPrototype
             }
             Infinity?.ShowIndicator(Defending);
             Amplification?.ShowIndicator(Defending);
-            if (domainActive.Value && domainView == null && domain != null)
+            if (DomainActive && domainView == null && domain != null)
                 domainView = domain.CreatePresentation(domainCenter.Value);
-            if (!domainActive.Value && domainView != null)
+            if (!DomainActive && domainView != null)
             {
                 Destroy(domainView.gameObject);
                 domainView = null;
