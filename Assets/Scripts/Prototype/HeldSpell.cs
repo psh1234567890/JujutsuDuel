@@ -13,6 +13,8 @@ namespace JujutsuDuel.Prototype
     // One component per hand; Ao and Aka keep independent instances and costs.
     public sealed class HeldSpell : MonoBehaviour
     {
+        internal const float AkaPreparationSeconds = 0.6f;
+
         [SerializeField] private CursedEnergy energy;
         [SerializeField] private PunchAttack punchAttack;
         [SerializeField] private Transform handAnchor;
@@ -21,11 +23,42 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private MurasakiSpell fusionSpell;
 
         private SpellOrb orb;
+        private Health health;
+        private CombatMotion motion;
+        private float readyAt;
         private const float MinimumRange = 4f;
         private const float RangeStep = 2f;
         private float selectedRange = 12f;
 
         public float SelectedRange => selectedRange;
+        internal float PreparationSeconds { get; private set; }
+        internal bool ReadyToRelease => State == SpellState.Holding && Time.time >= readyAt;
+
+        internal void SetDuelCost()
+        {
+            if (orbPrefab == null) return;
+            if (orbPrefab.Kind == AttackKind.Ao) creationCost = 5;
+            else if (orbPrefab.Kind == AttackKind.Aka) creationCost = 10;
+        }
+
+        internal void SetPreparation(float seconds)
+        {
+            PreparationSeconds = seconds;
+            health = GetComponent<Health>();
+            motion = GetComponent<CombatMotion>();
+        }
+
+        private bool PreparationInterrupted => (health != null && (health.ActionsLocked || health.IsDefeated))
+            || (motion != null && motion.IsKnockedBack);
+
+        private void Update()
+        {
+            if (PreparationSeconds > 0f && State == SpellState.Holding && !ReadyToRelease && PreparationInterrupted)
+            {
+                ConsumeHeld();
+                PreparationCancelled?.Invoke();
+            }
+        }
 
         // A range change is allowed only while the chosen orb is held.
         public bool TryAdjustRange(int steps)
@@ -47,9 +80,10 @@ namespace JujutsuDuel.Prototype
         }
 
         // Accepted-action notifications only. Observers never own costs, spawning
-        // or hit timing, and launches are still immediate in TryToggle.
+        // or hit timing.
         public event System.Action<SpellOrb> Created;
         public event System.Action<SpellOrb> Launched;
+        internal event System.Action PreparationCancelled;
 
         public SpellOrb ActiveOrb => orb != null && orb.IsAvailable ? orb : null;
         public SpellState State => ActiveOrb == null ? SpellState.Empty
@@ -58,7 +92,8 @@ namespace JujutsuDuel.Prototype
 
         public bool TryToggle(Vector3 aimPoint, bool spatialAim = false)
         {
-            if (!isActiveAndEnabled || (punchAttack != null && punchAttack.IsAttacking)
+            if (!isActiveAndEnabled || DuelTechniqueRecovery.BlocksInnate(this) || (punchAttack != null && punchAttack.IsAttacking)
+                || (PreparationSeconds > 0f && PreparationInterrupted)
                 || (fusionSpell != null && fusionSpell.State != SpellState.Empty))
             {
                 return false;
@@ -66,6 +101,7 @@ namespace JujutsuDuel.Prototype
 
             if (State == SpellState.Holding)
             {
+                if (!ReadyToRelease) return false;
                 Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, aimPoint, spatialAim, transform.forward);
 
                 // Launch the held instance, without creating another orb or charging again.
@@ -84,6 +120,7 @@ namespace JujutsuDuel.Prototype
             orb.transform.localPosition = Vector3.zero;
             orb.transform.localRotation = Quaternion.identity;
             orb.Initialize(transform);
+            readyAt = Time.time + PreparationSeconds;
             Created?.Invoke(orb);
             return true;
         }

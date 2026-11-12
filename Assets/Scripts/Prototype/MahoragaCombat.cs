@@ -44,6 +44,7 @@ namespace JujutsuDuel.Prototype
         private float adaptationTime, nextRegenAt, firstAttackAt, impactAt, actionEndsAt, wheelAngle;
         private int currentPose, moveIndex, pendingDamage;
         private float pendingRange;
+        private SpellOrb pendingInterception;
         private Phenomenon latest;
         private bool started;
 
@@ -225,6 +226,7 @@ namespace JujutsuDuel.Prototype
                 controller.SimpleMove(Vector3.zero);
                 return;
             }
+            if (TryPursueSpell(now)) return;
             float distance = offset.magnitude;
             if (distance > 0.01f) transform.rotation = Quaternion.LookRotation(offset);
             if (distance <= (moveIndex == 2 ? 1.65f : 2.05f) && now >= firstAttackAt && HasSight())
@@ -240,8 +242,48 @@ namespace JujutsuDuel.Prototype
             controller.SimpleMove(moving ? offset.normalized * 3.6f : Vector3.zero);
         }
 
+        private bool TryPursueSpell(float now)
+        {
+            bool blue = StageOf(Phenomenon.Blue) == 2;
+            bool red = StageOf(Phenomenon.Red) == 2;
+            if ((!blue && !red) || now < firstAttackAt) return false;
+
+            Vector3 origin = transform.position + Vector3.up * 1.4f;
+            SpellOrb best = null;
+            Vector3 approach = default;
+            float bestDistance = 12f * 12f;
+            foreach (var orb in FindObjectsByType<SpellOrb>())
+            {
+                if (!orb.CanBeIntercepted || orb.Owner != target.transform
+                    || (orb.Kind == AttackKind.Ao ? !blue : !red)) continue;
+                Vector3 point = orb.PredictPosition(SlashContactSeconds);
+                Vector3 offset = point - origin;
+                float distance = offset.sqrMagnitude;
+                if (Mathf.Abs(offset.y) > 2.25f || distance >= bestDistance || !HasSight(point, origin)) continue;
+                bestDistance = distance;
+                best = orb;
+                approach = offset;
+            }
+            if (best == null) return false;
+
+            approach.y = 0f;
+            if (approach.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(approach);
+            if (bestDistance <= 2.35f * 2.35f)
+            {
+                BeginStrike(Right, rightSlash, 10, 2.35f, SlashContactSeconds, now);
+                pendingInterception = best;
+            }
+            else
+            {
+                SetPose(Walk);
+                controller.SimpleMove(approach.normalized * 3.6f);
+            }
+            return true;
+        }
+
         private void BeginStrike(int pose, AnimationClip clip, int damage, float reach, float contactSeconds, float now)
         {
+            pendingInterception = null;
             pendingDamage = damage;
             pendingRange = reach;
             impactAt = now + contactSeconds;
@@ -255,6 +297,19 @@ namespace JujutsuDuel.Prototype
             int damage = pendingDamage;
             pendingDamage = 0;
             slamWarning.enabled = false;
+            if (!ReferenceEquals(pendingInterception, null))
+            {
+                SpellOrb orb = pendingInterception;
+                pendingInterception = null;
+                if (orb != null)
+                {
+                    Vector3 origin = transform.position + Vector3.up * 1.4f;
+                    Vector3 point = orb.transform.position;
+                    if ((point - origin).sqrMagnitude <= pendingRange * pendingRange && HasSight(point, origin))
+                        orb.TryIntercept();
+                }
+                return;
+            }
             if (offset.sqrMagnitude > pendingRange * pendingRange
                 || (currentPose != Slam && Vector3.Dot(transform.forward, offset.normalized) < 0.55f)
                 || !HasSight()) return;
@@ -263,10 +318,11 @@ namespace JujutsuDuel.Prototype
             target.ApplyDamage(AttackContext.Create(transform, AttackKind.MahoragaStrike, damage, offset.normalized));
         }
 
-        private bool HasSight()
+        private bool HasSight() => HasSight(target.transform.position + Vector3.up, transform.position + Vector3.up);
+
+        private static bool HasSight(Vector3 point, Vector3 origin)
         {
-            Vector3 origin = transform.position + Vector3.up;
-            Vector3 direction = target.transform.position + Vector3.up - origin;
+            Vector3 direction = point - origin;
             foreach (var hit in Physics.RaycastAll(origin, direction.normalized, direction.magnitude,
                          Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 if (hit.collider.GetComponentInParent<Health>() == null) return false;

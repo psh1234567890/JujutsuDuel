@@ -25,7 +25,7 @@ namespace JujutsuDuel.Prototype
         private int nextSlash;
 
         internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed,
-            Material material, GameObject shrinePrefab, bool physical = true)
+            Material material, GameObject shrinePrefab, bool physical = true, bool preview = false)
         {
             var root = new GameObject(closed ? "Unlimited Void barrier" : "Malevolent Shrine");
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -34,10 +34,12 @@ namespace JujutsuDuel.Prototype
             field.material = material;
             field.color = closed ? new Color(0.16f, 0.18f, 0.24f) : new Color(1f, 0.18f, 0.24f);
             field.AddRing(radius, 0.045f, radius * 0.012f);
-            if (!closed) field.AddShrine(shrinePrefab, physical);
+            if (!closed && !preview) field.AddShrine(shrinePrefab, physical);
             field.AddSphere(radius, closed, physical);
             return field;
         }
+
+        internal void SetGrowth(float progress) => transform.localScale = Vector3.one * Mathf.Max(0.01f, progress);
 
         private void AddBarrierColliders(GameObject surface, int[] triangles)
         {
@@ -152,13 +154,19 @@ namespace JujutsuDuel.Prototype
         internal void FlashSlash(Vector3 target)
         {
             if (slashes == null) return;
+            for (int i = 0; i < 3; i++) DrawSlash(target, i);
+        }
+
+        private void DrawSlash(Vector3 target, int index)
+        {
             ref Slash effect = ref slashes[nextSlash];
             nextSlash = (nextSlash + 1) % slashes.Length;
             if (effect.Line == null) effect.Line = AddLine("Sure-hit slash", 2, 0.075f);
             Vector3 point = target - transform.position;
-            float side = Mathf.Repeat(Time.time, 1f) < 0.5f ? -1f : 1f;
-            effect.Line.SetPosition(0, point + new Vector3(-0.9f, 0.35f, side * -0.6f));
-            effect.Line.SetPosition(1, point + new Vector3(0.9f, 1.75f, side * 0.6f));
+            float angle = (Time.time * 14f + index * 2.1f);
+            Vector3 side = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.15f;
+            effect.Line.SetPosition(0, point - side + Vector3.up * (0.25f + index * 0.35f));
+            effect.Line.SetPosition(1, point + side + Vector3.up * (1.75f - index * 0.35f));
             effect.Line.enabled = true;
             effect.Until = Time.time + 0.15f;
         }

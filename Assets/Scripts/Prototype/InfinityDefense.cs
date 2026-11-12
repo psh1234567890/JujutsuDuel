@@ -45,6 +45,7 @@ namespace JujutsuDuel.Prototype
         public bool TryActivate()
         {
             if (!CanAct() || IsActive || Time.time < nextActivationAt || energy == null
+                || DuelTechniqueRecovery.BlocksInnate(this)
                 || !energy.TrySpend(activationCost))
             {
                 return false;
@@ -94,7 +95,9 @@ namespace JujutsuDuel.Prototype
             Deactivate();
         }
 
-        private void Deactivate()
+        internal void SetDuelCost() => activationCost = 2;
+
+        internal void Deactivate()
         {
             active = false;
             ShowIndicator(false);

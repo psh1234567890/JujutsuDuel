@@ -31,6 +31,9 @@ namespace JujutsuDuel.Prototype
         internal const float AirStepHeight = 1.6f;
         private const float AirStepSeconds = 1.2f;
         internal const float BlueTravelSpeed = 15f;
+        private const float AoDashDuration = 0.2f;
+        private const float AoDashSpeed = 7f / AoDashDuration;
+        private const int AoDashCost = 5;
 
         public bool IsAirborne => aerialCombat && transform.position.y > AirborneHeight;
         internal float ActiveStepTarget => Time.time < stepUntil ? stepHeight : -1f;
@@ -80,6 +83,27 @@ namespace JujutsuDuel.Prototype
             return true;
         }
 
+        internal bool TryAoDash(Vector3 movement)
+        {
+            if (!aerialCombat || aerialCharacter != CombatCharacter.Gojo || !isActiveAndEnabled
+                || DuelTechniqueRecovery.BlocksInnate(this)
+                || !characterController.enabled || IsDashing || Time.time < nextDashAllowed || energy == null
+                || (TryGetComponent(out Health health) && (health.ActionsLocked || health.IsDefeated))
+                || (TryGetComponent(out CombatMotion motion) && motion.IsKnockedBack))
+                return false;
+
+            movement.y = 0f;
+            if (movement.sqrMagnitude < 0.001f) movement = transform.forward;
+            if (!energy.TrySpend(AoDashCost)) return false;
+            dashDirection = movement.normalized;
+            dashTimeRemaining = AoDashDuration;
+            nextDashAllowed = Time.time + dashCooldown;
+            DashStarted?.Invoke();
+            return true;
+        }
+
+        internal void CancelDash() => dashTimeRemaining = 0f;
+
         // Movement consumes world-space intent, without depending on input devices.
         public void Tick(Vector3 movement, Vector3 aimPoint, float deltaTime)
         {
@@ -127,6 +151,7 @@ namespace JujutsuDuel.Prototype
         internal void TickAerial(Vector3 movement, Vector3 aimPoint, float deltaTime,
             bool ascend, bool step, bool descend, Vector3? blueTarget)
         {
+            DashedThisTick = false;
             if (!isActiveAndEnabled || !characterController.enabled || deltaTime <= 0f) return;
 
             movement.y = 0f;
@@ -135,11 +160,23 @@ namespace JujutsuDuel.Prototype
             Vector3 displacement = Vector3.ClampMagnitude(movement, 1f) * (moveSpeed * deltaTime);
             displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
 
-            if (aerialCharacter == CombatCharacter.Gojo && blueTarget is Vector3 target &&
+            if (IsDashing && TryGetComponent(out CombatMotion motion) && motion.IsKnockedBack) CancelDash();
+            if (IsDashing)
+            {
+                DashedThisTick = true;
+                float dashStep = Mathf.Min(deltaTime, dashTimeRemaining);
+                displacement = dashDirection * (AoDashSpeed * dashStep)
+                    + Vector3.ClampMagnitude(movement, 1f) * (moveSpeed * (deltaTime - dashStep));
+                displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
+                dashTimeRemaining -= dashStep;
+            }
+            else if (aerialCharacter == CombatCharacter.Gojo && blueTarget is Vector3 target &&
                 BlueChaseDisplacement(transform.position, target, deltaTime) is Vector3 chase)
                 displacement = chase;
 
-            if ((MoveAndFace(displacement, aimPoint, deltaTime) & CollisionFlags.Above) != 0)
+            CollisionFlags collisions = MoveAndFace(displacement, aimPoint, deltaTime);
+            if ((collisions & CollisionFlags.Sides) != 0) CancelDash();
+            if ((collisions & CollisionFlags.Above) != 0)
             {
                 stepHeight = transform.position.y;
                 verticalSpeed = 0f;

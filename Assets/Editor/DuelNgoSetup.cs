@@ -240,18 +240,32 @@ namespace JujutsuDuel.EditorTools
         public static void BuildFromCommandLine()
         {
             Generate();
-            Directory.CreateDirectory("Build/NgoPrototype");
+            BuildSavedArena(BuildPath);
+        }
+
+        public static void BuildSavedArenaFromCommandLine()
+        {
+            string[] arguments = Environment.GetCommandLineArgs();
+            int output = Array.IndexOf(arguments, "-ngo-build-output");
+            if (output < 0 || output + 1 >= arguments.Length || string.IsNullOrWhiteSpace(arguments[output + 1]))
+                throw new ArgumentException("Supply -ngo-build-output with a standalone player path.");
+            BuildSavedArena(Path.GetFullPath(arguments[output + 1]));
+        }
+
+        private static void BuildSavedArena(string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
                 target = BuildTarget.StandaloneWindows64,
-                locationPathName = BuildPath,
+                locationPathName = path,
                 options = BuildOptions.None
             };
             BuildReport report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != BuildResult.Succeeded)
                 throw new InvalidOperationException("NGO test build failed: " + report.summary.result);
-            Debug.Log("[NGO LAN] Windows test build succeeded: " + BuildPath);
+            Debug.Log("[NGO LAN] Windows test build succeeded: " + path);
         }
     }
 }

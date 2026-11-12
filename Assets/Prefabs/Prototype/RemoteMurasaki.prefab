@@ -279,7 +279,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.RemoteMurasaki
   damage: 80
-  blastRadius: 3
+  blastRadius: 12
   warningDuration: 0.35
   lingerDuration: 0.3
   rangeLine: {fileID: 2031194968596958453}

@@ -37,6 +37,8 @@ namespace JujutsuDuel.NgoPrototype
             SimpleDomain,
             Focus,
             Range,
+            AoDash,
+            RepairBrain,
             Count
         }
 
@@ -75,6 +77,11 @@ namespace JujutsuDuel.NgoPrototype
         public readonly NetworkVariable<Vector3> PurplePosition = new NetworkVariable<Vector3>(Vector3.zero);
         public readonly NetworkVariable<RoundState> Round = new NetworkVariable<RoundState>(RoundState.Waiting);
         private readonly NetworkVariable<bool> domainActive = new NetworkVariable<bool>();
+        private readonly NetworkVariable<bool> domainCasting = new NetworkVariable<bool>();
+        private readonly NetworkVariable<byte> domainGrowth = new NetworkVariable<byte>();
+        private readonly NetworkVariable<byte> burnoutSeconds = new NetworkVariable<byte>();
+        private readonly NetworkVariable<byte> healingOutput = new NetworkVariable<byte>(100);
+        private readonly NetworkVariable<byte> brainRepairs = new NetworkVariable<byte>();
         private readonly NetworkVariable<Vector3> domainCenter = new NetworkVariable<Vector3>();
         private readonly NetworkVariable<byte> simpleIntegrity = new NetworkVariable<byte>();
         private readonly NetworkVariable<bool> simplePressure = new NetworkVariable<bool>();
@@ -87,6 +94,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<int> summonPose = new NetworkVariable<int>();
         private readonly NetworkVariable<bool> summonWarning = new NetworkVariable<bool>();
         private readonly NetworkVariable<double> punchContact = new NetworkVariable<double>();
+        private readonly NetworkVariable<float> focusWindowSeconds = new NetworkVariable<float>(0.07f);
         private readonly NetworkVariable<int> blackFlashCount = new NetworkVariable<int>();
         private readonly NetworkVariable<float> heldRange = new NetworkVariable<float>();
         private NetworkList<Vector3> dismantlePositions;
@@ -116,6 +124,7 @@ namespace JujutsuDuel.NgoPrototype
         private DuelNgoOrbProxy purpleProxy;
         private DuelNgoLobby lobby;
         private DuelDomain domain;
+        private DuelTechniqueRecovery recovery;
         private SimpleDomain simple;
         private MahoragaSummon summon;
         private GojoTwoHitCombo combo;
@@ -130,16 +139,22 @@ namespace JujutsuDuel.NgoPrototype
         private readonly List<RemoteMurasaki> remoteFusionViews = new List<RemoteMurasaki>();
         private HeldSpell rangeSelection;
         private DomainField domainView;
+        private DomainField domainPreview;
+        private bool burnoutPresented;
         private SimpleDomainField simpleView;
         private MahoragaCombat summonView;
         private readonly Queue<Vector3> pendingDomainSlashes = new Queue<Vector3>(DomainField.MaxVisibleSlashes);
         private bool punchWasActive;
         private int lastComboStrike;
 
-        private const byte Ascend = 1, Descend = 2, ChaseAo = 4;
+        private const byte Ascend = 1, Descend = 2, ChaseAo = 4, Heal = 8;
         private const float MaxFocusTransit = .060f;
 
         internal bool Locked => actionsLocked.Value;
+        internal bool CastingDomain => domainCasting.Value;
+        internal int BurnoutSeconds => burnoutSeconds.Value;
+        internal int HealingOutput => healingOutput.Value;
+        internal int BrainRepairs => brainRepairs.Value;
         internal bool Defending => defenseActive.Value;
         internal byte SimpleIntegrity => simpleIntegrity.Value;
         internal int SummonHealth => summonHealth.Value;
@@ -155,7 +170,7 @@ namespace JujutsuDuel.NgoPrototype
                 double now = IsServer ? NetworkManager.ServerTime.Time :
                     NetworkManager.LocalTime.Time - NetworkManager.NetworkTimeSystem.LocalBufferSec;
                 double untilContact = punchContact.Value - now;
-                return untilContact >= 0 && untilContact <= blackFlash.WindowSeconds;
+                return untilContact >= 0 && untilContact <= focusWindowSeconds.Value;
             }
         }
 
@@ -175,8 +190,10 @@ namespace JujutsuDuel.NgoPrototype
             blackFlash = GetComponent<BlackFlashPunch>();
             punchMotion = GetComponentInChildren<GojoTwoHitMotion>();
             combatMotion = GetComponent<CombatMotion>();
+            if (Gojo) Aka?.SetPreparation(HeldSpell.AkaPreparationSeconds);
             if (IsClient) SetupCombatPresentation();
-            domain?.ConfigureForNetwork(Health, Gojo, () => Round.Value == RoundState.Active, DomainTargets);
+            domain?.ConfigureForNetwork(Health, Gojo, () => Round.Value == RoundState.Active, DomainTargets, IsServer);
+            recovery = GetComponent<DuelTechniqueRecovery>();
             simple?.ConfigureNetworkPressure(IsUnderDomainPressure);
             // Original PlayerInputReader must NEVER read keyboard for proxies.
             var localInput = GetComponent<PlayerInputReader>();
@@ -246,6 +263,7 @@ namespace JujutsuDuel.NgoPrototype
             purpleProxy?.Dispose();
             blueProxy = redProxy = purpleProxy = null;
             if (domainView != null) Destroy(domainView.gameObject);
+            if (domainPreview != null) Destroy(domainPreview.gameObject);
             pendingDomainSlashes.Clear();
             if (simpleView != null) Destroy(simpleView.gameObject);
             if (summonView != null) Destroy(summonView.gameObject);
@@ -355,6 +373,8 @@ namespace JujutsuDuel.NgoPrototype
             {
                 serverAllowsPrediction = false;
                 pendingServerStep = false;
+                Motor?.CancelDash();
+                recovery?.InterruptHealing();
                 RefreshAuthoritativeState();
                 return;
             }
@@ -364,6 +384,7 @@ namespace JujutsuDuel.NgoPrototype
                 serverMove = Vector3.zero;
                 serverFlags = 0;
             }
+            recovery?.SetHealing((serverFlags & Heal) != 0);
 
             Vector3 aim = AimPoint(serverYaw, serverPitch);
             Vector3? orbTarget = null;
@@ -388,7 +409,8 @@ namespace JujutsuDuel.NgoPrototype
             }
             simulatedMotionSeconds = Mathf.Min(.3f, simulatedMotionSeconds + Time.fixedDeltaTime);
             serverAllowsPrediction = Time.unscaledTime - lastMovementAt <= .30f &&
-                (combatMotion == null || !combatMotion.IsKnockedBack) && (Punch == null || !Punch.IsAttacking);
+                !Motor.IsDashing && !Motor.DashedThisTick
+                && (combatMotion == null || !combatMotion.IsKnockedBack) && (Punch == null || !Punch.IsAttacking);
             RefreshAuthoritativeState();
         }
 
@@ -472,6 +494,7 @@ namespace JujutsuDuel.NgoPrototype
             if (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed) flags |= Descend;
             else if (Gojo && keyboard.spaceKey.isPressed) flags |= Ascend;
             if (Gojo && keyboard.xKey.isPressed) flags |= ChaseAo;
+            if (keyboard.rKey.isPressed) flags |= Heal;
 
             // Unlike 30 Hz replaceable movement, Sukuna's one-frame air step
             // must use a reliable edge-triggered command, not a sampled flag.
@@ -492,6 +515,12 @@ namespace JujutsuDuel.NgoPrototype
                 SendAction(Technique.Domain);
             }
             if (keyboard.cKey.wasPressedThisFrame) SendAction(Technique.Defense);
+            if (keyboard.bKey.wasPressedThisFrame) SendAction(Technique.RepairBrain);
+            if (Gojo && keyboard.vKey.wasPressedThisFrame)
+            {
+                SuppressMovementPrediction();
+                SendAction(Technique.AoDash, (sbyte)((x + 1) + 3 * (z + 1)));
+            }
             bool special = keyboard.fKey.wasPressedThisFrame;
             bool primary = keyboard.qKey.wasPressedThisFrame;
             bool secondary = keyboard.eKey.wasPressedThisFrame;
@@ -548,7 +577,7 @@ namespace JujutsuDuel.NgoPrototype
                 new Vector3(horizontalMove.x, 0f, horizontalMove.y), 1f);
             serverYaw = Mathf.Repeat(yaw + 180f, 360f) - 180f;
             serverPitch = Mathf.Clamp(pitch, -80f, 80f);
-            serverFlags = (byte)(flags & (Gojo ? Ascend | Descend | ChaseAo : Descend));
+            serverFlags = (byte)(flags & (Gojo ? Ascend | Descend | ChaseAo | Heal : Descend | Heal));
             serverMotionSequence = sequence;
             lastMovementAt = Time.unscaledTime;
         }
@@ -589,12 +618,24 @@ namespace JujutsuDuel.NgoPrototype
             }
 
             lastActionAt[index] = Time.unscaledTime;
+            if (ability != Technique.Focus && ability != Technique.Range)
+                recovery?.InterruptHealing();
             // Aim is bounded but range/damage/cooldowns remain determined by
             // the original local game components on the server.
             Vector3 aim = AimPoint(Mathf.Repeat(yaw + 180f, 360f) - 180f,
                 Mathf.Clamp(pitch, -80f, 80f), firstPerson);
             switch (ability)
             {
+                case Technique.RepairBrain:
+                    recovery?.TryRepair();
+                    break;
+                case Technique.AoDash:
+                    if (Gojo && detail >= 0 && detail <= 8)
+                    {
+                        Quaternion orientation = Quaternion.Euler(0f, Mathf.Repeat(yaw + 180f, 360f) - 180f, 0f);
+                        Motor?.TryAoDash(orientation * new Vector3(detail % 3 - 1, 0f, detail / 3 - 1));
+                    }
+                    break;
                 case Technique.Domain:
                     domain?.TryExpand();
                     break;
@@ -688,6 +729,7 @@ namespace JujutsuDuel.NgoPrototype
                     Mathf.Min(MaxFocusTransit, NetworkManager.NetworkConfig.NetworkTransport
                         .GetCurrentRtt(OwnerClientId) * .0005f);
                 punchContact.Value = NetworkManager.ServerTime.Time + Punch.WindupDuration - Punch.AttackElapsed;
+                focusWindowSeconds.Value = blackFlash != null ? blackFlash.WindowSeconds : 0.07f;
                 PresentPunchRpc(combo != null ? combo.Stage : -1, Punch.IsEmpowered,
                     combo != null && combo.UsesEmpoweredClip, combo != null && combo.UsesHookClip,
                     punchContact.Value - Punch.WindupDuration, Punch.WindupDuration, Punch.RecoveryDuration);
@@ -761,6 +803,7 @@ namespace JujutsuDuel.NgoPrototype
                 Ao.Launched += PresentAoLaunch;
                 Aka.Created += ObserveAka;
                 Aka.Launched += PresentAkaLaunch;
+                Aka.PreparationCancelled += SendAkaCancellation;
                 Fusion.Fused += ObservePurple;
                 Fusion.Launched += PresentPurpleLaunch;
             }
@@ -772,6 +815,7 @@ namespace JujutsuDuel.NgoPrototype
                 Ao.Launched -= PresentAoLaunch;
                 Aka.Created -= ObserveAka;
                 Aka.Launched -= PresentAkaLaunch;
+                Aka.PreparationCancelled -= SendAkaCancellation;
                 Fusion.Fused -= ObservePurple;
                 Fusion.Launched -= PresentPurpleLaunch;
             }
@@ -801,6 +845,15 @@ namespace JujutsuDuel.NgoPrototype
         private void PresentAkaLaunch(SpellOrb orb) => PresentSpellCastRpc(AttackKind.Aka, true, orb.transform.position);
         private void PresentPurpleLaunch(SpellOrb orb) => PresentSpellCastRpc(AttackKind.Murasaki, true, orb.transform.position);
 
+        private void SendAkaCancellation() => CancelAkaPresentationRpc();
+
+        [Rpc(SendTo.NotServer)]
+        private void CancelAkaPresentationRpc(RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId == Unity.Netcode.NetworkManager.ServerClientId)
+                spellHands?.CancelNetworkAka();
+        }
+
         private void OnSpellHit(SpellImpactResult hit)
         {
             if (!hit.Damage.Applied) return;
@@ -810,8 +863,10 @@ namespace JujutsuDuel.NgoPrototype
                 hit.PushDirection, hit.KnockbackAccepted, targetId);
         }
 
-        private void OnPurpleResolved(SpellFlightResolution result) =>
-            PresentPurpleEndRpc(result.Point, result.Attack.Direction, result.Damage.Applied);
+        private void OnPurpleResolved(SpellFlightResolution result)
+        {
+            if (!result.Damage.Applied) PresentPurpleEndRpc(result.Point, result.Attack.Direction, false);
+        }
 
         private void OnPunchImpact(AttackKind kind)
         {
@@ -833,6 +888,7 @@ namespace JujutsuDuel.NgoPrototype
         {
             if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
             spellAudio?.Play(kind, SpellAudioCue.Hit, point);
+            if (kind == AttackKind.Murasaki) purpleImpact?.PresentResolution(point, direction, true);
             if (kind != AttackKind.Aka || akaImpact == null) return;
             var targets = NetworkManager.SpawnManager.SpawnedObjects;
             Health target = targets.TryGetValue(targetId, out var actor) ? actor.GetComponent<Health>() : null;
@@ -918,9 +974,14 @@ namespace JujutsuDuel.NgoPrototype
             ReadFusion(Fusion, PurplePhase, PurplePosition);
             RefreshDismantlePositions();
             heldRange.Value = SelectedHeldSpell()?.SelectedRange ?? 0f;
-            if (domain != null && domain.IsActive)
+            if (domain != null && (domain.IsActive || domain.IsCasting))
                 domainCenter.Value = domain.Center;
             domainActive.Value = domain != null && domain.IsActive;
+            domainCasting.Value = domain != null && domain.IsCasting;
+            domainGrowth.Value = domain != null ? (byte)Mathf.RoundToInt(domain.CastGrowth * 100f) : (byte)0;
+            burnoutSeconds.Value = domain != null ? (byte)domain.BurnoutSeconds : (byte)0;
+            healingOutput.Value = recovery != null ? (byte)recovery.OutputPercent : (byte)100;
+            brainRepairs.Value = recovery != null ? (byte)recovery.RepairCount : (byte)0;
             actionsLocked.Value = Health != null && Health.ActionsLocked;
             defenseActive.Value = (Infinity != null && Infinity.IsActive) ||
                 (Amplification != null && Amplification.IsActive);
@@ -959,6 +1020,19 @@ namespace JujutsuDuel.NgoPrototype
 
         private void RefreshTechniqueViews()
         {
+            bool burnedOut = BurnoutSeconds > 0;
+            if (burnedOut && !burnoutPresented) spellHands?.ClearNetworkHeldSpells();
+            burnoutPresented = burnedOut;
+            if (domainCasting.Value && domainGrowth.Value > 0 && domain != null)
+            {
+                if (domainPreview == null) domainPreview = domain.CreatePreview(domainCenter.Value);
+                domainPreview.SetGrowth(domainGrowth.Value / 100f);
+            }
+            else if (domainPreview != null)
+            {
+                Destroy(domainPreview.gameObject);
+                domainPreview = null;
+            }
             Infinity?.ShowIndicator(Defending);
             Amplification?.ShowIndicator(Defending);
             if (domainActive.Value && domainView == null && domain != null)

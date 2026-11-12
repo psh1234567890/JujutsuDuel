@@ -23,25 +23,39 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.5f)] private float shrineDuration = 6f;
         [SerializeField, Min(1)] private int slashDamage = 6;
 
-        private const float SlashInterval = 0.5f;
+        private const float SlashInterval = 0.125f;
+        private const float CastSeconds = 1.6f;
+        private const float ExpansionSeconds = 0.4f;
+        private const float CounterCastGrace = 0.3f;
+        private const float BarrierMaximum = 240f;
+        private const float BarrierDamagePerSecond = 20f;
+        private const int ShrineCollapseDamage = 750;
+        private static readonly HashSet<DuelDomain> activeDomains = new HashSet<DuelDomain>();
         private LocalDuelNavigation navigation;
         private CursedEnergy energy;
         private MahoragaSummon opposingSummon;
         private Health caster;
+        private DuelTechniqueRecovery recovery;
         private Func<bool> networkRound;
         private Func<IEnumerable<Health>> networkTargets;
         private readonly HashSet<Health> lockedTargets = new HashSet<Health>();
         private readonly HashSet<Health> nextLocks = new HashSet<Health>();
         private DomainField field;
-        private bool used;
+        private DomainField preview;
+        private Vector3 castCenter;
+        private float completesAt, barrierHealth;
+        private int clashDamage;
         private float endsAt, nextSlashAt;
         private int displayedSeconds = -1;
 
         public bool IsActive => field != null;
+        internal bool IsCasting => completesAt > 0f;
+        internal float CastGrowth => IsCasting ? Mathf.Clamp01(1f - (completesAt - Time.time) / ExpansionSeconds) : 0f;
+        internal int BurnoutSeconds => recovery != null ? Mathf.CeilToInt(recovery.BurnoutRemaining) : 0;
         public bool HasClosedBarrier { get; private set; }
         public float Radius => HasClosedBarrier ? voidRadius : shrineRadius;
         public string DomainName => HasClosedBarrier ? "무량공처" : "복마어주자";
-        internal Vector3 Center => field != null ? field.transform.position : Vector3.zero;
+        internal Vector3 Center => IsActive || IsCasting ? castCenter : Vector3.zero;
         internal Material LineMaterial => lineMaterial;
         internal event Action<Vector3> SlashLanded;
 
@@ -53,52 +67,169 @@ namespace JujutsuDuel.Prototype
             energy = caster.GetComponent<CursedEnergy>();
             opposingSummon = navigation.opponent.GetComponent<MahoragaSummon>();
             HasClosedBarrier = navigation.player.GetComponent<PlayerInputReader>().Character == CombatCharacter.Gojo;
-            SetStatus($"G  {DomainName}  ·  주력 {energyCost}");
+            ConfigureRules(true);
+            if (navigation.opponent != null) DuelTechniqueRecovery.Configure(navigation.opponent, !HasClosedBarrier);
+            RefreshIdleStatus();
         }
 
         internal void ConfigureForNetwork(Health owner, bool closed, Func<bool> roundLive,
-            Func<IEnumerable<Health>> targets)
+            Func<IEnumerable<Health>> targets, bool simulate)
         {
             caster = owner;
             energy = owner.GetComponent<CursedEnergy>();
             HasClosedBarrier = closed;
             networkRound = roundLive;
             networkTargets = targets;
+            ConfigureRules(simulate);
         }
 
         internal DomainField CreatePresentation(Vector3 center) => DomainField.Create(
             gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, shrinePrefab, false);
 
+        internal DomainField CreatePreview(Vector3 center) => DomainField.Create(
+            gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, null, false, true);
+
+        private void ConfigureRules(bool simulate)
+        {
+            energyCost = HasClosedBarrier ? 50 : 200;
+            voidDuration = shrineDuration = 30f;
+            slashDamage = 8;
+            if (!simulate) return;
+            recovery = DuelTechniqueRecovery.Configure(caster, HasClosedBarrier);
+            caster.Damaged += CountClashDamage;
+        }
+
         internal bool TryExpand()
         {
-            if (used || !isActiveAndEnabled || !RoundIsLive() || energy == null
+            if (IsCasting || IsActive || !isActiveAndEnabled || !RoundIsLive() || energy == null
                 || lineMaterial == null || (!HasClosedBarrier && shrinePrefab == null)
-                || PracticeSessionControls.BlocksInput(caster) || !energy.TrySpend(energyCost))
+                || PracticeSessionControls.BlocksInput(caster) || energy.CurrentEnergy < energyCost
+                || (recovery != null && (recovery.IsBurnedOut || recovery.DomainLocked))
+                || (caster.TryGetComponent(out CombatMotion motion) && motion.IsKnockedBack)
+                || (caster.TryGetComponent(out PunchAttack punch) && punch.IsAttacking))
                 return false;
 
-            used = true;
-            Vector3 center = caster.transform.position;
-            center.y = Mathf.Max(0f, center.y);
-            field = DomainField.Create(gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, shrinePrefab);
+            castCenter = caster.transform.position;
+            castCenter.y = Mathf.Max(0f, castCenter.y);
+            caster.CastingDomain = true;
+            caster.GetComponent<PlayerMotor>()?.CancelDash();
+            recovery?.InterruptHealing();
+            completesAt = Time.time + CastSeconds;
+            SetStatus($"{DomainName}  ·  전개 중");
+            return true;
+        }
+
+        private void CompleteCast()
+        {
+            CancelCast();
+            if (!energy.TrySpend(energyCost)) return;
+            field = DomainField.Create(gameObject.scene, castCenter, Radius, HasClosedBarrier, lineMaterial, shrinePrefab);
+            activeDomains.Add(this);
+            barrierHealth = BarrierMaximum;
+            clashDamage = 0;
             endsAt = Time.time + (HasClosedBarrier ? voidDuration : shrineDuration);
             nextSlashAt = Time.time;
-            TickEffect(Time.time);
+            displayedSeconds = -1;
+            RefreshActiveLocks();
             RefreshActiveStatus();
-            return true;
         }
 
         private void Update()
         {
-            if (!IsActive) return;
-            if (!RoundIsLive() || Time.time >= endsAt)
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
+            float now = Time.time;
+            if (IsCasting)
             {
-                End();
+                if (!RoundIsLive() || (caster.DomainEffectLocked && completesAt - now > CounterCastGrace)
+                    || (caster.TryGetComponent(out CombatMotion motion) && motion.IsKnockedBack))
+                    CancelCast();
+                else if (now >= completesAt) CompleteCast();
+                else if (CastGrowth > 0f)
+                {
+                    if (preview == null) preview = CreatePreview(castCenter);
+                    preview.SetGrowth(CastGrowth);
+                }
                 return;
             }
+            if (!IsActive)
+            {
+                if (status != null && caster != null) RefreshIdleStatus();
+                return;
+            }
+            if (!RoundIsLive()) End(false);
+            else if (now >= endsAt) End(true);
+            else
+            {
+                if (HasClosedBarrier) TickBarrier();
+                if (IsActive)
+                {
+                    TickEffect(now);
+                    RefreshActiveStatus();
+                }
+            }
+        }
 
-            if (PracticeSessionControls.IsSimulationPaused(this)) return;
-            TickEffect(Time.time);
-            if (IsActive) RefreshActiveStatus();
+        private void CancelCast()
+        {
+            if (!IsCasting) return;
+            completesAt = 0f;
+            if (caster != null) caster.CastingDomain = false;
+            if (preview != null)
+            {
+                preview.gameObject.SetActive(false);
+                Destroy(preview.gameObject);
+                preview = null;
+            }
+        }
+
+        private static void RefreshActiveLocks()
+        {
+            foreach (var domain in activeDomains)
+                if (domain != null && domain.HasClosedBarrier) domain.RefreshActionLocks();
+        }
+
+        private bool IsOpposing(DuelDomain other) => other != this && other.IsActive
+            && other.gameObject.scene == gameObject.scene && other.caster != caster;
+
+        private bool Contains(Vector3 point) => (point - castCenter).sqrMagnitude < Radius * Radius;
+
+        private bool IsSuppressed(Vector3 point)
+        {
+            foreach (var other in activeDomains)
+                if (IsOpposing(other) && other.Contains(point)) return true;
+            return false;
+        }
+
+        private float ExteriorCoverage(DuelDomain shrine)
+        {
+            float separation = Vector3.Distance(castCenter, shrine.castCenter);
+            if (separation < 0.0001f) return shrine.Radius >= Radius ? 1f : 0f;
+            float edge = (separation * separation + Radius * Radius - shrine.Radius * shrine.Radius)
+                / (2f * separation * Radius);
+            return Mathf.Clamp01((1f - edge) * 0.5f);
+        }
+
+        private void TickBarrier()
+        {
+            float damage = 0f;
+            foreach (var other in activeDomains)
+                if (IsOpposing(other) && !other.HasClosedBarrier) damage += ExteriorCoverage(other);
+            barrierHealth -= damage * BarrierDamagePerSecond * Time.deltaTime;
+            if (barrierHealth <= 0f) End(true);
+        }
+
+        private void CountClashDamage(DamageResult result)
+        {
+            if (!IsActive || HasClosedBarrier || !result.Applied) return;
+            foreach (var other in activeDomains)
+            {
+                float span = Radius + other.Radius;
+                if (!IsOpposing(other) || !other.HasClosedBarrier
+                    || (other.castCenter - castCenter).sqrMagnitude >= span * span) continue;
+                clashDamage += result.ActualDamage;
+                break;
+            }
+            if (clashDamage >= ShrineCollapseDamage) End(true);
         }
 
         private bool RoundIsLive()
@@ -130,18 +261,20 @@ namespace JujutsuDuel.Prototype
                 return;
             }
 
-            if (now < nextSlashAt) return;
-            nextSlashAt += SlashInterval;
-            foreach (Health prop in scenery)
+            while (nextSlashAt <= now && nextSlashAt < endsAt && IsActive && RoundIsLive())
             {
-                if (!IsAlive(prop)) continue;
-                Slash(prop);
-                if (prop.IsDefeated) prop.gameObject.SetActive(false);
-            }
-            foreach (Health target in Targets())
-            {
-                if (!RoundIsLive()) break;
-                Slash(target);
+                nextSlashAt += SlashInterval;
+                foreach (Health prop in scenery)
+                {
+                    if (!IsAlive(prop)) continue;
+                    Slash(prop);
+                    if (prop.IsDefeated) prop.gameObject.SetActive(false);
+                }
+                foreach (Health target in Targets())
+                {
+                    if (!IsActive || !RoundIsLive()) break;
+                    Slash(target);
+                }
             }
         }
 
@@ -151,7 +284,7 @@ namespace JujutsuDuel.Prototype
             bool hasCursedEnergy = target.TryGetComponent<CursedEnergy>(out _) || target.TryGetComponent<MahoragaCombat>(out _);
             var attack = AttackContext.CreateDomainSlash(caster.transform, hasCursedEnergy, slashDamage,
                 (target.transform.position - field.transform.position).normalized);
-            if (!target.ApplyDamage(attack).Applied) return;
+            if (!target.ApplyDamage(attack).Applied || !IsActive) return;
             field.FlashSlash(target.transform.position);
             SlashLanded?.Invoke(target.transform.position);
         }
@@ -161,7 +294,7 @@ namespace JujutsuDuel.Prototype
             if (!IsAlive(actor)) return false;
             Vector3 point = actor.TryGetComponent(out CharacterController body) && body.enabled
                 ? body.bounds.center : actor.transform.position;
-            return (point - field.transform.position).sqrMagnitude < Radius * Radius;
+            return Contains(point) && !IsSuppressed(point);
         }
 
         internal bool Threatens(Health actor) => IsActive && actor != caster && IsInRange(actor);
@@ -201,8 +334,17 @@ namespace JujutsuDuel.Prototype
             if (status != null) status.text = value;
         }
 
-        private void End()
+        private void RefreshIdleStatus()
         {
+            SetStatus(BurnoutSeconds > 0 ? $"술식 소진  ·  {BurnoutSeconds}초  ·  B 뇌 수복"
+                : recovery != null && recovery.DomainLocked ? "영역전개 불가"
+                : $"G  {DomainName}  ·  주력 {energyCost}");
+        }
+
+        private void End(bool burnout)
+        {
+            CancelCast();
+            activeDomains.Remove(this);
             foreach (Health target in lockedTargets)
                 if (target != null) target.SetDomainLock(this, false);
             lockedTargets.Clear();
@@ -212,10 +354,16 @@ namespace JujutsuDuel.Prototype
                 field.gameObject.SetActive(false);
                 Destroy(field.gameObject);
                 field = null;
+                if (burnout && IsAlive(caster)) recovery?.BeginBurnout();
+                RefreshActiveLocks();
             }
-            if (used) SetStatus($"{DomainName}  ·  사용 완료");
         }
 
-        private void OnDisable() => End();
+        private void OnDisable() => End(false);
+
+        private void OnDestroy()
+        {
+            if (caster != null) caster.Damaged -= CountClashDamage;
+        }
     }
 }

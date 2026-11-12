@@ -39,6 +39,7 @@ namespace JujutsuDuel.Prototype
 
         public bool TryCleave()
         {
+            if (DuelTechniqueRecovery.BlocksInnate(this)) return false;
             var amplification = GetComponent<DomainAmplification>();
             if (!CanAct() || IsAttacking || Time.time < nextAttackAt || energy == null
                 || (punchAttack != null && punchAttack.IsAttacking)
@@ -54,6 +55,8 @@ namespace JujutsuDuel.Prototype
             IsAttacking = true;
             return true;
         }
+
+        internal void SetDuelCost() => energyCost = 50;
 
         private void LateUpdate()
         {

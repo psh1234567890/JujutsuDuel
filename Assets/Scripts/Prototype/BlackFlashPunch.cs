@@ -14,13 +14,14 @@ namespace JujutsuDuel.Prototype
         private Health health;
         private CursedEnergy energy;
         private long activeAttackId, confirmedAttackId;
+        private bool timingBonusEnabled, nextTimingBonus, currentTimingBonus;
 
         public bool Attempted { get; private set; }
         public bool TimingMatched { get; private set; }
         public float LastTimingError { get; private set; }
         public int LandedCount { get; private set; }
         public int LastDamage { get; private set; }
-        public float WindowSeconds => timingWindow;
+        public float WindowSeconds => timingWindow * (currentTimingBonus ? 1.3f : 1f);
         public int FocusCost => focusCost;
         public float DamageMultiplier => damageMultiplier;
         public event Action<DamageResult> Landed;
@@ -37,6 +38,13 @@ namespace JujutsuDuel.Prototype
             activeAttackId = attackId;
             Attempted = TimingMatched = false;
             LastTimingError = float.NaN;
+            currentTimingBonus = nextTimingBonus;
+        }
+
+        internal void SetDuelFocusCost(int cost)
+        {
+            focusCost = cost;
+            timingBonusEnabled = true;
         }
 
         public bool TryFocus() => TryFocus(0f);
@@ -56,7 +64,8 @@ namespace JujutsuDuel.Prototype
             LastTimingError = punch.AttackElapsed - estimatedTransit - punch.WindupDuration;
             // Input Update precedes hit resolution in LateUpdate. A crossing
             // frame may be just past contact; no resolved hit can be changed.
-            TimingMatched = Mathf.Abs(LastTimingError) <= timingWindow;
+            TimingMatched = Mathf.Abs(LastTimingError) <= WindowSeconds;
+            nextTimingBonus = false;
             return true;
         }
 
@@ -75,6 +84,7 @@ namespace JujutsuDuel.Prototype
             confirmedAttackId = activeAttackId;
             LandedCount++;
             LastDamage = result.ActualDamage;
+            if (timingBonusEnabled) nextTimingBonus = true;
             Landed?.Invoke(result);
         }
 

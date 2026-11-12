@@ -16,7 +16,16 @@ namespace JujutsuDuel.Prototype
         public bool IsDefeated => CurrentHealth <= 0;
         public bool IsDamageStopped { get; private set; }
         private readonly HashSet<DuelDomain> domainLocks = new HashSet<DuelDomain>();
-        public bool ActionsLocked => domainLocks.Count != 0;
+        internal bool DomainEffectLocked => domainLocks.Count != 0;
+        internal bool CastingDomain { get; set; }
+        public bool ActionsLocked => CastingDomain || DomainEffectLocked;
+
+        internal void SetDuelMaximum(int maximum)
+        {
+            maximumHealth = maximum;
+            CurrentHealth = MaximumHealth;
+            Changed?.Invoke();
+        }
 
         internal void SetDomainLock(DuelDomain domain, bool locked)
         {

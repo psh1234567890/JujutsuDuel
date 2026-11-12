@@ -27,9 +27,11 @@ namespace JujutsuDuel.Prototype
         }
 
         public bool TrySummon() => TrySummon(opponent);
+        internal void SetDuelCost() => cost = 450;
 
         internal bool TrySummon(Health target, Func<Health> retarget = null)
         {
+            if (DuelTechniqueRecovery.BlocksInnate(this)) return false;
             if (!isActiveAndEnabled || used || prefab == null || target == null || target.IsDefeated
                 || target.IsDamageStopped || owner.IsDefeated || owner.IsDamageStopped
                 || PracticeSessionControls.BlocksInput(this) || (amplification != null && amplification.RestrictsTechniques))

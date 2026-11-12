@@ -36,7 +36,7 @@ namespace JujutsuDuel.Prototype
 
         internal void QueuePull(Vector3 displacement)
         {
-            if (CanMove())
+            if (CanMove() && !health.CastingDomain)
             {
                 displacement.y = 0f;
                 pendingPull += displacement;
@@ -69,7 +69,7 @@ namespace JujutsuDuel.Prototype
                 return;
             }
 
-            Vector3 displacement = pendingPull;
+            Vector3 displacement = health.CastingDomain ? Vector3.zero : pendingPull;
             pendingPull = Vector3.zero;
             if (IsKnockedBack)
             {

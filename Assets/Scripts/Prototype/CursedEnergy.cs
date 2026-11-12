@@ -14,6 +14,13 @@ namespace JujutsuDuel.Prototype
         public event Action Changed;
         public event Action SpendRejected;
 
+        internal void SetDuelMaximum(int maximum)
+        {
+            maximumEnergy = maximum;
+            CurrentEnergy = MaximumEnergy;
+            Changed?.Invoke();
+        }
+
         private void Awake()
         {
             CurrentEnergy = MaximumEnergy;

@@ -32,6 +32,7 @@ namespace JujutsuDuel.Prototype
         private BlackFlashPunch blackFlash;
         private MahoragaSummon mahoraga;
         private SimpleDomain simpleDomain;
+        private DuelTechniqueRecovery recovery;
         private PrototypeCamera cameraRig;
         private DuelAimVisuals aimVisuals;
         private HeldSpell selectedRangeSpell;
@@ -69,11 +70,16 @@ namespace JujutsuDuel.Prototype
         private void Awake()
         {
             motor = GetComponent<PlayerMotor>();
-            if (aerialCombat) motor.EnableAerialCombat(character);
+            if (aerialCombat)
+            {
+                motor.EnableAerialCombat(character);
+                if (character == CombatCharacter.Gojo) akaSpell?.SetPreparation(HeldSpell.AkaPreparationSeconds);
+            }
             twoHitCombo = GetComponent<GojoTwoHitCombo>();
             blackFlash = GetComponent<BlackFlashPunch>();
             mahoraga = GetComponent<MahoragaSummon>();
             simpleDomain = GetComponent<SimpleDomain>();
+            recovery = GetComponent<DuelTechniqueRecovery>();
             if (aerialCombat && viewCamera != null) cameraRig = viewCamera.GetComponent<PrototypeCamera>();
             aimPoint = transform.position + transform.forward * 4f;
             if (aerialCombat && viewCamera != null && aimMarker != null && aimMarker.TryGetComponent(out Renderer marker)
@@ -87,8 +93,12 @@ namespace JujutsuDuel.Prototype
         private void Update()
         {
             pointerOnPlayfield = false;
-            if (viewCamera == null || PracticeSessionControls.BlocksInput(this))
+            if (viewCamera == null) return;
+            if (PracticeSessionControls.BlocksInput(this))
             {
+                if (!PracticeSessionControls.IsSimulationPaused(this) && IsFirstPerson
+                    && TryGetComponent(out Health health) && health.CastingDomain)
+                    cameraRig.ReadFirstPersonLook(Mouse.current);
                 return;
             }
 
@@ -105,6 +115,17 @@ namespace JujutsuDuel.Prototype
             }
 
             Mouse mouse = Mouse.current;
+            if (recovery != null)
+            {
+                recovery.SetHealing(keyboard != null && keyboard.rKey.isPressed);
+                if (keyboard != null && keyboard.bKey.wasPressedThisFrame) recovery.TryRepair();
+                if ((mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    || (keyboard != null && (keyboard.qKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame
+                        || keyboard.fKey.wasPressedThisFrame || keyboard.cKey.wasPressedThisFrame
+                        || keyboard.gKey.wasPressedThisFrame || keyboard.hKey.wasPressedThisFrame
+                        || keyboard.vKey.wasPressedThisFrame)))
+                    recovery.InterruptHealing();
+            }
             bool firstPerson = IsFirstPerson;
             if (firstPerson) cameraRig.ReadFirstPersonLook(mouse);
             Vector3 cameraForward = Vector3.ProjectOnPlane(
@@ -135,6 +156,7 @@ namespace JujutsuDuel.Prototype
             if (aerialCombat)
             {
                 bool descend = keyboard != null && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
+                if (keyboard != null && keyboard.vKey.wasPressedThisFrame) motor.TryAoDash(movement);
                 var blue = aoSpell != null ? aoSpell.ActiveOrb : null;
                 Vector3? blueTarget = !descend && character == CombatCharacter.Gojo && keyboard != null && keyboard.xKey.isPressed
                     && blue != null && blue.Owner == transform && blue.IsLaunched

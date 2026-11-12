@@ -60,11 +60,27 @@ namespace JujutsuDuel.Prototype
         private void Track(SpellOrb orb)
         {
             if (ReferenceEquals(tracked, orb)) return;
-            if (!ReferenceEquals(tracked, null)) tracked.FlightResolved -= OnResolved;
+            if (!ReferenceEquals(tracked, null))
+            {
+                tracked.HitApplied -= OnHit;
+                tracked.FlightResolved -= OnResolved;
+            }
             tracked = orb;
-            if (tracked != null) tracked.FlightResolved += OnResolved;
+            if (tracked != null)
+            {
+                tracked.HitApplied += OnHit;
+                tracked.FlightResolved += OnResolved;
+            }
         }
+        private void OnHit(SpellImpactResult hit) => ShowResolution(new SpellFlightResolution(
+            hit.Damage.Attack, hit.Point, hit.Damage, SpellFlightEndReason.Collision));
+
         private void OnResolved(SpellFlightResolution result)
+        {
+            if (!result.Damage.Applied) ShowResolution(result);
+        }
+
+        private void ShowResolution(SpellFlightResolution result)
         {
             if (source == null || result.Attack.Kind != AttackKind.Murasaki
                 || result.Attack.Attacker != source.transform) return;

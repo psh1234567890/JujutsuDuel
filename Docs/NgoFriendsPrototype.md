@@ -81,8 +81,8 @@ is incompatible with the v8 updater, connection protocol and binary.
 7. Once at least two players have joined, the host clicks **Start Round**.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
-   and cooldowns, keeping their selected character. New players can join
-   between rounds. Everyone in the room needs a protocol 6 build.
+  and cooldowns, keeping their selected character. New players can join
+  between rounds. Everyone in the room needs a protocol 7 build for the combat rework.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
   descend and G to expand their domain. LMB punches and can queue a second
@@ -97,9 +97,11 @@ is incompatible with the v8 updater, connection protocol and binary.
   both orbs and press F to fuse them, then F again to launch Murasaki.
   Aka can also detonate an established Ao field for a remote Murasaki.
   Shift + wheel adjusts the held orb's range without zooming. Hold X to
-  chase launched Ao.
+  chase launched Ao. V is a separate short Ao dash.
 - Sukuna uses Space to step, Q for Dismantle, E for Cleave, F to summon
   Mahoraga, C for Domain Amplification and Ctrl + LMB for a powered hook.
+- During a round, hold R to heal and use B to repair technique burnout.
+  The host replicates burnout, healing output and the number of repairs.
 - Participants can press F2 to compare movement with prediction on and off.
   Their own rig and camera respond to horizontal movement, ascent, descent,
   Sukuna's air step and Gojo's Ao chase. The host sends the step target and
@@ -134,6 +136,18 @@ is incompatible with the v8 updater, connection protocol and binary.
   must remain separately deployable.
 
 ## Verification checklist
+
+### Protocol 7 combat rework
+
+- Windows NGO build and two-process loopback join/replication passed on 2026-11-12.
+- A loopback client exit released its slot, and a second client joined that slot.
+- The local Windows build passed 19 focused combat checks with
+  `--combat-rules-smoke`, including clash cancellation, both collapse
+  conditions, healing during Shrine, brain repair, Aka preparation,
+  Murasaki penetration and the Ao dash.
+- Protocol 7 two-PC play, animation and sound review remain open.
+
+### Earlier builds
 
 [x] Unity 6000.5.5f1 source compilation and isolated Windows standalone build
 [x] Automated 8-process join and replication smoke: 8 clients accepted,

@@ -24,6 +24,7 @@ namespace JujutsuDuel.Prototype
         internal Vector3 AimOrigin => castOrigin.position;
         internal float AimRange => slashPrefab.MaximumDistance;
         internal bool CanPreview => CanFire() && energy.CurrentEnergy >= energyCost;
+        internal void SetDuelCost() => energyCost = 30;
 
         private void Awake()
         {
@@ -47,6 +48,7 @@ namespace JujutsuDuel.Prototype
 
         public bool TryFire(Vector3 aimPoint, bool spatialAim = false)
         {
+            if (DuelTechniqueRecovery.BlocksInnate(this)) return false;
             if (!CanFire()) return false;
 
             // Keep the simulation asset hidden; only the owner's view draws the slash.

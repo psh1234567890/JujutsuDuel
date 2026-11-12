@@ -56,8 +56,9 @@ namespace JujutsuDuel.Prototype
             if (keyboard != null)
                 held |= keyboard.qKey.isPressed || keyboard.eKey.isPressed || keyboard.fKey.isPressed
                     || keyboard.cKey.isPressed || keyboard.gKey.isPressed || keyboard.hKey.isPressed
-                    || keyboard.spaceKey.isPressed || keyboard.rKey.isPressed
-                    || keyboard.xKey.isPressed || keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed
+                    || keyboard.spaceKey.isPressed || keyboard.rKey.isPressed || keyboard.bKey.isPressed
+                    || keyboard.xKey.isPressed || keyboard.vKey.isPressed
+                    || keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed
                     || keyboard.escapeKey.isPressed || keyboard.f1Key.isPressed;
             if (!armed && !held && Time.frameCount > enteredFrame)
             {

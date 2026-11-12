@@ -23,7 +23,7 @@ namespace JujutsuDuel.Prototype
 
         public bool TryToggle(Vector3 aimPoint, bool spatialAim = false)
         {
-            if (!isActiveAndEnabled || (punchAttack != null && punchAttack.IsAttacking))
+            if (!isActiveAndEnabled || DuelTechniqueRecovery.BlocksInnate(this) || (punchAttack != null && punchAttack.IsAttacking))
             {
                 return false;
             }
@@ -39,7 +39,7 @@ namespace JujutsuDuel.Prototype
 
             if (State != SpellState.Empty || aoSpell == null || akaSpell == null
                 || aoSpell == akaSpell || handAnchor == null || orbPrefab == null
-                || aoSpell.State != SpellState.Holding || akaSpell.State != SpellState.Holding)
+                || !aoSpell.ReadyToRelease || !akaSpell.ReadyToRelease)
             {
                 return false;
             }
@@ -54,6 +54,14 @@ namespace JujutsuDuel.Prototype
             akaSpell.ConsumeHeld();
             Fused?.Invoke(orb);
             return true;
+        }
+
+        internal void CancelHeld()
+        {
+            if (State != SpellState.Holding) return;
+            orb.gameObject.SetActive(false);
+            Destroy(orb.gameObject);
+            orb = null;
         }
 
         private void OnDisable()
