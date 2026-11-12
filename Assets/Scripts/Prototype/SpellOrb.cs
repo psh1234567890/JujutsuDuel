@@ -50,8 +50,14 @@ namespace JujutsuDuel.Prototype
             && (attackKind == AttackKind.Ao ? IsPersistent && Time.time < persistentUntil
                 : attackKind == AttackKind.Aka && !finished);
 
-        internal Vector3 PredictPosition(float seconds) => IsPersistent ? transform.position
-            : transform.position + direction * Mathf.Min(distanceRemaining, speed * seconds);
+        internal bool TryPredictInterception(float windup, out Vector3 point)
+        {
+            float travel = speed * windup;
+            point = IsPersistent ? transform.position : transform.position + direction * travel;
+            return CanBeIntercepted && (IsPersistent
+                ? Time.time + windup < persistentUntil
+                : travel < distanceRemaining);
+        }
 
         internal bool TryIntercept()
         {

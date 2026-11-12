@@ -23,6 +23,7 @@ namespace JujutsuDuel.Prototype
         private static readonly int Idle = Animator.StringToHash("Base Layer.04_Idle");
         private static readonly int Walk = Animator.StringToHash("Base Layer.CombatWalk");
         private static readonly int Right = Animator.StringToHash("Base Layer.01_RightSlash");
+        private static readonly int AkaParry = Animator.StringToHash("JujutsuDuel.Mahoraga.AkaParry");
         private static readonly int Slam = Animator.StringToHash("Base Layer.02_TwoHandSlam");
         private static readonly int Left = Animator.StringToHash("Base Layer.03_LeftSwing");
         private static readonly int Head = Animator.StringToHash("Base Layer.05_HeadHit");
@@ -31,6 +32,9 @@ namespace JujutsuDuel.Prototype
         private const float SlamContactSeconds = 35f / 30f;
         // Use the source clips' original impact times after trimming their recovery tails.
         private const float SlashContactSeconds = 40f / 30f * 0.56f;
+        private const float ParryContactSeconds = 0.20f;
+        private const float ParryClipOffset = SlashContactSeconds - ParryContactSeconds;
+        private const float InterceptionReach = 2.35f;
         private const float SwingContactSeconds = 106f / 30f * 0.47f;
         private const float RegenDelay = 0.6f;
         private const float RegenInterval = 0.2f;
@@ -239,6 +243,12 @@ namespace JujutsuDuel.Prototype
                 controller.SimpleMove(Vector3.zero);
                 return;
             }
+            if (currentPose == AkaParry)
+            {
+                SetPose(Idle);
+                actionEndsAt = now + .12f;
+                return;
+            }
             if (TryPursueSpell(now)) return;
             float distance = offset.magnitude;
             if (distance > 0.01f) transform.rotation = Quaternion.LookRotation(offset);
@@ -297,11 +307,15 @@ namespace JujutsuDuel.Prototype
             float bestDistance = 12f * 12f;
             foreach (var orb in FindObjectsByType<SpellOrb>())
             {
-                if (!orb.CanBeIntercepted || orb.Owner != target.transform
-                    || (orb.Kind == AttackKind.Ao ? !blue : !red)) continue;
-                Vector3 point = orb.PredictPosition(SlashContactSeconds);
+                bool isBlue = orb.Kind == AttackKind.Ao;
+                float windup = isBlue ? SlashContactSeconds : ParryContactSeconds;
+                if (orb.Owner != target.transform || (isBlue ? !blue : !red)
+                    || !orb.TryPredictInterception(windup, out Vector3 point)) continue;
                 Vector3 offset = point - origin;
                 float distance = offset.sqrMagnitude;
+                // A fast projectile must enter sword reach during the parry.
+                // Only a standing Ao field can be pursued on foot.
+                if (!isBlue && distance > InterceptionReach * InterceptionReach) continue;
                 if (Mathf.Abs(offset.y) > 2.25f || distance >= bestDistance || !HasSight(point, origin)) continue;
                 bestDistance = distance;
                 best = orb;
@@ -311,9 +325,12 @@ namespace JujutsuDuel.Prototype
 
             approach.y = 0f;
             if (approach.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(approach);
-            if (bestDistance <= 2.35f * 2.35f)
+            if (bestDistance <= InterceptionReach * InterceptionReach)
             {
-                BeginStrike(Right, rightSlash, 10, 2.35f, SlashContactSeconds, now);
+                bool parry = best.Kind == AttackKind.Aka;
+                BeginStrike(parry ? AkaParry : Right, rightSlash, 10, InterceptionReach,
+                    parry ? ParryContactSeconds : SlashContactSeconds, now);
+                if (parry) actionEndsAt -= ParryClipOffset;
                 pendingInterception = best;
             }
             else
@@ -387,7 +404,8 @@ namespace JujutsuDuel.Prototype
         {
             if (!restart && pose == currentPose) return;
             currentPose = pose;
-            animator.CrossFadeInFixedTime(pose, 0.08f, 0, 0f);
+            bool parry = pose == AkaParry;
+            animator.CrossFadeInFixedTime(parry ? Right : pose, 0.08f, 0, parry ? ParryClipOffset : 0f);
         }
 
         internal void Dismiss()

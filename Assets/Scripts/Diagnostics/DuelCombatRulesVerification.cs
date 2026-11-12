@@ -152,7 +152,60 @@ namespace JujutsuDuel.Diagnostics
             Place(gojo, Vector3.forward * 4f);
             yield return new WaitForSeconds(1.5f);
             Check("Mahoraga returns to the ground after the jump", summon.Active != null && summon.Active.transform.position.y < 0.25f);
+            Place(sukuna, Vector3.back * 30f);
+            if (summon.Active != null) yield return CheckSpellInterceptions(summon.Active, gojo);
             Finish();
+        }
+
+        private IEnumerator CheckSpellInterceptions(MahoragaCombat mahoraga, Health gojo)
+        {
+            var field = typeof(HeldSpell).GetField("orbPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
+            SpellOrb bluePrefab = null, redPrefab = null;
+            foreach (var spell in gojo.GetComponents<HeldSpell>())
+            {
+                var prefab = field?.GetValue(spell) as SpellOrb;
+                if (prefab == null) continue;
+                if (prefab.Kind == AttackKind.Ao) bluePrefab = prefab;
+                if (prefab.Kind == AttackKind.Aka) redPrefab = prefab;
+            }
+            Check("interception uses the playable Ao and Aka prefabs", bluePrefab != null && redPrefab != null);
+            if (bluePrefab == null || redPrefab == null) yield break;
+
+            Place(gojo, Vector3.forward * 50f);
+            var blueExposure = AttackContext.Create(gojo.transform, AttackKind.Ao, 1, Vector3.right);
+            var redExposure = AttackContext.Create(gojo.transform, AttackKind.Aka, 1, Vector3.right);
+            mahoraga.Health.ApplyDamage(blueExposure);
+            mahoraga.Health.ApplyDamage(redExposure);
+            Time.timeScale = 4f;
+            float adaptBy = Time.time + 10f;
+            yield return new WaitUntil(() => mahoraga.WheelTurns >= 4 || Time.time > adaptBy);
+            Time.timeScale = 1f;
+            Check("Mahoraga completes Ao and Aka adaptation", mahoraga.WheelTurns >= 4 &&
+                mahoraga.FilterDamage(blueExposure) == 0 && mahoraga.FilterDamage(redExposure) == 0);
+
+            Place(gojo, Vector3.zero);
+            Place(mahoraga.Health, new Vector3(6f, 0f, 2f));
+            var blue = Instantiate(bluePrefab, Vector3.up * 1.4f, Quaternion.identity);
+            blue.Initialize(gojo.transform);
+            blue.Launch(Vector3.right, true, 6f);
+            yield return new WaitForSeconds(.45f);
+            Check("Ao remains as an active field before the strike", blue != null && blue.IsPersistent);
+            float blueHitBy = Time.time + 1.8f;
+            yield return new WaitUntil(() => blue == null || Time.time > blueHitBy);
+            Check("adapted Mahoraga destroys Ao before field expiry", blue == null);
+
+            Place(gojo, Vector3.forward * 50f);
+            yield return new WaitForSeconds(1.3f);
+            Place(gojo, Vector3.zero);
+            Place(mahoraga.Health, new Vector3(6f, 0f, 1.8f));
+            var red = Instantiate(redPrefab, Vector3.up * 1.4f, Quaternion.identity);
+            bool normalEnd = false;
+            red.FlightResolved += _ => normalEnd = true;
+            red.Initialize(gojo.transform);
+            red.Launch(Vector3.right, true, 12f);
+            float redHitBy = Time.time + .65f;
+            yield return new WaitUntil(() => red == null || Time.time > redHitBy);
+            Check("adapted Mahoraga parries a 12-metre Aka before normal flight ends", red == null && !normalEnd);
         }
 
         private IEnumerator CheckDuelCombo(LocalDuelNavigation nav)
