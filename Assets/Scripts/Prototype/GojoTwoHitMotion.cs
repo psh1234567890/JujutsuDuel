@@ -31,6 +31,7 @@ namespace JujutsuDuel.Prototype
         private AnimationClipPlayable hookPlayable;
         private AnimationClipPlayable domainCastPlayable;
         private AnimationClip domainCastClip;
+        private GojoV10DomainPose domainPose;
         private float domainProgress = -1f, domainWeight;
         private Transform chest, leftThigh, rightThigh, leftShin, rightShin;
         private CombatMotion combatMotion;
@@ -83,7 +84,8 @@ namespace JujutsuDuel.Prototype
 
         internal void CancelNetworkStrike() => networkStrike = false;
         internal bool IsNetworkStriking => networkStrike && Time.time - networkStart < networkWindup + networkRecovery;
-        internal bool ShowingDomainCast => domainCastPlayable.IsValid() && (domainProgress >= 0f || domainWeight > 0f);
+        internal bool ShowingDomainCast => (domainPose != null || domainCastPlayable.IsValid())
+            && (domainProgress >= 0f || domainWeight > 0f);
         internal void SetDomainCastProgress(float progress) => domainProgress = progress;
         internal Vector3? NetworkPresentationPosition { get; set; }
         internal float AerialPoseWeight { get; private set; }
@@ -151,12 +153,18 @@ namespace JujutsuDuel.Prototype
             airVelocity = Vector3.zero;
             if (isGojo)
             {
-                foreach (AnimationClip clip in Resources.LoadAll<AnimationClip>("DuelCombat/GojoUnlimitedVoid"))
-                    if (clip.humanMotion && !clip.name.StartsWith("__preview__", System.StringComparison.Ordinal))
+                domainPose = GojoV10DomainPose.Bind(animator.transform);
+                if (domainPose == null)
+                {
+                    foreach (AnimationClip clip in Resources.LoadAll<AnimationClip>("DuelCombat/GojoUnlimitedVoid"))
                     {
-                        domainCastClip = clip;
-                        break;
+                        if (clip.humanMotion && !clip.name.StartsWith("__preview__", System.StringComparison.Ordinal))
+                        {
+                            domainCastClip = clip;
+                            break;
+                        }
                     }
+                }
             }
             domainProgress = -1f;
             domainWeight = 0f;
@@ -291,9 +299,10 @@ namespace JujutsuDuel.Prototype
             if (combo.SixHitEnabled)
                 for (int i = 0; i < duelStrikes.Length; i++)
                     mixer.SetInputWeight(FirstDuelStrikeInput + i, displayStage == i + 2 ? attackWeight : 0f);
+            if (domainPose != null || domainCastPlayable.IsValid())
+                domainWeight = Mathf.MoveTowards(domainWeight, domainProgress >= 0f ? 1f : 0f, dt / 0.12f);
             if (domainCastPlayable.IsValid())
             {
-                domainWeight = Mathf.MoveTowards(domainWeight, domainProgress >= 0f ? 1f : 0f, dt / 0.12f);
                 if (domainProgress >= 0f)
                     domainCastPlayable.SetTime(Mathf.Clamp01(domainProgress) * domainCastClip.length);
                 for (int index = 0; index < mixer.GetInputCount(); index++)
@@ -319,6 +328,8 @@ namespace JujutsuDuel.Prototype
             else ApplyWholeBodyFacing();
             hitMotion?.Sample(networkPresentation ? attacking : combo.Punch.IsAttacking);
             EvaluatePose();
+            if (domainPose != null && domainWeight > 0f)
+                domainPose.Apply(domainProgress, domainWeight);
             if (combo.SixHitEnabled)
                 ApplyAerialPose(airborne, velocity, dt);
             if (!ShowingDomainCast && !extraStrike)
@@ -511,6 +522,8 @@ namespace JujutsuDuel.Prototype
             AppliedFacingYaw = 0f;
             hitMotion?.Unbind();
             if (graph.IsValid()) graph.Destroy();
+            domainPose = null;
+            domainCastClip = null;
             if (movingLegMask != null)
             {
                 if (Application.isPlaying) Destroy(movingLegMask);

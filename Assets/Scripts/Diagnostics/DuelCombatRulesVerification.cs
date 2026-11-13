@@ -72,7 +72,7 @@ namespace JujutsuDuel.Diagnostics
             var motion = nav.player.GetComponentInChildren<GojoTwoHitMotion>();
             Check("Gojo starts the imported domain cast", localVoid.TryExpand());
             yield return new WaitForSeconds(0.85f);
-            Check("the runtime Gojo plays the humanoid domain hand sign", motion.ShowingDomainCast);
+            Check("the runtime Gojo plays the domain hand sign", motion.ShowingDomainCast);
             var voice = localVoid.transform.Find("Unlimited Void chant")?.GetComponent<AudioSource>();
             Check("Gojo plays the trimmed chant during the cast", voice != null && voice.isPlaying
                 && Mathf.Abs(voice.clip.length - 1.565f) < .01f);
