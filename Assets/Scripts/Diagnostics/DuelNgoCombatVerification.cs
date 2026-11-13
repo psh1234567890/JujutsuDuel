@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using JujutsuDuel.NgoPrototype;
+using JujutsuDuel.Prototype;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -69,15 +70,30 @@ namespace JujutsuDuel.Diagnostics
             yield return Until(() => sukuna.HealthPoints.Value < 3000);
             if (!Check("remote punch replicated", sukuna.HealthPoints.Value == 2980)) yield break;
             yield return new WaitForSeconds(.9f);
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.G));
-            yield return null;
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            if (!host)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.G));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            }
 
-            yield return Until(() => gojo.CastingDomain && sukuna.CastingDomain);
-            if (!Check("both domain startup states replicated", gojo.CastingDomain && sukuna.CastingDomain)) yield break;
+            yield return Until(() => gojo.CastingDomain);
+            if (!Check("Gojo domain startup replicated", gojo.CastingDomain && !gojo.DomainActive)) yield break;
             yield return null;
             var voice = gojo.transform.Find("Unlimited Void chant")?.GetComponent<AudioSource>();
-            if (!Check("Gojo domain chant plays on this peer", voice != null && voice.isPlaying)) yield break;
+            if (!Check("Gojo domain chant plays on this peer", voice != null && voice.isPlaying
+                && Mathf.Abs(voice.clip.length - 3.2f) < .01f)) yield break;
+            if (host)
+            {
+                var shrine = sukuna.GetComponent<DuelDomain>();
+                yield return new WaitForSeconds(DuelDomain.GojoChantSeconds + DuelDomain.GojoBarrierSeconds
+                    - shrine.CastSeconds + .15f);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.G));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            }
+            yield return Until(() => gojo.CastingDomain && sukuna.CastingDomain);
+            if (!Check("both domain startup states replicated", gojo.CastingDomain && sukuna.CastingDomain)) yield break;
             yield return Until(() => gojo.DomainActive && sukuna.DomainActive);
             if (!Check("both domains finished", gojo.DomainActive && sukuna.DomainActive)) yield break;
             int gojoHealth = gojo.HealthPoints.Value;

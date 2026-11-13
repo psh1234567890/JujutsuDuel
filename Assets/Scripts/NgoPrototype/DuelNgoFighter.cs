@@ -1030,10 +1030,10 @@ namespace JujutsuDuel.NgoPrototype
             if (burnedOut && !burnoutPresented) spellHands?.ClearNetworkHeldSpells();
             burnoutPresented = burnedOut;
             float progress = domainProgress.Value / 100f;
-            punchMotion?.SetDomainCastProgress(domainCasting.Value ? progress : -1f);
+            punchMotion?.SetDomainCastProgress(domainCasting.Value ? domain?.CastMotionProgress(progress) ?? progress : -1f);
             domain?.PresentCastVoice(domainCasting.Value, progress);
-            float growth = DuelDomain.BarrierGrowth(progress);
-            if (domainCasting.Value && growth > 0f && domain != null)
+            float growth = domainCasting.Value && domain != null ? domain.BarrierGrowth(progress) : 0f;
+            if (growth > 0f)
             {
                 if (domainPreview == null) domainPreview = domain.CreatePreview(domainCenter.Value);
                 domainPreview.SetGrowth(growth);

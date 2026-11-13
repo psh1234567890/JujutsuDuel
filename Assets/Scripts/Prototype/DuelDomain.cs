@@ -24,8 +24,11 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(1)] private int slashDamage = 6;
 
         private const float SlashInterval = 0.125f;
-        private const float CastSeconds = 1.6f;
-        private const float ExpansionSeconds = 0.4f;
+        private const float GojoOpeningSeconds = 0.77f;
+        internal const float GojoChantSeconds = 3.2f;
+        internal const float GojoBarrierSeconds = 1.2f;
+        private const float ShrineCastSeconds = 1.6f;
+        private const float ShrineExpansionSeconds = 0.4f;
         private const float CounterCastGrace = 0.3f;
         private const float BarrierMaximum = 240f;
         private const float BarrierDamagePerSecond = 20f;
@@ -54,9 +57,20 @@ namespace JujutsuDuel.Prototype
 
         public bool IsActive => field != null;
         internal bool IsCasting => completesAt > 0f;
+        internal float CastSeconds => HasClosedBarrier ? GojoChantSeconds + GojoBarrierSeconds : ShrineCastSeconds;
+        private float ExpansionSeconds => HasClosedBarrier ? GojoBarrierSeconds : ShrineExpansionSeconds;
         internal float CastProgress => IsCasting ? Mathf.Clamp01(1f - (completesAt - Time.time) / CastSeconds) : 0f;
-        internal static float BarrierGrowth(float castProgress) =>
+        internal float BarrierGrowth(float castProgress) =>
             Mathf.Clamp01(1f - (1f - castProgress) * CastSeconds / ExpansionSeconds);
+        internal float CastMotionProgress(float castProgress)
+        {
+            if (!HasClosedBarrier) return castProgress;
+            float elapsed = castProgress * CastSeconds;
+            // Hold the authored hand sign through the chant and lower it as the barrier opens.
+            return elapsed < GojoChantSeconds
+                ? 0.5f * Mathf.Clamp01(elapsed / GojoOpeningSeconds)
+                : Mathf.Lerp(0.5f, 1f, BarrierGrowth(castProgress));
+        }
         internal int BurnoutSeconds => recovery != null ? Mathf.CeilToInt(recovery.BurnoutRemaining) : 0;
         public bool HasClosedBarrier { get; private set; }
         public float Radius => HasClosedBarrier ? voidRadius : shrineRadius;
@@ -156,7 +170,7 @@ namespace JujutsuDuel.Prototype
                 else
                 {
                     float progress = CastProgress;
-                    casterMotion?.SetDomainCastProgress(progress);
+                    casterMotion?.SetDomainCastProgress(CastMotionProgress(progress));
                     float growth = BarrierGrowth(progress);
                     if (growth > 0f)
                     {

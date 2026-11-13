@@ -74,8 +74,8 @@ namespace JujutsuDuel.Diagnostics
             yield return new WaitForSeconds(0.85f);
             Check("the runtime Gojo plays the domain hand sign", motion.ShowingDomainCast);
             var voice = localVoid.transform.Find("Unlimited Void chant")?.GetComponent<AudioSource>();
-            Check("Gojo plays the trimmed chant during the cast", voice != null && voice.isPlaying
-                && Mathf.Abs(voice.clip.length - 1.565f) < .01f);
+            Check("Gojo plays the full-speed chant without opening the barrier", voice != null && voice.isPlaying
+                && Mathf.Abs(voice.clip.length - 3.2f) < .01f && localVoid.BarrierGrowth(localVoid.CastProgress) == 0f);
             nav.player.GetComponent<CombatMotion>().TryKnockback(Vector3.right, 0.3f, 0.15f);
             yield return new WaitForSeconds(0.2f);
             Check("knockback cancels the domain hand sign before charging energy", !localVoid.IsCasting
@@ -99,9 +99,18 @@ namespace JujutsuDuel.Diagnostics
             voidDomain.ConfigureForNetwork(gojo, true, () => !sukuna.IsDefeated, () => new[] { sukuna }, true);
             Place(gojo, Vector3.zero);
             Place(sukuna, Vector3.right * 5f);
-            Check("both domains start without charging yet", shrine.TryExpand() && voidDomain.TryExpand()
+            float castStarted = Time.time;
+            Check("Gojo starts chanting without charging energy", voidDomain.TryExpand()
                 && Energy(gojo).CurrentEnergy == 1000 && Energy(sukuna).CurrentEnergy == 4000);
-            yield return new WaitForSeconds(1.75f);
+            yield return new WaitForSeconds(DuelDomain.GojoChantSeconds - .2f);
+            Check("the barrier stays closed until the chant ends", voidDomain.IsCasting && !voidDomain.IsActive
+                && voidDomain.BarrierGrowth(voidDomain.CastProgress) == 0f);
+            Check("Sukuna can start a countercast", shrine.TryExpand());
+            yield return new WaitUntil(() => Time.time >= castStarted + DuelDomain.GojoChantSeconds + .6f);
+            float growth = voidDomain.BarrierGrowth(voidDomain.CastProgress);
+            Check("the barrier expands for 1.2 seconds before sure hits begin", voidDomain.IsCasting && !voidDomain.IsActive
+                && growth > .4f && growth < .7f && !sukuna.DomainEffectLocked && Energy(gojo).CurrentEnergy == 1000);
+            yield return new WaitForSeconds(shrine.CastSeconds);
             Check("overlap cancels both sure hits on completion", shrine.IsActive && voidDomain.IsActive
                 && gojo.CurrentHealth == 1000 && !sukuna.ActionsLocked
                 && Energy(gojo).CurrentEnergy == 950 && Energy(sukuna).CurrentEnergy == 3800);

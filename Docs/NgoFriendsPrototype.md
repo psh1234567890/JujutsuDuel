@@ -136,6 +136,12 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 10 domain chant timing
+
+- Use the same protocol 10 build on both PCs. Gojo's 3.2-second chant ends
+  before the barrier starts growing. The barrier expands for 1.2 seconds
+  before Unlimited Void takes effect. Sukuna's cast takes 1.6 seconds.
+
 ### Protocol 9 combat, reconnect and audio
 
 - Two Windows development processes on one PC verify movement, a remote punch,
