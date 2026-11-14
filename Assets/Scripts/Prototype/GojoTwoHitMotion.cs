@@ -22,6 +22,7 @@ namespace JujutsuDuel.Prototype
         // Opt-in for the current practice scene; older comparison scenes retain
         // their original full-body presentation and source timing.
         public bool keepMovingLegs;
+        public bool correctAttackFacing = true;
         [Min(0.01f)] public float movingLegBlendSeconds = 0.1f;
         [Min(0.25f)] public float maxDashWalkRate = 2f;
 
@@ -211,7 +212,7 @@ namespace JujutsuDuel.Prototype
             mixer.SetInputWeight(0, 1f);
             graph.Play();
             graph.Evaluate(0f);
-            CalibrateWholeBodyFacing();
+            if (correctAttackFacing) CalibrateWholeBodyFacing();
         }
 
         private AnimationClipPlayable AddClip(AnimationClip clip, int input)
@@ -320,9 +321,10 @@ namespace JujutsuDuel.Prototype
                 movingLegPlayable.SetTime(Wrap(walkTime, walk.length));
                 legMixer.SetInputWeight(1, MovingLegWeight);
             }
-            if ((ShowingDomainCast || extraStrike) && hasVisualBasis)
+            if ((!correctAttackFacing || ShowingDomainCast || extraStrike) && hasVisualBasis)
             {
-                AppliedFacingYaw = extraStrike && displayStage == 5 ? EmpoweredFacingYaw * attackWeight : 0f;
+                AppliedFacingYaw = correctAttackFacing && extraStrike && displayStage == 5
+                    ? EmpoweredFacingYaw * attackWeight : 0f;
                 animator.transform.localRotation = Quaternion.AngleAxis(AppliedFacingYaw, Vector3.up) * neutralVisualRotation;
             }
             else ApplyWholeBodyFacing();
@@ -335,7 +337,7 @@ namespace JujutsuDuel.Prototype
             if (!ShowingDomainCast && !extraStrike)
             {
                 ApplyCorrection();
-                AlignHeavyWholeBody();
+                if (correctAttackFacing) AlignHeavyWholeBody();
             }
             if (!attacking && attackWeight <= 0.001f) { VisibleStage = -1; VisibleEmpoweredPunch = VisibleHook = false; }
             ShowFists(attacking && empowered && stage == 0 && !VisibleEmpoweredPunch,

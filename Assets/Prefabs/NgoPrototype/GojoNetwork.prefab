@@ -2485,11 +2485,11 @@ MonoBehaviour:
   showOriginalRootMovement: 1
   externalPoseOnly: 1
   externalJabMirrored: 0
-  jabArmCorrection: 1
+  jabArmCorrection: 0
   jabCorrectionStrength: 1
   rightHookGuardCorrection: 1
   rightHookGuardStrength: 1
-  rightStraightGuardCorrection: 1
+  rightStraightGuardCorrection: 0
   rightStraightGuardStrength: 1
   leftHookReachCorrection: 1
   leftHookReachStrength: 1
@@ -2521,6 +2521,7 @@ MonoBehaviour:
   referenceWalkSpeed: 5.5
   blendSeconds: 0.15
   keepMovingLegs: 1
+  correctAttackFacing: 0
   movingLegBlendSeconds: 0.1
   maxDashWalkRate: 2
 --- !u!114 &5178932504483827862
