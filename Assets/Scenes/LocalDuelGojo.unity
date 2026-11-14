@@ -3076,20 +3076,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d2b80d192e975443a0e9e04992ed323, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.GojoTwoHitCombo
-  jab: {fileID: -203655887218126122, guid: e990e725c1dc2474aa4bcedd012dbcd4, type: 3}
-  straight: {fileID: -203655887218126122, guid: a0781273e750d15419aae8c4ff2cb92c, type: 3}
+  jab: {fileID: -203655887218126122, guid: 3cb6e81240b53e649bdc1999b4ece37a, type: 3}
+  straight: {fileID: -203655887218126122, guid: 291fc158e37bba04aae0268ebab8c35e, type: 3}
   empoweredPunch: {fileID: -203655887218126122, guid: 0f63463ee1b099c4ab5df3a9b08308ac, type: 3}
   empoweredHook: {fileID: 0}
   hookContact: 0.55
   empoweredPlaybackSpeed: 1
   empoweredRecoveryMultiplier: 1
   empoweredContact: 0.55
-  playbackSpeed: 1.6
-  straightSpeedMultiplier: 0.9
-  jabRecoveryMultiplier: 1.6
-  straightRecoveryMultiplier: 1.25
-  jabContact: 0.48333332
-  straightContact: 0.53333336
+  playbackSpeed: 1.708565
+  straightSpeedMultiplier: 0.72935694
+  jabRecoveryMultiplier: 1.4032259
+  straightRecoveryMultiplier: 2.2619052
+  jabContact: 0.516129
+  straightContact: 0.38709676
   followupGrace: 0.2
 --- !u!114 &255463448
 MonoBehaviour:
@@ -7892,6 +7892,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5bdded9be7a3593409c2867c377725b7, type: 3}
       insertIndex: -1
       addedObject: {fileID: 786723316}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5bdded9be7a3593409c2867c377725b7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 786723319}
   m_SourcePrefab: {fileID: 100100000, guid: 5bdded9be7a3593409c2867c377725b7, type: 3}
 --- !u!4 &786723311 stripped
 Transform:
@@ -7988,9 +7991,9 @@ MonoBehaviour:
   health: {fileID: 255463439}
   life: {fileID: 255463442}
   corrections: {fileID: 786723318}
-  idle: {fileID: -203655887218126122, guid: 903ba4d73d95937489599a02b8b09bb4, type: 3}
+  idle: {fileID: -203655887218126122, guid: 8d5ee9848d5175043b536e3cb62946b4, type: 3}
   walk: {fileID: -203655887218126122, guid: ecebcd653dc7018448bc00317d74152c, type: 3}
-  jabController: {fileID: 9100000, guid: 29c58a1e642c1a24fb47c2cae8fd1e38, type: 2}
+  jabController: {fileID: 9100000, guid: fc4d264e40389214187aa22b450b5cc1, type: 2}
   leftEmpoweredFist: {fileID: 1569067279}
   rightEmpoweredFist: {fileID: 1173574707}
   referenceWalkSpeed: 5.5
@@ -8028,6 +8031,21 @@ MonoBehaviour:
   leftHookReachCorrection: 1
   leftHookReachStrength: 1
   leftHookDesiredForward: 0.4
+--- !u!114 &786723319
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 786723314}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f126761609b8684d97eb9e81de8d614, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.SukunaHitMotion
+  bodyHit: {fileID: -203655887218126122, guid: fdb92da25453687449b7238f345196a3, type: 3}
+  headHit: {fileID: -203655887218126122, guid: f708e8b0721b57a49b1578737b344f5d, type: 3}
+  bigHeadHit: {fileID: -203655887218126122, guid: f708e8b0721b57a49b1578737b344f5d, type: 3}
 --- !u!1 &795393736
 GameObject:
   m_ObjectHideFlags: 0
