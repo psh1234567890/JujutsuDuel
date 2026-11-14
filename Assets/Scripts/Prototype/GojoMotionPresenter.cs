@@ -28,6 +28,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private GameObject empoweredFistVisual;
         [SerializeField, Min(0.01f)] private float referenceWalkSpeed = 1.8f;
         [SerializeField, Min(0.01f)] private float blendSeconds = 0.08f;
+        [SerializeField] private bool useOriginalPunchPlayback;
         [Tooltip("One right-hand strike selected from the downloaded combo, in source seconds.")]
         [SerializeField] private Vector3 punchWindow = new Vector3(0.75f, 0.866667f, 1.066667f);
 
@@ -133,7 +134,8 @@ namespace JujutsuDuel.Prototype
             bool walking = CurrentSpeed > 0.05f && (motor == null || !motor.IsDashing);
             CurrentMotion = attacking ? GojoMotion.Punch : walking ? GojoMotion.Walk : GojoMotion.Idle;
             float step = dt / Mathf.Max(0.01f, blendSeconds);
-            punchWeight = Mathf.MoveTowards(punchWeight, attacking ? 1 : 0, step);
+            punchWeight = useOriginalPunchPlayback ? (attacking ? 1f : 0f)
+                : Mathf.MoveTowards(punchWeight, attacking ? 1 : 0, step);
             walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1 : 0, step);
             idleTime += dt;
             float direction = Vector3.Dot(delta, actor.forward) < -0.00001f ? -1 : 1;
@@ -145,7 +147,7 @@ namespace JujutsuDuel.Prototype
                 float windup = localPunch ? Mathf.Max(0.001f, punch.WindupDuration) : 7f / 60f;
                 float recovery = localPunch ? Mathf.Max(0.001f, punch.RecoveryDuration) : 20f / 60f;
                 float elapsed = localPunch ? punch.AttackElapsed : Time.time - onlinePunchStarted;
-                PunchSourceTime = elapsed <= windup
+                PunchSourceTime = useOriginalPunchPlayback ? Mathf.Min(elapsed, punchClip.length) : elapsed <= windup
                     ? Mathf.Lerp(punchWindow.x, punchWindow.y, Mathf.Clamp01(elapsed / windup))
                     : Mathf.Lerp(punchWindow.y, punchWindow.z, Mathf.Clamp01((elapsed - windup) / recovery));
                 punchPlayable.SetTime(Mathf.Clamp(PunchSourceTime, 0, punchClip.length));

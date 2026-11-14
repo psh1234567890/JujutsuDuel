@@ -11,6 +11,8 @@ namespace JujutsuDuel.Prototype
         // Optional current-scene single heavy strike. Null retains the legacy empowered jab.
         public AnimationClip empoweredPunch;
         public AnimationClip empoweredHook;
+        public bool useOriginalStrikePlayback;
+        public AnimationClip hookOverride;
         [Range(0.05f, 0.95f)] public float hookContact = 0.55f;
         [Min(0.1f)] public float empoweredPlaybackSpeed = 1f;
         [Min(0.1f)] public float empoweredRecoveryMultiplier = 1f;
@@ -92,9 +94,9 @@ namespace JujutsuDuel.Prototype
         {
             0 => jab,
             1 => straight,
-            2 => leftKick,
+            2 => useOriginalStrikePlayback ? rightKick : leftKick,
             3 => rightKick,
-            4 => leftHook,
+            4 => hookOverride != null ? hookOverride : leftHook,
             5 => empoweredPunch,
             _ => null
         };
@@ -130,12 +132,12 @@ namespace JujutsuDuel.Prototype
             AnimationClip heavyClip = hook ? empoweredHook : empoweredPunch;
             bool heavy = empowered && heavyClip != null;
             AnimationClip clip = SixHitEnabled ? DuelClip(stage) : heavy ? heavyClip : stage == 1 ? straight : jab;
-            float baseSpeed = SixHitEnabled && stage >= 2 && stage <= 4 ? 2.8f
+            float baseSpeed = useOriginalStrikePlayback ? 1f : SixHitEnabled && stage >= 2 && stage <= 4 ? 2.8f
                 : heavy || (SixHitEnabled && stage == 5) ? empoweredPlaybackSpeed : playbackSpeed;
             if (!CanAct || clip == null || clip.length <= 0f || float.IsNaN(baseSpeed) || float.IsInfinity(baseSpeed)
                 || (heavy && baseSpeed <= 0f)) return false;
-            float strikeMultiplier = heavy ? 1f : stage == 1 ? straightSpeedMultiplier : 1f;
-            float recoveryMultiplier = heavy ? empoweredRecoveryMultiplier : stage == 1 ? straightRecoveryMultiplier : jabRecoveryMultiplier;
+            float strikeMultiplier = useOriginalStrikePlayback || heavy ? 1f : stage == 1 ? straightSpeedMultiplier : 1f;
+            float recoveryMultiplier = useOriginalStrikePlayback ? 1f : heavy ? empoweredRecoveryMultiplier : stage == 1 ? straightRecoveryMultiplier : jabRecoveryMultiplier;
             if (!ValidMultiplier(strikeMultiplier) || !ValidMultiplier(recoveryMultiplier)) return false;
             float acceptedSpeed = Mathf.Max(0.1f, baseSpeed) * strikeMultiplier;
             float acceptedRecoverySpeed = acceptedSpeed * recoveryMultiplier;

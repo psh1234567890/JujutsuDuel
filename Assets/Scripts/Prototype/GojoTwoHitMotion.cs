@@ -186,7 +186,7 @@ namespace JujutsuDuel.Prototype
                 for (int i = 0; i < duelStrikes.Length; i++)
                     duelStrikes[i] = AddClip(combo.DuelClip(i + 2), FirstDuelStrikeInput + i);
             var output = AnimationPlayableOutput.Create(graph, "Pose", animator);
-            if (keepMovingLegs)
+            if (keepMovingLegs && !combo.useOriginalStrikePlayback)
             {
                 // Only the two leg chains are overridden. Hips, torso, arms,
                 // original strike correction and full visual-root yaw stay intact.
@@ -261,7 +261,8 @@ namespace JujutsuDuel.Prototype
             // Ease from idle into the original heavy guard pose without changing
             // its source clock or borrowing another punch/walking animation.
             bool heavyStrike = attacking && (networkPresentation ? networkHeavy : combo.UsesEmpoweredClip);
-            attackWeight = heavyStrike ? Mathf.SmoothStep(0f, 1f, elapsed / HeavyEntryBlendSeconds)
+            bool originalStrike = combo.useOriginalStrikePlayback;
+            attackWeight = originalStrike ? (attacking ? 1f : 0f) : heavyStrike ? Mathf.SmoothStep(0f, 1f, elapsed / HeavyEntryBlendSeconds)
                 : Mathf.MoveTowards(attackWeight, attacking ? 1f : 0f, blend);
             walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1f : 0f, blend);
             // During fade-out retain the last strike, not the preceding jab input.
@@ -273,7 +274,8 @@ namespace JujutsuDuel.Prototype
                 VisibleHook = networkPresentation ? networkHook : combo.UsesHookClip;
             }
             empoweredWeight = VisibleEmpoweredPunch ? 1f : 0f;
-            straightWeight = Mathf.MoveTowards(straightWeight, displayStage == 1 ? 1f : 0f, dt / 0.08f);
+            float targetStraightWeight = displayStage == 1 ? 1f : 0f;
+            straightWeight = originalStrike ? targetStraightWeight : Mathf.MoveTowards(straightWeight, targetStraightWeight, dt / 0.08f);
             idleTime += dt;
             float strideRate = Mathf.Clamp(speed / referenceWalkSpeed, 0.25f, 3.2f);
             if (keepMovingLegs && DashPoseFrame) strideRate = Mathf.Min(strideRate, Mathf.Max(0.25f, maxDashWalkRate));
@@ -340,6 +342,8 @@ namespace JujutsuDuel.Prototype
                 fingerMotion.Add(idle, (float)idlePlayable.GetTime(), mixer.GetInputWeight(0) * baseWeight);
                 fingerMotion.Add(combo.jab, SourceTime, mixer.GetInputWeight(2) * baseWeight);
                 fingerMotion.Add(combo.straight, (float)straightPlayable.GetTime(), mixer.GetInputWeight(3) * baseWeight);
+                if (extraStrike)
+                    fingerMotion.Add(combo.DuelClip(displayStage), SourceTime, mixer.GetInputWeight(FirstDuelStrikeInput + displayStage - 2) * baseWeight);
                 fingerMotion.Add(hitMotion?.ActiveClip, hitMotion?.ActiveTime ?? 0f, 1f - baseWeight);
                 fingerMotion.Apply();
             }
@@ -347,7 +351,7 @@ namespace JujutsuDuel.Prototype
                 domainPose.Apply(domainProgress, domainWeight);
             if (combo.SixHitEnabled)
                 ApplyAerialPose(airborne, velocity, dt);
-            if (!ShowingDomainCast && !extraStrike)
+            if (!originalStrike && !ShowingDomainCast && !extraStrike)
             {
                 ApplyCorrection();
                 if (correctAttackFacing) AlignHeavyWholeBody();
@@ -386,6 +390,7 @@ namespace JujutsuDuel.Prototype
 
         private float NetworkSourceTime(float elapsed)
         {
+            if (combo.useOriginalStrikePlayback) return Mathf.Clamp(elapsed, 0f, ClipLength(VisibleStage));
             if (elapsed <= networkWindup)
                 return Mathf.Lerp(0f, networkContactSource, elapsed / networkWindup);
             return Mathf.Lerp(networkContactSource, ClipLength(VisibleStage), (elapsed - networkWindup) / networkRecovery);
@@ -429,7 +434,7 @@ namespace JujutsuDuel.Prototype
 
         private void ApplyCorrection()
         {
-            if (corrections != null && VisibleStage >= 0 && attackWeight > 0.001f)
+            if (!combo.useOriginalStrikePlayback && corrections != null && VisibleStage >= 0 && attackWeight > 0.001f)
                 corrections.ApplyExternalPoseCorrection(VisibleEmpoweredPunch ? 0 : VisibleStage == 0 ? 1 : 3);
         }
 

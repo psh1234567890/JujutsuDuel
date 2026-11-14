@@ -35,8 +35,8 @@ ModelImporter:
       name: GojoV10_RightStraight
       takeName: mixamo.com
       internalID: -203655887218126122
-      firstFrame: 22
-      lastFrame: 53
+      firstFrame: 0
+      lastFrame: 60
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

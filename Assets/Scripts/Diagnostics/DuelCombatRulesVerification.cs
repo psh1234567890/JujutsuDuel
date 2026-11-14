@@ -242,7 +242,9 @@ namespace JujutsuDuel.Diagnostics
             Check("Gojo starts the six-hit duel chain", combo.SixHitEnabled && combo.RequestPunch());
             Check("early right-click infusion charges once", flash.TryFocus() && !flash.TimingMatched
                 && !flash.TryFocus() && energy.CurrentEnergy == energyBefore - 2);
-            string[] clipNames = { null, null, "LeftKick", "RightKick", "LeftHook", null };
+            string[] clipNames = combo.useOriginalStrikePlayback
+                ? new[] { "GojoV10_LeftJab", "GojoV10_RightStraight", "RightKick", "RightKick", "GojoV10_OriginalHook", null }
+                : new[] { null, null, "LeftKick", "RightKick", "LeftHook", null };
             for (int stage = 0; stage < clipNames.Length; stage++)
             {
                 int expectedStage = stage;

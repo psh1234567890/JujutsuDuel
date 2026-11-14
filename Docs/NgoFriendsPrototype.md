@@ -136,6 +136,11 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 11 Gojo attack playback
+
+- Use the same protocol 11 build on both PCs. The host and joining client use
+  the new original-speed Gojo strike timing and unmirrored kick and hook clips.
+
 ### Protocol 10 domain chant timing
 
 - Use the same protocol 10 build on both PCs. Gojo's 3.2-second chant ends

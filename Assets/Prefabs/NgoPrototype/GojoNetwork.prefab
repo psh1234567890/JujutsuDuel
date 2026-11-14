@@ -813,12 +813,14 @@ MonoBehaviour:
   empoweredPlaybackSpeed: 1
   empoweredRecoveryMultiplier: 1
   empoweredContact: 0.55
-  playbackSpeed: 1.708565
-  straightSpeedMultiplier: 0.72935694
-  jabRecoveryMultiplier: 1.4032259
-  straightRecoveryMultiplier: 2.2619052
+  playbackSpeed: 1
+  straightSpeedMultiplier: 1
+  jabRecoveryMultiplier: 1
+  straightRecoveryMultiplier: 1
+  useOriginalStrikePlayback: 1
+  hookOverride: {fileID: -203655887218126122, guid: 06a1963f4d1d4558b60c7a806c347436, type: 3}
   jabContact: 0.516129
-  straightContact: 0.38709676
+  straightContact: 0.56666667
   followupGrace: 0.2
 --- !u!114 &3081137574279927549
 MonoBehaviour:
@@ -2520,7 +2522,7 @@ MonoBehaviour:
   rightEmpoweredFist: {fileID: 6473654313342369447}
   referenceWalkSpeed: 5.5
   blendSeconds: 0.15
-  keepMovingLegs: 1
+  keepMovingLegs: 0
   correctAttackFacing: 0
   movingLegBlendSeconds: 0.1
   maxDashWalkRate: 2
