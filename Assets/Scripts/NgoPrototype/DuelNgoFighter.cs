@@ -1113,8 +1113,8 @@ namespace JujutsuDuel.NgoPrototype
             if (PurplePhase.Value != (byte)SpellState.Empty && purpleProxy == null)
                 purpleProxy = new DuelNgoOrbProxy(PurpleVisualSource, "Murasaki", Color.magenta, false);
 
-            blueProxy?.Render(AoPhase.Value, AoPosition.Value);
-            redProxy?.Render(AkaPhase.Value, AkaPosition.Value);
+            blueProxy?.Render(AoPhase.Value, AoPosition.Value, spellHands?.AoHeldAnchor, spellHands?.AoHeldScale ?? 1f);
+            redProxy?.Render(AkaPhase.Value, AkaPosition.Value, spellHands?.AkaHeldAnchor, spellHands?.AkaHeldScale ?? 1f);
             purpleProxy?.Render(PurplePhase.Value, PurplePosition.Value);
         }
 

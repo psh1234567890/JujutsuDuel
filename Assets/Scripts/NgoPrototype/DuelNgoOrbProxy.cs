@@ -133,11 +133,12 @@ namespace JujutsuDuel.NgoPrototype
             return line;
         }
 
-        internal void Render(byte phase, Vector3 networkPosition)
+        internal void Render(byte phase, Vector3 networkPosition, Transform heldAnchor = null, float heldScale = 1f)
         {
             if (root == null) return;
             if (phase == (byte)SpellState.Empty)
             {
+                if (root.transform.parent != null) root.transform.SetParent(null, true);
                 root.SetActive(false);
                 if (pullBoundary != null) pullBoundary.enabled = false;
                 previousPhase = phase;
@@ -156,12 +157,20 @@ namespace JujutsuDuel.NgoPrototype
                 previousPhase = phase;
             }
 
-            // Smooth network snapshot quantization without changing server physics.
-            float smoothing = 1f - Mathf.Exp(-18f * Time.deltaTime);
-            if (Vector3.Distance(root.transform.position, networkPosition) > 5f)
-                root.transform.position = networkPosition;
+            bool attached = phase == (byte)SpellState.Holding && heldAnchor != null;
+            if (attached)
+            {
+                if (root.transform.parent != heldAnchor) root.transform.SetParent(heldAnchor, false);
+                root.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            }
             else
-                root.transform.position = Vector3.Lerp(root.transform.position, networkPosition, smoothing);
+            {
+                if (root.transform.parent != null) root.transform.SetParent(null, true);
+                // Smooth network snapshots from the last displayed position after release.
+                float smoothing = 1f - Mathf.Exp(-18f * Time.deltaTime);
+                root.transform.position = Vector3.Distance(root.transform.position, networkPosition) > 5f
+                    ? networkPosition : Vector3.Lerp(root.transform.position, networkPosition, smoothing);
+            }
 
             float elapsed = Time.time - phaseStartedAt;
             bool flying = phase == (byte)SpellState.Flying;
@@ -178,7 +187,7 @@ namespace JujutsuDuel.NgoPrototype
             }
 
             float pulse = 1f + Mathf.Sin(elapsed * (flying ? 32f : 18f)) * 0.035f;
-            visual.localScale = baseScale * pulse;
+            visual.localScale = baseScale * pulse * (attached ? heldScale : 1f);
 
             if (pullBoundary == null) return;
             bool field = phase == (byte)SpellState.Persistent;

@@ -56,6 +56,7 @@ namespace JujutsuDuel.Prototype
         private float attackWeight, walkWeight, straightWeight, empoweredWeight;
         private Quaternion neutralVisualRotation;
         private bool hasVisualBasis;
+        private const float V10DomainFacingYaw = -14f;
         private const float HeavyEntryBlendSeconds = 0.1f;
         private const float HeavyPullbackRightYaw = 15f;
         private bool networkPresentation;
@@ -332,8 +333,8 @@ namespace JujutsuDuel.Prototype
             }
             if ((!correctAttackFacing || ShowingDomainCast || extraStrike) && hasVisualBasis)
             {
-                AppliedFacingYaw = correctAttackFacing && extraStrike && displayStage == 5
-                    ? EmpoweredFacingYaw * attackWeight : 0f;
+                AppliedFacingYaw = domainPose != null && domainWeight > 0f ? V10DomainFacingYaw * domainWeight
+                    : correctAttackFacing && extraStrike && displayStage == 5 ? EmpoweredFacingYaw * attackWeight : 0f;
                 animator.transform.localRotation = Quaternion.AngleAxis(AppliedFacingYaw, Vector3.up) * neutralVisualRotation;
             }
             else ApplyWholeBodyFacing();

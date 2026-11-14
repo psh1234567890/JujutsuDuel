@@ -80,6 +80,7 @@ namespace JujutsuDuel.Prototype
         private readonly Quaternion[] akaFingerRest = new Quaternion[12], akaFingerRaw = new Quaternion[12];
         private readonly Vector3[] akaFingerCurlAxes = new Vector3[12];
         private bool akaFingersPosed;
+        private GojoV10SpellHand aoV10Hand, akaV10Hand;
         private LineRenderer akaCharge;
         private float akaElapsed, akaWeight, akaStartWeight;
         private Vector3 akaOffset, akaStartOffset, akaChestEuler, akaStartChest;
@@ -114,6 +115,13 @@ namespace JujutsuDuel.Prototype
         private bool HoldsAka => networkPresentation ? networkAka : aka.State == SpellState.Holding;
         private bool UsesAkaPreparation => aka != null && aka.PreparationSeconds > 0f;
         private float AkaCreateSeconds => UsesAkaPreparation ? aka.PreparationSeconds : akaCreateSeconds;
+        internal float AoHeldScale => aoV10Hand != null ? heldIngredientScale * .8f : heldIngredientScale;
+        internal float AkaHeldScale => akaV10Hand != null && UsesAkaPreparation
+            ? heldIngredientScale * (AkaPhase == AkaCastPhase.Creating
+                ? Mathf.Lerp(.18f, .55f, Mathf.Clamp01(akaElapsed / AkaCreateSeconds)) : .55f)
+            : heldIngredientScale;
+        internal Transform AoHeldAnchor => aoV10Hand != null ? aoSocket : null;
+        internal Transform AkaHeldAnchor => akaV10Hand != null && UsesAkaPreparation ? akaSocket : null;
         public int LastUpdatedFrame { get; private set; }
 
         internal void UseNetworkPresentation() => networkPresentation = true;
@@ -178,6 +186,11 @@ namespace JujutsuDuel.Prototype
                 enabled = false;
                 return;
             }
+            if (animator.transform.Find("Gojo_Rodin_Rig/mixamorig:Hips") != null)
+            {
+                aoV10Hand = GojoV10SpellHand.Bind(leftHand, false);
+                akaV10Hand = GojoV10SpellHand.Bind(rightHand, true);
+            }
             UpdateSockets();
             HideAim();
             var middle = animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
@@ -203,7 +216,7 @@ namespace JujutsuDuel.Prototype
                 if (hasAkaPalmBasis)
                 {
                     akaPalmBasis = Quaternion.Inverse(rightHand.rotation) * Quaternion.LookRotation(fingers, palm);
-                    CacheAkaFingers(fingers, palm);
+                    if (akaV10Hand == null) CacheAkaFingers(fingers, palm);
                 }
             }
         }
@@ -601,6 +614,8 @@ namespace JujutsuDuel.Prototype
             {
                 // The motion graph has already sampled the current fingers this frame.
                 akaFingersPosed = false;
+                aoV10Hand?.BeginFrame();
+                akaV10Hand?.BeginFrame();
                 ResetAkaCast();
                 UpdateAkaCharge();
                 UpdateSockets();
@@ -628,6 +643,8 @@ namespace JujutsuDuel.Prototype
                 // GojoTwoHitMotion sampled the raw animation earlier this same LateUpdate.
                 // Never add our previous result to itself and never alter an accepted punch.
                 poseApplied = false;
+                aoV10Hand?.BeginFrame();
+                akaV10Hand?.BeginFrame();
                 bool punching = networkPresentation ? motion.IsNetworkStriking : punch != null && punch.IsAttacking;
                 AdvanceMurasakiCast(punching);
                 bool fusionPose = animateMurasakiCast && MurasakiPhase != MurasakiCastPhase.Neutral;
@@ -668,18 +685,30 @@ namespace JujutsuDuel.Prototype
                 ApplyArm(rightUpper, rightLower, rightHand, rightOffset, 1f, rightWeight);
                 if (aoPose && hasAoPalmBasis)
                 {
-                    // Orient the wrist, not the fingers or the mesh. Existing rig only.
-                    Quaternion palmUp = Quaternion.LookRotation(actor.forward + actor.up * 0.12f, actor.up);
-                    leftHand.rotation = Quaternion.Slerp(leftHand.rotation, palmUp * Quaternion.Inverse(aoPalmBasis), aoWeight);
+                    Vector3 fingers = actor.forward + actor.up * .12f;
+                    Quaternion wrist = aoV10Hand?.WristRotation(fingers, actor.up)
+                        ?? (Quaternion.LookRotation(fingers, actor.up) * Quaternion.Inverse(aoPalmBasis));
+                    leftHand.rotation = Quaternion.Slerp(leftHand.rotation, wrist, aoWeight);
+                    aoV10Hand?.Apply(aoWeight, 0f);
                 }
                 if (akaPose && hasAkaPalmBasis)
                 {
                     bool release = AkaPhase == AkaCastPhase.Releasing || AkaPhase == AkaCastPhase.Recovering;
                     Vector3 direction = release || !UsesAkaPreparation ? actor.forward : actor.up;
-                    Quaternion aimedHand = Quaternion.LookRotation(direction, -actor.right);
-                    rightHand.rotation = Quaternion.Slerp(rightHand.rotation,
-                        aimedHand * Quaternion.Inverse(akaPalmBasis), akaWeight);
-                    if (UsesAkaPreparation) ApplyAkaFingers(release);
+                    Quaternion wrist = akaV10Hand?.WristRotation(direction, -actor.right)
+                        ?? (Quaternion.LookRotation(direction, -actor.right) * Quaternion.Inverse(akaPalmBasis));
+                    rightHand.rotation = Quaternion.Slerp(rightHand.rotation, wrist, akaWeight);
+                    if (UsesAkaPreparation)
+                    {
+                        if (akaV10Hand != null)
+                        {
+                            float extend = AkaPhase == AkaCastPhase.Releasing
+                                ? Mathf.SmoothStep(0f, 1f, akaElapsed / akaReleaseSeconds)
+                                : release ? 1f : 0f;
+                            akaV10Hand.Apply(akaWeight, extend);
+                        }
+                        else ApplyAkaFingers(release);
+                    }
                 }
                 else akaFingersPosed = false;
                 if (fusionPose && hasAoPalmBasis && hasAkaPalmBasis)
@@ -710,8 +739,8 @@ namespace JujutsuDuel.Prototype
             DrawAim(aoAim, ao.ActiveOrb, left && !fusion);
             DrawAim(akaAim, aka.ActiveOrb, right && !fusion);
             DrawAim(fusionAim, murasaki.ActiveOrb, fusion);
-            UpdateVisual(ref blueVisual, ao.ActiveOrb, left && !fusion, heldIngredientScale);
-            UpdateVisual(ref redVisual, aka.ActiveOrb, right && !fusion, heldIngredientScale);
+            UpdateVisual(ref blueVisual, ao.ActiveOrb, left && !fusion, AoHeldScale);
+            UpdateVisual(ref redVisual, aka.ActiveOrb, right && !fusion, AkaHeldScale);
             float fusionScale = animateMurasakiCast && MurasakiPhase == MurasakiCastPhase.Fusing
                 ? heldFusionScale * Mathf.Lerp(0.45f, 1f, Mathf.SmoothStep(0f, 1f, murasakiElapsed / Mathf.Max(0.01f, murasakiFuseSeconds)))
                 : heldFusionScale;
@@ -775,9 +804,19 @@ namespace JujutsuDuel.Prototype
             Vector3 offset = actor.right * orbOffset.x + actor.up * orbOffset.y + actor.forward * orbOffset.z;
             aoSocket.position = leftHand.position + offset;
             akaSocket.position = rightHand.position + offset;
-            if (UsesAkaPreparation && akaFingerBones[2] != null && HoldsAka && akaFingerBones[1] != null)
-                akaSocket.position = akaFingerBones[2].position
-                    + (akaFingerBones[2].position - akaFingerBones[1].position).normalized * 0.12f;
+            const float IngredientVisualRadius = .24f;
+            if (aoV10Hand != null && HoldsAo && aoWeight > 0f)
+                aoSocket.position = Vector3.Lerp(aoSocket.position,
+                    aoV10Hand.CupCenter(IngredientVisualRadius * AoHeldScale), aoWeight);
+            if (UsesAkaPreparation && HoldsAka)
+            {
+                if (akaV10Hand != null && akaWeight > 0f)
+                    akaSocket.position = Vector3.Lerp(akaSocket.position,
+                        akaV10Hand.IndexOrbCenter(IngredientVisualRadius * AkaHeldScale), akaWeight);
+                else if (akaFingerBones[2] != null && akaFingerBones[1] != null)
+                    akaSocket.position = akaFingerBones[2].position
+                        + (akaFingerBones[2].position - akaFingerBones[1].position).normalized * .12f;
+            }
             fusionSocket.position = (leftHand.position + rightHand.position) * 0.5f
                 + actor.forward * fusionForwardOffset + actor.up * orbOffset.y;
             Quaternion rotation = Quaternion.LookRotation(actor.forward, actor.up);
@@ -789,7 +828,8 @@ namespace JujutsuDuel.Prototype
             if (line == null) return;
             line.enabled = holding && orb != null && orb.IsAvailable && !orb.IsLaunched;
             if (!line.enabled) return;
-            float radius = orb == murasaki.ActiveOrb ? 0.40f * heldFusionScale : 0.26f * heldIngredientScale;
+            float radius = orb == murasaki.ActiveOrb ? 0.40f * heldFusionScale
+                : 0.26f * (orb == ao.ActiveOrb ? AoHeldScale : AkaHeldScale);
             Camera view = aimInput != null ? aimInput.SpatialAimView : null;
             if (view != null)
             {
@@ -914,6 +954,8 @@ namespace JujutsuDuel.Prototype
                 murasaki.Launched -= OnMurasakiLaunched;
             }
             RestorePose();
+            aoV10Hand?.Restore();
+            akaV10Hand?.Restore();
             RestoreAkaFingers();
             if (akaCharge != null) akaCharge.enabled = false;
             ResetAoCast();
