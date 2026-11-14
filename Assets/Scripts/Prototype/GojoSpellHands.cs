@@ -599,7 +599,8 @@ namespace JujutsuDuel.Prototype
             if (leftHand == null || rightHand == null) return;
             if (motion.ShowingDomainCast)
             {
-                RestoreAkaFingers();
+                // The motion graph has already sampled the current fingers this frame.
+                akaFingersPosed = false;
                 ResetAkaCast();
                 UpdateAkaCharge();
                 UpdateSockets();
@@ -680,7 +681,7 @@ namespace JujutsuDuel.Prototype
                         aimedHand * Quaternion.Inverse(akaPalmBasis), akaWeight);
                     if (UsesAkaPreparation) ApplyAkaFingers(release);
                 }
-                else RestoreAkaFingers();
+                else akaFingersPosed = false;
                 if (fusionPose && hasAoPalmBasis && hasAkaPalmBasis)
                 {
                     // Blend from the actual previous wrist pose; a held ingredient

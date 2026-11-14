@@ -243,7 +243,8 @@ namespace JujutsuDuel.Diagnostics
             Check("early right-click infusion charges once", flash.TryFocus() && !flash.TimingMatched
                 && !flash.TryFocus() && energy.CurrentEnergy == energyBefore - 2);
             string[] clipNames = combo.useOriginalStrikePlayback
-                ? new[] { "GojoV10_LeftJab", "GojoV10_RightStraight", "RightKick", "RightKick", "GojoV10_OriginalHook", null }
+                ? new[] { "GojoV10_MixamoJab", "GojoV10_MixamoRightPunch", "GojoV10_MixamoLeftKick",
+                    "GojoV10_MixamoRightKick", "GojoV10_MixamoUppercut", "GojoV10_MixamoCross" }
                 : new[] { null, null, "LeftKick", "RightKick", "LeftHook", null };
             for (int stage = 0; stage < clipNames.Length; stage++)
             {
@@ -254,6 +255,10 @@ namespace JujutsuDuel.Diagnostics
                     && (clipNames[stage] == null || combo.CurrentClip.name == clipNames[stage]);
                 Check("combo stage " + (stage + 1), valid);
                 if (!valid) yield break;
+                if (combo.useOriginalStrikePlayback)
+                    Check("original speed and full duration for combo stage " + (stage + 1),
+                        combo.ActivePlaybackSpeed == 1f && combo.ActiveRecoverySpeed == 1f
+                        && Mathf.Abs(punch.WindupDuration + punch.RecoveryDuration - combo.CurrentClip.length) < 0.0001f);
                 if (stage == clipNames.Length - 1) break;
                 yield return new WaitUntil(() => !punch.IsAttacking
                     || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= 0.16f);

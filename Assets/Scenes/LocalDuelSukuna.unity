@@ -14956,9 +14956,9 @@ MonoBehaviour:
   punch: {fileID: 147017431}
   health: {fileID: 147017426}
   life: {fileID: 147017423}
-  idleClip: {fileID: -203655887218126122, guid: 8d5ee9848d5175043b536e3cb62946b4, type: 3}
+  idleClip: {fileID: -203655887218126122, guid: aece8795563bac84fb17a10bd96d88b6, type: 3}
   walkClip: {fileID: -203655887218126122, guid: ecebcd653dc7018448bc00317d74152c, type: 3}
-  punchClip: {fileID: -203655887218126122, guid: 3cb6e81240b53e649bdc1999b4ece37a, type: 3}
+  punchClip: {fileID: -203655887218126122, guid: a17a33dc9d07e794cb692284cb80b673, type: 3}
   empoweredFistVisual: {fileID: 0}
   referenceWalkSpeed: 5.5
   blendSeconds: 0.08

@@ -805,22 +805,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d2b80d192e975443a0e9e04992ed323, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.GojoTwoHitCombo
-  jab: {fileID: -203655887218126122, guid: 3cb6e81240b53e649bdc1999b4ece37a, type: 3}
-  straight: {fileID: -203655887218126122, guid: 291fc158e37bba04aae0268ebab8c35e, type: 3}
-  empoweredPunch: {fileID: -203655887218126122, guid: 0f63463ee1b099c4ab5df3a9b08308ac, type: 3}
+  jab: {fileID: -203655887218126122, guid: a17a33dc9d07e794cb692284cb80b673, type: 3}
+  straight: {fileID: -203655887218126122, guid: 9bae2a0259a65bb4f8bdf52c24748127, type: 3}
+  empoweredPunch: {fileID: -203655887218126122, guid: 62d3a57848ee6ce45980565226298f02, type: 3}
   empoweredHook: {fileID: 0}
   hookContact: 0.55
   empoweredPlaybackSpeed: 1
   empoweredRecoveryMultiplier: 1
-  empoweredContact: 0.55
+  empoweredContact: 0.56666666
   playbackSpeed: 1
   straightSpeedMultiplier: 1
   jabRecoveryMultiplier: 1
   straightRecoveryMultiplier: 1
   useOriginalStrikePlayback: 1
-  hookOverride: {fileID: -203655887218126122, guid: 06a1963f4d1d4558b60c7a806c347436, type: 3}
+  leftKickOverride: {fileID: -203655887218126122, guid: aea15e4746164384cb6cb905557f6ef9, type: 3}
+  rightKickOverride: {fileID: -203655887218126122, guid: 07cf3533dfcfada4998d3031342f1c71, type: 3}
+  hookOverride: {fileID: -203655887218126122, guid: 0bed80d0a4ad87348b713953ceb0d542, type: 3}
+  kickContact: 0.37333333
+  fifthStrikeContact: 0.425
   jabContact: 0.516129
-  straightContact: 0.56666667
+  straightContact: 0.42307693
   followupGrace: 0.2
 --- !u!114 &3081137574279927549
 MonoBehaviour:
@@ -2515,7 +2519,7 @@ MonoBehaviour:
   health: {fileID: 6218518857387174351}
   life: {fileID: 3549627066090012428}
   corrections: {fileID: 7032673799157726492}
-  idle: {fileID: -203655887218126122, guid: 8d5ee9848d5175043b536e3cb62946b4, type: 3}
+  idle: {fileID: -203655887218126122, guid: aece8795563bac84fb17a10bd96d88b6, type: 3}
   walk: {fileID: -203655887218126122, guid: ecebcd653dc7018448bc00317d74152c, type: 3}
   jabController: {fileID: 9100000, guid: fc4d264e40389214187aa22b450b5cc1, type: 2}
   leftEmpoweredFist: {fileID: 277369202536976060}

@@ -27,7 +27,8 @@ namespace JujutsuDuel.Prototype
 
         internal static GojoV10FingerMotion Bind(Transform model, AnimationClip idle)
         {
-            if (idle == null || idle.name != "GojoV10_Idle") return null;
+            const string LegacyIdle = "GojoV10_Idle";
+            if (idle == null || (idle.name != LegacyIdle && idle.name != "GojoV10_MixamoIdle")) return null;
             var hips = model.Find("Gojo_Rodin_Rig/mixamorig:Hips");
             if (hips == null) return null;
             if (clips == null)
@@ -41,7 +42,7 @@ namespace JujutsuDuel.Prototype
                 hierarchy[bone.name] = bone;
 
             var fingers = new Transform[FingerCount];
-            var names = clips[idle.name].Bones;
+            var names = clips[LegacyIdle].Bones;
             for (int index = 0; index < FingerCount; index++)
                 if (!hierarchy.TryGetValue(names[index], out fingers[index])) return null;
             return new GojoV10FingerMotion(fingers);

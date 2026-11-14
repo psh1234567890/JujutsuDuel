@@ -136,10 +136,9 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
-### Protocol 11 Gojo attack playback
+### Protocol 12 Gojo Mixamo combo
 
-- Use the same protocol 11 build on both PCs. The host and joining client use
-  the new original-speed Gojo strike timing and unmirrored kick and hook clips.
+- Use the same protocol 12 build on both PCs. Gojo plays the full Mixamo takes at original speed: left jab, right punch, left roundhouse, right roundhouse, uppercut, cross punch. Both peers sample the V10 source bones.
 
 ### Protocol 10 domain chant timing
 

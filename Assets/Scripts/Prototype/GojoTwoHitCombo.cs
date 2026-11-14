@@ -12,7 +12,10 @@ namespace JujutsuDuel.Prototype
         public AnimationClip empoweredPunch;
         public AnimationClip empoweredHook;
         public bool useOriginalStrikePlayback;
+        public AnimationClip leftKickOverride, rightKickOverride;
         public AnimationClip hookOverride;
+        [Range(0.05f, 0.95f)] public float kickContact = 0.44f;
+        [Range(0.05f, 0.95f)] public float fifthStrikeContact = 0.38f;
         [Range(0.05f, 0.95f)] public float hookContact = 0.55f;
         [Min(0.1f)] public float empoweredPlaybackSpeed = 1f;
         [Min(0.1f)] public float empoweredRecoveryMultiplier = 1f;
@@ -63,7 +66,7 @@ namespace JujutsuDuel.Prototype
             }
         }
         public AnimationClip CurrentClip => Stage >= 0 && activeClip != null ? activeClip : Stage == 1 ? straight : jab;
-        internal bool SixHitEnabled => leftKick != null && rightKick != null && leftHook != null && empoweredPunch != null;
+        internal bool SixHitEnabled => DuelClip(2) != null && DuelClip(3) != null && DuelClip(4) != null && empoweredPunch != null;
         private int LastStage => SixHitEnabled ? DuelStrikeDamage.Length - 1 : 1;
         private bool CanAct => isActiveAndEnabled && punch != null && punch.isActiveAndEnabled
             && health != null && !health.IsDefeated && !health.IsDamageStopped && !health.ActionsLocked
@@ -94,8 +97,8 @@ namespace JujutsuDuel.Prototype
         {
             0 => jab,
             1 => straight,
-            2 => useOriginalStrikePlayback ? rightKick : leftKick,
-            3 => rightKick,
+            2 => leftKickOverride != null ? leftKickOverride : leftKick,
+            3 => rightKickOverride != null ? rightKickOverride : rightKick,
             4 => hookOverride != null ? hookOverride : leftHook,
             5 => empoweredPunch,
             _ => null
@@ -105,8 +108,8 @@ namespace JujutsuDuel.Prototype
         {
             0 => jabContact,
             1 => straightContact,
-            2 or 3 => 0.44f,
-            4 => 0.38f,
+            2 or 3 => kickContact,
+            4 => fifthStrikeContact,
             _ => empoweredContact
         };
 
