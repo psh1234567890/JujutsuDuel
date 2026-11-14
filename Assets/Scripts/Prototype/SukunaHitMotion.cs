@@ -16,6 +16,8 @@ namespace JujutsuDuel.Prototype
         private float startedAt;
 
         public AnimationClip ActiveClip { get; private set; }
+        internal float ActiveTime { get; private set; }
+        internal float ActiveWeight { get; private set; }
 
         internal void Bind(PlayableGraph graph, AnimationPlayableOutput output, Health source)
         {
@@ -71,10 +73,12 @@ namespace JujutsuDuel.Prototype
                 else
                 {
                     ActiveClip = clip;
+                    ActiveTime = elapsed;
                     playable.SetTime(elapsed);
                     weight = Mathf.Min(Mathf.Clamp01(elapsed / 0.05f), Mathf.Clamp01((clip.length - elapsed) / 0.15f));
                 }
             }
+            ActiveWeight = weight;
             mixer.SetInputWeight(0, 1f - weight);
             for (int i = 0; i < reactions.Length; i++)
                 mixer.SetInputWeight(i + 1, i == index ? weight : 0f);
@@ -87,6 +91,7 @@ namespace JujutsuDuel.Prototype
             mixer = default;
             index = -1;
             ActiveClip = null;
+            ActiveTime = ActiveWeight = 0f;
         }
     }
 }

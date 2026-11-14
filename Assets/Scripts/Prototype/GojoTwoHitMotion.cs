@@ -42,6 +42,7 @@ namespace JujutsuDuel.Prototype
         private const int FirstDuelStrikeInput = 7;
         private readonly AnimationClipPlayable[] duelStrikes = new AnimationClipPlayable[4];
         private SukunaHitMotion hitMotion;
+        private GojoV10FingerMotion fingerMotion;
         private AnimationClipPlayable movingLegPlayable;
         private AnimationLayerMixerPlayable legMixer;
         private AvatarMask movingLegMask;
@@ -213,6 +214,9 @@ namespace JujutsuDuel.Prototype
             graph.Play();
             graph.Evaluate(0f);
             if (correctAttackFacing) CalibrateWholeBodyFacing();
+            fingerMotion = GojoV10FingerMotion.Bind(animator.transform, idle);
+            fingerMotion?.Add(idle, 0f, 1f);
+            fingerMotion?.Apply();
         }
 
         private AnimationClipPlayable AddClip(AnimationClip clip, int input)
@@ -330,6 +334,15 @@ namespace JujutsuDuel.Prototype
             else ApplyWholeBodyFacing();
             hitMotion?.Sample(networkPresentation ? attacking : combo.Punch.IsAttacking);
             EvaluatePose();
+            if (fingerMotion != null)
+            {
+                float baseWeight = 1f - (hitMotion?.ActiveWeight ?? 0f);
+                fingerMotion.Add(idle, (float)idlePlayable.GetTime(), mixer.GetInputWeight(0) * baseWeight);
+                fingerMotion.Add(combo.jab, SourceTime, mixer.GetInputWeight(2) * baseWeight);
+                fingerMotion.Add(combo.straight, (float)straightPlayable.GetTime(), mixer.GetInputWeight(3) * baseWeight);
+                fingerMotion.Add(hitMotion?.ActiveClip, hitMotion?.ActiveTime ?? 0f, 1f - baseWeight);
+                fingerMotion.Apply();
+            }
             if (domainPose != null && domainWeight > 0f)
                 domainPose.Apply(domainProgress, domainWeight);
             if (combo.SixHitEnabled)
