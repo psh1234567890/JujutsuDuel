@@ -12,6 +12,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0f)] private float cooldown = 5f;
 
         private Health health;
+        private DuelDefenseVisual visual;
         private bool active;
         private float nextActivationAt;
 
@@ -105,10 +106,11 @@ namespace JujutsuDuel.Prototype
 
         internal void ShowIndicator(bool visible)
         {
-            if (indicator != null)
-            {
-                indicator.enabled = visible;
-            }
+            if (indicator != null) indicator.enabled = false;
+            if (visible && visual == null) visual = DuelDefenseVisual.CreateInfinity(transform);
+            visual?.SetVisible(visible);
         }
+
+        private void OnDestroy() => visual?.Dispose();
     }
 }

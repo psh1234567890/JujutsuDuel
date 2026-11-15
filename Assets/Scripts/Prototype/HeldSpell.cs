@@ -21,7 +21,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private MurasakiSpell fusionSpell;
 
         private SpellOrb orb;
-        internal const float AkaFireDelay = 1f;
+        internal const float AkaFireDelay = .5f;
         private const float MinimumRange = 4f;
         private const float RangeStep = 2f;
         private float selectedRange = 12f;

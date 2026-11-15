@@ -155,6 +155,7 @@ namespace JujutsuDuel.Diagnostics
                 OwnFighter.EnergyPoints.Value == (host ? 4000 : 1000))) yield break;
 
             gojo = host ? OtherFighter : OwnFighter;
+            sukuna = host ? OwnFighter : OtherFighter;
             if (!host) yield return Tap(keyboard, Key.Q);
             yield return Until(() => gojo.AoPhase.Value == (byte)SpellState.Holding);
             yield return Until(() => gojo.transform.Find("Gojo spell chant") != null);
@@ -184,14 +185,32 @@ namespace JujutsuDuel.Diagnostics
             var gojoHands = gojo.GetComponentInChildren<GojoSpellHands>();
             float releaseRequestedAt = Time.time;
             if (!host) yield return Tap(keyboard, Key.E);
-            yield return new WaitForSeconds(.50f);
+            yield return new WaitForSeconds(HeldSpell.AkaFireDelay * .5f);
             if (!Check("Aka points before releasing the held orb on both peers",
                 gojo.AkaPhase.Value == (byte)SpellState.Holding
                 && gojoHands != null && gojoHands.AkaPhase == AkaCastPhase.Aiming)) yield break;
             yield return Until(() => gojo.AkaPhase.Value == (byte)SpellState.Flying);
-            if (!Check("remote Aka automatically launches one second after release input",
+            if (!Check("remote Aka automatically launches half a second after release input",
                 gojo.AkaPhase.Value == (byte)SpellState.Flying
                 && Mathf.Abs(Time.time - releaseRequestedAt - HeldSpell.AkaFireDelay) < .2f)) yield break;
+
+            yield return Tap(keyboard, Key.C);
+            yield return Until(() => gojo.Defending && sukuna.Defending);
+            yield return null;
+            var membrane = gojo.transform.Find("Infinity membrane")?.GetComponent<Renderer>();
+            var sukunaAnimator = sukuna.GetComponentInChildren<GojoTwoHitMotion>().animator;
+            var leftAura = sukunaAnimator.GetBoneTransform(HumanBodyBones.LeftHand)
+                .Find("Left hand cursed energy")?.GetComponent<Renderer>();
+            var rightAura = sukunaAnimator.GetBoneTransform(HumanBodyBones.RightHand)
+                .Find("Right hand cursed energy")?.GetComponent<Renderer>();
+            if (!Check("both defense effects appear on this peer", gojo.Defending && sukuna.Defending
+                && membrane != null && membrane.enabled && leftAura != null && leftAura.enabled
+                && rightAura != null && rightAura.enabled)) yield break;
+            yield return Tap(keyboard, Key.C);
+            yield return Until(() => !gojo.Defending && !sukuna.Defending);
+            yield return null;
+            if (!Check("both defense effects hide on this peer", !gojo.Defending && !sukuna.Defending
+                && !membrane.enabled && !leftAura.enabled && !rightAura.enabled)) yield break;
             Debug.Log("[NGO Combat] PASS complete");
         }
 

@@ -14,6 +14,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.01f)] private float contactRange = 1.8f;
 
         private Health health;
+        private DuelDefenseVisual visual;
         private bool active;
         private double paidUntil;
 
@@ -128,10 +129,11 @@ namespace JujutsuDuel.Prototype
 
         internal void ShowIndicator(bool visible)
         {
-            if (indicator != null)
-            {
-                indicator.enabled = visible;
-            }
+            if (indicator != null) indicator.enabled = false;
+            if (visible && visual == null) visual = DuelDefenseVisual.CreateAmplification(transform);
+            visual?.SetVisible(visible);
         }
+
+        private void OnDestroy() => visual?.Dispose();
     }
 }
