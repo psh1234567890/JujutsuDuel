@@ -32,7 +32,7 @@ namespace JujutsuDuel.Prototype
             head.rotation = Quaternion.Slerp(head.rotation, look * Quaternion.Inverse(headBasis), strength * .9f);
             Vector3 face = actor.InverseTransformPoint(head.position);
             // Use the current cast height on the ground or in the air, with the seal in front of the nose.
-            Vector3 apex = actor.TransformPoint(new Vector3(face.x, face.y + .068f, face.z + .235f));
+            Vector3 apex = actor.TransformPoint(new Vector3(face.x, face.y + .068f, face.z + .28f));
             left.Apply(actor, apex, strength);
             right.Apply(actor, apex, strength);
         }
@@ -44,7 +44,7 @@ namespace JujutsuDuel.Prototype
             // folded fingers most of the bend is at the middle knuckle.
             private static readonly Vector3[] Flexion =
             {
-                new(22f, 43f, 81f), // Thumb beside the index
+                new(34f, 56f, 83f), // Thumb folds in beneath the index
                 new(37f, 126f, 151f),
                 new(1f, 6f, 19f),
                 new(2f, 7f, 20f),
@@ -52,7 +52,7 @@ namespace JujutsuDuel.Prototype
             };
             private static readonly Vector3[] Spread =
             {
-                new(25f, 19f, 6f), new(9f, 7f, 5f), new(0f, 0f, 0f),
+                new(17f, 12f, 8f), new(9f, 7f, 5f), new(0f, 0f, 0f),
                 new(8f, 9f, 9f), new(-9f, -8f, -6f)
             };
 
@@ -61,7 +61,7 @@ namespace JujutsuDuel.Prototype
             private readonly Quaternion[] pose = new Quaternion[15];
             private readonly Quaternion palmBasis;
             private readonly Vector3 middleTip;
-            private readonly Vector3 shoulderCapAxis;
+            private readonly Vector3 shoulderCapAxis, forearmPalmAxis;
             private readonly float side;
 
             internal Hand(Transform actor, Animator animator, bool right)
@@ -80,6 +80,7 @@ namespace JujutsuDuel.Prototype
                 Vector3 across = Vector3.ProjectOnPlane(joints[3].position - joints[12].position, along).normalized;
                 Vector3 palm = -side * Vector3.Cross(along, across);
                 palmBasis = Quaternion.Inverse(wrist.rotation) * Quaternion.LookRotation(along, palm);
+                forearmPalmAxis = forearm.InverseTransformDirection(palm);
 
                 for (int finger = 0; finger < Flexion.Length; finger++)
                 {
@@ -112,12 +113,12 @@ namespace JujutsuDuel.Prototype
             {
                 Quaternion upperRaw = upper.localRotation, forearmRaw = forearm.localRotation;
                 Quaternion wristRaw = wrist.localRotation;
-                Vector3 raised = actor.up - actor.right * (side * .40f) - actor.forward * .08f;
+                Vector3 raised = actor.up - actor.right * (side * .54f) + actor.forward * .26f;
                 Vector3 inward = -actor.right * side - actor.forward * .14f;
                 Quaternion wristPose = Quaternion.LookRotation(raised, inward) * Quaternion.Inverse(palmBasis);
                 Vector3 wristTarget = apex + actor.right * (side * .004f)
                     - wristPose * Vector3.Scale(middleTip, wrist.lossyScale);
-                Vector3 elbowHint = upper.position + actor.right * (side * .25f) - actor.up * .38f;
+                Vector3 elbowHint = upper.position + actor.right * (side * .18f) - actor.up * .40f - actor.forward * .035f;
                 GojoSpellHands.SolveArm(upper, forearm, wrist, wristTarget, elbowHint);
                 // Aim the deltoid cap consistently on both sides. The elbow solver
                 // sets the arm direction and otherwise inherits twist from the idle pose.
@@ -128,6 +129,13 @@ namespace JujutsuDuel.Prototype
                 Quaternion forearmWorld = forearm.rotation;
                 upper.rotation = Quaternion.AngleAxis(twist, axis) * upper.rotation;
                 forearm.rotation = forearmWorld;
+                // Let the forearm turn with the palm so twist is shared across
+                // the forearm and wrist instead of pinching the back of the hand.
+                Vector3 forearmAxis = (wrist.position - forearm.position).normalized;
+                Vector3 openPalm = wristPose * (palmBasis * Vector3.up);
+                float roll = Vector3.SignedAngle(Vector3.ProjectOnPlane(forearm.TransformDirection(forearmPalmAxis), forearmAxis),
+                    Vector3.ProjectOnPlane(openPalm, forearmAxis), forearmAxis);
+                forearm.rotation = Quaternion.AngleAxis(roll * .54f, forearmAxis) * forearm.rotation;
                 wrist.rotation = wristPose;
                 upper.localRotation = Quaternion.Slerp(upperRaw, upper.localRotation, weight);
                 forearm.localRotation = Quaternion.Slerp(forearmRaw, forearm.localRotation, weight);
