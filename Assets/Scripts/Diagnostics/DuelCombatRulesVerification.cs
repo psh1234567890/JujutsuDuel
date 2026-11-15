@@ -119,15 +119,17 @@ namespace JujutsuDuel.Diagnostics
             float castStarted = Time.time;
             Check("Gojo starts chanting without charging energy", voidDomain.TryExpand()
                 && Energy(gojo).CurrentEnergy == 1000 && Energy(sukuna).CurrentEnergy == 4000);
-            yield return new WaitForSeconds(DuelDomain.GojoChantSeconds - .2f);
+            float countercastAt = castStarted + voidDomain.CastSeconds - shrine.CastSeconds + .06f;
+            yield return new WaitUntil(() => Time.time >= countercastAt);
+            Check("Sukuna can start a countercast", shrine.TryExpand());
+            yield return new WaitUntil(() => Time.time >= castStarted + DuelDomain.GojoChantSeconds - .2f);
             Check("the barrier stays closed until the chant ends", voidDomain.IsCasting && !voidDomain.IsActive
                 && voidDomain.BarrierGrowth(voidDomain.CastProgress) == 0f);
-            Check("Sukuna can start a countercast", shrine.TryExpand());
             yield return new WaitUntil(() => Time.time >= castStarted + DuelDomain.GojoChantSeconds + .6f);
             float growth = voidDomain.BarrierGrowth(voidDomain.CastProgress);
             Check("the barrier expands for 1.2 seconds before sure hits begin", voidDomain.IsCasting && !voidDomain.IsActive
                 && growth > .4f && growth < .7f && !sukuna.DomainEffectLocked && Energy(gojo).CurrentEnergy == 1000);
-            yield return new WaitForSeconds(shrine.CastSeconds);
+            yield return new WaitUntil(() => Time.time >= countercastAt + shrine.CastSeconds + .08f);
             Check("overlap cancels both sure hits on completion", shrine.IsActive && voidDomain.IsActive
                 && gojo.CurrentHealth == 1000 && !sukuna.ActionsLocked
                 && Energy(gojo).CurrentEnergy == 950 && Energy(sukuna).CurrentEnergy == 3800);
@@ -155,7 +157,7 @@ namespace JujutsuDuel.Diagnostics
             Check("B repairs technique burnout at five seconds of healing cost", sukunaRecovery.TryRepair()
                 && !sukunaRecovery.IsBurnedOut && Energy(sukuna).CurrentEnergy == 3740);
             Check("repaired Sukuna can cast again", shrine.TryExpand());
-            yield return new WaitForSeconds(1.7f);
+            yield return new WaitForSeconds(shrine.CastSeconds + .1f);
             Time.timeScale = 4f;
             float collapseBy = Time.time + 12.2f;
             yield return new WaitUntil(() => !voidDomain.IsActive || Time.time > collapseBy);

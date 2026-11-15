@@ -26,15 +26,16 @@ namespace JujutsuDuel.Prototype
         private const float SlashInterval = 0.125f;
         private const float GojoOpeningSeconds = 0.77f;
         internal const float GojoBarrierSeconds = 1.2f;
-        private const float ShrineCastSeconds = 1.6f;
+        private const float ShrineMotionSeconds = 1.6f;
         private const float ShrineExpansionSeconds = 0.4f;
+        private const float ShrineAudioLead = .05f;
         internal const double ShrineMusicDelay = 1d;
         private const float CounterCastGrace = 0.3f;
         private const float BarrierMaximum = 240f;
         private const float BarrierDamagePerSecond = 20f;
         private const int ShrineCollapseDamage = 750;
         private static readonly HashSet<DuelDomain> activeDomains = new HashSet<DuelDomain>();
-        private static AudioClip gojoVoice;
+        private static AudioClip gojoVoice, shrineVoice;
         private static AudioClip GojoVoice
         {
             get
@@ -44,6 +45,14 @@ namespace JujutsuDuel.Prototype
             }
         }
         internal static float GojoChantSeconds => GojoVoice?.length ?? 3.2f;
+        private static AudioClip ShrineVoice
+        {
+            get
+            {
+                if (shrineVoice == null) shrineVoice = Resources.Load<AudioClip>("DuelCombat/SukunaShrineVoice");
+                return shrineVoice;
+            }
+        }
         private LocalDuelNavigation navigation;
         private CursedEnergy energy;
         private MahoragaSummon opposingSummon;
@@ -68,15 +77,16 @@ namespace JujutsuDuel.Prototype
 
         public bool IsActive => field != null;
         internal bool IsCasting => completesAt > 0f;
-        internal float CastSeconds => HasClosedBarrier ? GojoChantSeconds + GojoBarrierSeconds : ShrineCastSeconds;
+        internal float CastSeconds => HasClosedBarrier ? GojoChantSeconds + GojoBarrierSeconds
+            : Mathf.Max(ShrineMotionSeconds, (ShrineVoice?.length ?? 0f) + ShrineAudioLead + ShrineExpansionSeconds);
         private float ExpansionSeconds => HasClosedBarrier ? GojoBarrierSeconds : ShrineExpansionSeconds;
         internal float CastProgress => IsCasting ? Mathf.Clamp01(1f - (completesAt - Time.time) / CastSeconds) : 0f;
         internal float BarrierGrowth(float castProgress) =>
             Mathf.Clamp01(1f - (1f - castProgress) * CastSeconds / ExpansionSeconds);
         internal float CastMotionProgress(float castProgress)
         {
-            if (!HasClosedBarrier) return castProgress;
             float elapsed = castProgress * CastSeconds;
+            if (!HasClosedBarrier) return Mathf.Clamp01(elapsed / ShrineMotionSeconds);
             // Hold the authored hand sign through the chant and lower it as the barrier opens.
             return elapsed < GojoChantSeconds
                 ? 0.5f * Mathf.Clamp01(elapsed / GojoOpeningSeconds)
@@ -247,7 +257,7 @@ namespace JujutsuDuel.Prototype
             if (castVoice == null)
             {
                 castVoice = CreateCastAudio(HasClosedBarrier ? "Unlimited Void chant" : "Malevolent Shrine chant",
-                    HasClosedBarrier ? GojoVoice : Resources.Load<AudioClip>("DuelCombat/SukunaShrineVoice"));
+                    HasClosedBarrier ? GojoVoice : ShrineVoice);
                 if (castVoice == null) return;
                 castVoice.spatialBlend = 1f;
                 castVoice.volume = .8f;
@@ -271,7 +281,7 @@ namespace JujutsuDuel.Prototype
         private void ScheduleShrineAudio(float elapsed)
         {
             // Schedule both cues on the same audio clock so the silence lasts exactly one second.
-            double start = AudioSettings.dspTime + .05d;
+            double start = AudioSettings.dspTime + ShrineAudioLead;
             if (elapsed < castVoice.clip.length)
             {
                 castVoice.Stop();

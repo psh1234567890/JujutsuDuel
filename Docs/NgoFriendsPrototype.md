@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 17 Sukuna domain chant
+
+- Use protocol 17 on both PCs. The Shrine cast plays Sukuna's two Japanese lines while he holds the seal. Its music starts one second after the full chant.
+
 ### Protocol 16 Aka release and Gojo domain timing
 
 - Use protocol 16 on both PCs. The host fires Aka one second after accepting the release input. Gojo's new chant determines the start of barrier expansion, and Gojo and Sukuna have shorter kick recovery.
