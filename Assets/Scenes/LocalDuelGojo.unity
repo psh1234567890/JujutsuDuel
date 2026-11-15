@@ -1404,8 +1404,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 14687bb72760a994093b816db20bfa07, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.DummyHitReaction
-  visual: {fileID: 1390259052}
-  bodyRenderer: {fileID: 1390259049}
+  visual: {fileID: 1612907964}
+  bodyRenderer: {fileID: 1612907963}
   reactionDuration: 0.22
   recoilDistance: 0.16
 --- !u!114 &147017425
@@ -1512,8 +1512,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.PunchAttack
   fist: {fileID: 122646277}
-  windup: 0.12
-  recovery: 0.3
+  windup: 0.56666666
+  recovery: 0.46666676
   hitCenter: {x: 0, y: 1.1, z: 0.95}
   hitRadius: 0.55
   damage: 20
@@ -1616,7 +1616,7 @@ Transform:
   - {fileID: 35446243}
   - {fileID: 1629817629}
   - {fileID: 2002831527}
-  - {fileID: 1390259052}
+  - {fileID: 1612907964}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &154051627
@@ -13084,149 +13084,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1373796040}
   m_CullTransparentMesh: 1
---- !u!1001 &1390259048
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 147017435}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.87211907
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.87211907
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.87211907
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.046506226
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.18796808
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -0.021252155
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -5716658921977301764, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 8eefa46a302de684e92e7eff7c51e469, type: 2}
-    - target: {fileID: 919132149155446097, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_Name
-      value: Sukuna Combat Visual
-      objectReference: {fileID: 0}
-    - target: {fileID: 5866666021909216657, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      propertyPath: m_ApplyRootMotion
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1390259053}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1390259054}
-  m_SourcePrefab: {fileID: 100100000, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
---- !u!137 &1390259049 stripped
-SkinnedMeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -5716658921977301764, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-  m_PrefabInstance: {fileID: 1390259048}
-  m_PrefabAsset: {fileID: 0}
---- !u!95 &1390259050 stripped
-Animator:
-  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-  m_PrefabInstance: {fileID: 1390259048}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &1390259051 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-  m_PrefabInstance: {fileID: 1390259048}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &1390259052 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-  m_PrefabInstance: {fileID: 1390259048}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1390259053
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1390259051}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 929e2d665944090458de5d13148910c4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.GojoMotionPresenter
-  animator: {fileID: 1390259050}
-  actor: {fileID: 147017435}
-  motor: {fileID: 147017433}
-  punch: {fileID: 147017431}
-  health: {fileID: 147017426}
-  life: {fileID: 147017423}
-  idleClip: {fileID: -203655887218126122, guid: 1b6122be6f7b59046abe5e400365bca3, type: 3}
-  walkClip: {fileID: -203655887218126122, guid: 39109003b003d4942bb9c7032df37c5b, type: 3}
-  punchClip: {fileID: -203655887218126122, guid: 056871874af51cd4eb3aa32e9fe22470, type: 3}
-  empoweredFistVisual: {fileID: 0}
-  referenceWalkSpeed: 5.5
-  blendSeconds: 0.08
-  punchWindow: {x: 0, y: 0.49944445, z: 1.0333334}
---- !u!114 &1390259054
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1390259051}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9f126761609b8684d97eb9e81de8d614, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.SukunaHitMotion
-  bodyHit: {fileID: -203655887218126122, guid: 2b6ba1c9d63d0fb47a40fe0d74d98975, type: 3}
-  headHit: {fileID: -203655887218126122, guid: 2d0972324316cab499d2569a2cb3253c, type: 3}
-  bigHeadHit: {fileID: -203655887218126122, guid: 0368871567a3a1940a4c8b63803b8425, type: 3}
 --- !u!1 &1398790843
 GameObject:
   m_ObjectHideFlags: 0
@@ -14764,6 +14621,134 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1001 &1612907962
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 147017435}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_Name
+      value: Sukuna V22 Rigged Visual
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1612907968}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1612907967}
+  m_SourcePrefab: {fileID: 100100000, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+--- !u!137 &1612907963 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -1549763063319654036, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+  m_PrefabInstance: {fileID: 1612907962}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1612907964 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+  m_PrefabInstance: {fileID: 1612907962}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1612907965 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+  m_PrefabInstance: {fileID: 1612907962}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &1612907966 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+  m_PrefabInstance: {fileID: 1612907962}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1612907967
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1612907965}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 929e2d665944090458de5d13148910c4, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.GojoMotionPresenter
+  animator: {fileID: 1612907966}
+  actor: {fileID: 147017435}
+  motor: {fileID: 147017433}
+  punch: {fileID: 147017431}
+  health: {fileID: 147017426}
+  life: {fileID: 147017423}
+  idleClip: {fileID: -203655887218126122, guid: c3d200db1ca1beb49929b1f9afdbc20c, type: 3}
+  walkClip: {fileID: -203655887218126122, guid: 39109003b003d4942bb9c7032df37c5b, type: 3}
+  punchClip: {fileID: -203655887218126122, guid: b1c9d99224513524d8c59f3b48be4c4d, type: 3}
+  empoweredFistVisual: {fileID: 0}
+  referenceWalkSpeed: 5.5
+  blendSeconds: 0.08
+  useOriginalPunchPlayback: 1
+  punchWindow: {x: 0, y: 0.49944445, z: 1.0333334}
+--- !u!114 &1612907968
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1612907965}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f126761609b8684d97eb9e81de8d614, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.SukunaHitMotion
+  bodyHit: {fileID: -203655887218126122, guid: 2b6ba1c9d63d0fb47a40fe0d74d98975, type: 3}
+  headHit: {fileID: -203655887218126122, guid: 2d0972324316cab499d2569a2cb3253c, type: 3}
+  bigHeadHit: {fileID: -203655887218126122, guid: 0368871567a3a1940a4c8b63803b8425, type: 3}
 --- !u!1 &1621047881
 GameObject:
   m_ObjectHideFlags: 0

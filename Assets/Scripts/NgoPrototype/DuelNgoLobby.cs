@@ -89,7 +89,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 12;
+            manager.NetworkConfig.ProtocolVersion = 13;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;

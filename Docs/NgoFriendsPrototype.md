@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 13 Sukuna V22
+
+- Use the same protocol 13 build on both PCs. Sukuna uses the V22 body and the full original-speed Mixamo combo. The left roundhouse comes before the right roundhouse.
+
 ### Protocol 12 Gojo Mixamo combo
 
 - Use the same protocol 12 build on both PCs. Gojo plays the full Mixamo takes at original speed: left jab, right punch, left roundhouse, right roundhouse, uppercut, cross punch. Both peers sample the V10 source bones.

@@ -43,7 +43,7 @@ namespace JujutsuDuel.Prototype
         private readonly AnimationClipPlayable[] duelStrikes = new AnimationClipPlayable[4];
         private SukunaHitMotion hitMotion;
         private GojoV10FingerMotion fingerMotion;
-        private GojoV10MixamoMotion mixamoMotion;
+        private MixamoRigMotion mixamoMotion;
         private AnimationClipPlayable movingLegPlayable;
         private AnimationLayerMixerPlayable legMixer;
         private AvatarMask movingLegMask;
@@ -219,7 +219,7 @@ namespace JujutsuDuel.Prototype
             fingerMotion = GojoV10FingerMotion.Bind(animator.transform, idle);
             fingerMotion?.Add(idle, 0f, 1f);
             fingerMotion?.Apply();
-            mixamoMotion = GojoV10MixamoMotion.Bind(animator.transform, idle);
+            mixamoMotion = MixamoRigMotion.Bind(animator.transform, idle);
             mixamoMotion?.Apply(idle, 0f, 1f);
         }
 

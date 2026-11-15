@@ -6,7 +6,7 @@ using UnityEngine;
 namespace JujutsuDuel.Prototype
 {
     // Same-rig Mixamo poses avoid Humanoid retargeting of the hips, limbs and fingers.
-    internal sealed class GojoV10MixamoMotion
+    internal sealed class MixamoRigMotion
     {
         private sealed class Clip
         {
@@ -15,36 +15,60 @@ namespace JujutsuDuel.Prototype
             internal Quaternion[,] Rotations;
         }
 
-        private const string IdleName = "GojoV10_MixamoIdle";
-        private static string[] boneNames;
-        private static Dictionary<string, Clip> clips;
-
-        private readonly Transform[] bones;
-
-        private GojoV10MixamoMotion(Transform[] bones) => this.bones = bones;
-
-        internal static GojoV10MixamoMotion Bind(Transform model, AnimationClip idle)
+        private sealed class RigPoses
         {
-            if (idle == null || idle.name != IdleName) return null;
-            Transform hips = model.Find("Gojo_Rodin_Rig/mixamorig:Hips");
-            if (hips == null) return null;
-            if (clips == null)
+            internal string[] Bones;
+            internal Dictionary<string, Clip> Clips;
+        }
+
+        private static readonly Dictionary<string, RigPoses> loadedRigs = new(StringComparer.Ordinal);
+        private readonly Transform[] bones;
+        private readonly Dictionary<string, Clip> clips;
+
+        private MixamoRigMotion(Transform[] bones, Dictionary<string, Clip> clips)
+        {
+            this.bones = bones;
+            this.clips = clips;
+        }
+
+        internal static MixamoRigMotion Bind(Transform model, AnimationClip idle)
+        {
+            string rig = idle?.name switch
             {
-                var asset = Resources.Load<TextAsset>("DuelCombat/GojoV10MixamoPoses");
+                "GojoV10_MixamoIdle" => "GojoV10",
+                "SukunaV22_MixamoIdle" => "SukunaV22",
+                _ => null
+            };
+            if (rig == null) return null;
+            string armature = rig == "GojoV10" ? "Gojo_Rodin_Rig" : "Armature";
+            Transform hips = model.Find(armature + "/mixamorig:Hips");
+            if (hips == null)
+            {
+                Debug.LogError($"{rig} Mixamo armature could not be found.", model);
+                return null;
+            }
+            if (!loadedRigs.TryGetValue(rig, out RigPoses poses))
+            {
+                var asset = Resources.Load<TextAsset>("DuelCombat/" + rig + "MixamoPoses");
                 if (asset == null)
                 {
-                    Debug.LogError("Gojo V10 Mixamo poses have not been baked.", model);
+                    Debug.LogError($"{rig} Mixamo poses have not been baked.", model);
                     return null;
                 }
-                Load(asset.bytes);
+                poses = Load(asset.bytes);
+                loadedRigs.Add(rig, poses);
             }
             var hierarchy = new Dictionary<string, Transform>(StringComparer.Ordinal);
             foreach (Transform bone in hips.GetComponentsInChildren<Transform>(true))
                 hierarchy.Add(bone.name, bone);
-            var bones = new Transform[boneNames.Length];
+            var bones = new Transform[poses.Bones.Length];
             for (int index = 0; index < bones.Length; index++)
-                if (!hierarchy.TryGetValue(boneNames[index], out bones[index])) return null;
-            return new GojoV10MixamoMotion(bones);
+                if (!hierarchy.TryGetValue(poses.Bones[index], out bones[index]))
+                {
+                    Debug.LogError($"{rig} is missing Mixamo bone {poses.Bones[index]}.", model);
+                    return null;
+                }
+            return new MixamoRigMotion(bones, poses.Clips);
         }
 
         internal void Apply(AnimationClip clip, float time, float weight)
@@ -66,14 +90,14 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        private static void Load(byte[] bytes)
+        private static RigPoses Load(byte[] bytes)
         {
             using var reader = new BinaryReader(new MemoryStream(bytes, false));
-            boneNames = new string[reader.ReadInt32()];
+            var boneNames = new string[reader.ReadInt32()];
             for (int index = 0; index < boneNames.Length; index++) boneNames[index] = reader.ReadString();
 
             int count = reader.ReadInt32();
-            clips = new Dictionary<string, Clip>(count, StringComparer.Ordinal);
+            var clips = new Dictionary<string, Clip>(count, StringComparer.Ordinal);
             for (int index = 0; index < count; index++)
             {
                 string name = reader.ReadString();
@@ -91,6 +115,7 @@ namespace JujutsuDuel.Prototype
                 }
                 clips.Add(name, new Clip { Duration = duration, Positions = positions, Rotations = rotations });
             }
+            return new RigPoses { Bones = boneNames, Clips = clips };
         }
     }
 }
