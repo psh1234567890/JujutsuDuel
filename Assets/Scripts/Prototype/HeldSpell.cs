@@ -65,6 +65,7 @@ namespace JujutsuDuel.Prototype
         // Accepted-action notifications only. Observers never own costs, spawning
         // or hit timing.
         public event System.Action<SpellOrb> Created;
+        internal event System.Action<Vector3, bool> ReleaseQueued;
         public event System.Action<SpellOrb> Launched;
 
         public SpellOrb ActiveOrb => orb != null && orb.IsAvailable ? orb : null;
@@ -88,6 +89,7 @@ namespace JujutsuDuel.Prototype
                     queuedAim = aimPoint;
                     queuedSpatialAim = spatialAim;
                     releasesAt = Time.timeAsDouble + AkaFireDelay;
+                    ReleaseQueued?.Invoke(queuedAim, queuedSpatialAim);
                 }
                 else Release(aimPoint, spatialAim);
                 return true;

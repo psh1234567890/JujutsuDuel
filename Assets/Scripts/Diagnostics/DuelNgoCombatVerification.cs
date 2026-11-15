@@ -181,11 +181,13 @@ namespace JujutsuDuel.Diagnostics
                 && chant.clip == GojoSpellChant.ClipFor(AttackKind.Aka))) yield break;
             yield return Until(() => !chant.isPlaying);
             yield return new WaitForSeconds(.15f);
+            var gojoHands = gojo.GetComponentInChildren<GojoSpellHands>();
             float releaseRequestedAt = Time.time;
             if (!host) yield return Tap(keyboard, Key.E);
             yield return new WaitForSeconds(.50f);
-            if (!Check("Aka stays in hand halfway through the release delay",
-                gojo.AkaPhase.Value == (byte)SpellState.Holding)) yield break;
+            if (!Check("Aka points before releasing the held orb on both peers",
+                gojo.AkaPhase.Value == (byte)SpellState.Holding
+                && gojoHands != null && gojoHands.AkaPhase == AkaCastPhase.Aiming)) yield break;
             yield return Until(() => gojo.AkaPhase.Value == (byte)SpellState.Flying);
             if (!Check("remote Aka automatically launches one second after release input",
                 gojo.AkaPhase.Value == (byte)SpellState.Flying

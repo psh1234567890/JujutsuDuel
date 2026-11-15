@@ -811,6 +811,7 @@ namespace JujutsuDuel.NgoPrototype
                 Ao.Created += ObserveAo;
                 Ao.Launched += PresentAoLaunch;
                 Aka.Created += ObserveAka;
+                Aka.ReleaseQueued += PresentAkaAim;
                 Aka.Launched += PresentAkaLaunch;
                 if (spellChant != null) spellChant.Cancelled += SendCastCancellation;
                 Fusion.Fused += ObservePurple;
@@ -823,6 +824,7 @@ namespace JujutsuDuel.NgoPrototype
                 Ao.Created -= ObserveAo;
                 Ao.Launched -= PresentAoLaunch;
                 Aka.Created -= ObserveAka;
+                Aka.ReleaseQueued -= PresentAkaAim;
                 Aka.Launched -= PresentAkaLaunch;
                 if (spellChant != null) spellChant.Cancelled -= SendCastCancellation;
                 Fusion.Fused -= ObservePurple;
@@ -851,6 +853,7 @@ namespace JujutsuDuel.NgoPrototype
         }
 
         private void PresentAoLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Ao, orb);
+        private void PresentAkaAim(Vector3 aimPoint, bool spatialAim) => PresentAkaAimRpc(aimPoint, spatialAim);
         private void PresentAkaLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Aka, orb);
         private void PresentPurpleLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Murasaki, orb);
         private void PresentSpellLaunch(AttackKind kind, SpellOrb orb) =>
@@ -887,6 +890,13 @@ namespace JujutsuDuel.NgoPrototype
         {
             punchAudio?.PlayImpactSound(kind);
             PresentPunchImpactRpc(kind);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void PresentAkaAimRpc(Vector3 aimPoint, bool spatialAim, RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+            spellHands?.StartAkaAim(aimPoint, spatialAim);
         }
 
         [Rpc(SendTo.NotServer)]

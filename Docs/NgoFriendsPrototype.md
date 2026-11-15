@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 18 Aka aiming pose
+
+- Gojo points his index and middle fingers at the selected aim point during the one-second wait before Aka launches. The host sends this pose to connected clients.
+
 ### Protocol 17 Sukuna domain chant
 
 - Use protocol 17 on both PCs. The Shrine cast plays Sukuna's two Japanese lines while he holds the seal. Its music starts one second after the full chant.

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace JujutsuDuel.Prototype
 {
     public enum AoCastPhase { Neutral, Creating, Holding, Releasing, Recovering }
-    public enum AkaCastPhase { Neutral, Creating, Holding, Releasing, Recovering }
+    public enum AkaCastPhase { Neutral, Creating, Holding, Releasing, Recovering, Aiming }
     public enum MurasakiCastPhase { Neutral, Fusing, Holding, Releasing, Recovering }
 
     // Presentation only. Spell creation, costs, flight, hits and fusion stay in their existing owners.
@@ -85,7 +85,9 @@ namespace JujutsuDuel.Prototype
         private float akaChantSeconds;
         private Vector3 akaReleaseDirection;
         private Vector3 akaForearmPalm;
-        private bool akaReleased;
+        private Vector3 akaAimPoint;
+        private bool akaSpatialAim;
+        private float akaFingerExtension, akaStartFingerExtension;
         private float akaElapsed, akaWeight, akaStartWeight;
         private Vector3 akaOffset, akaStartOffset, akaChestEuler, akaStartChest;
         private float murasakiElapsed, murasakiLeftWeight, murasakiRightWeight, murasakiStartLeftWeight, murasakiStartRightWeight;
@@ -287,6 +289,7 @@ namespace JujutsuDuel.Prototype
             if (aka != null)
             {
                 aka.Created += OnAkaCreated;
+                aka.ReleaseQueued += StartAkaAim;
                 aka.Launched += OnAkaLaunched;
             }
             if (murasaki != null)
@@ -473,15 +476,24 @@ namespace JujutsuDuel.Prototype
 
         private void OnAkaCreated(SpellOrb orb)
         {
-            akaReleased = false;
             if (animateAkaCast) StartAkaPhase(AkaCastPhase.Creating);
         }
+
+        internal void StartAkaAim(Vector3 aimPoint, bool spatialAim)
+        {
+            if (!animateAkaCast || networkStopped) return;
+            akaAimPoint = aimPoint;
+            akaSpatialAim = spatialAim;
+            StartAkaPhase(AkaCastPhase.Aiming);
+        }
+
+        private Vector3 AkaAimDirectionFrom(Vector3 origin) =>
+            SpellOrb.DirectionTo(origin, akaAimPoint, akaSpatialAim, actor.forward);
 
         private void OnAkaLaunched(SpellOrb orb) => StartAkaRelease(orb.transform.forward);
 
         private void StartAkaRelease(Vector3 direction)
         {
-            akaReleased = true;
             akaReleaseDirection = direction;
             if (animateAkaCast) StartAkaPhase(AkaCastPhase.Releasing);
         }
@@ -493,6 +505,7 @@ namespace JujutsuDuel.Prototype
             akaStartWeight = rightWeight;
             akaStartOffset = rightOffset;
             akaStartChest = akaChestEuler;
+            akaStartFingerExtension = akaFingerExtension;
         }
 
         private void ResetAkaCast()
@@ -500,7 +513,7 @@ namespace JujutsuDuel.Prototype
             AkaPhase = AkaCastPhase.Neutral;
             akaElapsed = akaWeight = 0f;
             akaChestEuler = Vector3.zero;
-            akaReleased = false;
+            akaFingerExtension = 0f;
         }
 
         private void AdvanceAkaCast(bool fusion, bool punching)
@@ -513,7 +526,7 @@ namespace JujutsuDuel.Prototype
             bool holding = HoldsAka;
             if (holding && AkaPhase == AkaCastPhase.Neutral)
                 StartAkaPhase(AkaCastPhase.Holding);
-            else if (!holding && (AkaPhase == AkaCastPhase.Creating || AkaPhase == AkaCastPhase.Holding))
+            else if (!holding && AkaPhase is (AkaCastPhase.Creating or AkaCastPhase.Holding or AkaCastPhase.Aiming))
                 StartAkaPhase(AkaCastPhase.Recovering);
             if (AkaPhase == AkaCastPhase.Neutral) return;
             akaElapsed += Time.deltaTime;
@@ -529,6 +542,7 @@ namespace JujutsuDuel.Prototype
                 akaStartWeight = 1f;
                 akaStartOffset = akaReleaseOffset;
                 akaStartChest = new Vector3(-3f, -14f, -2f);
+                akaStartFingerExtension = 1f;
             }
             if (AkaPhase == AkaCastPhase.Recovering && akaElapsed >= Mathf.Max(0.01f, akaRecoverSeconds))
                 ResetAkaCast();
@@ -539,12 +553,21 @@ namespace JujutsuDuel.Prototype
                 akaWeight = Mathf.Lerp(akaStartWeight, 1f, t);
                 akaOffset = Vector3.Lerp(akaStartOffset, akaHoldOffset, t);
                 akaChestEuler = Vector3.Lerp(akaStartChest, new Vector3(-2f, -9f, -2f), t);
+                akaFingerExtension = 0f;
             }
             else if (AkaPhase == AkaCastPhase.Holding)
             {
                 akaWeight = 1f;
                 akaOffset = akaHoldOffset;
                 akaChestEuler = new Vector3(-2f, -9f, -2f);
+                akaFingerExtension = 0f;
+            }
+            else if (AkaPhase == AkaCastPhase.Aiming)
+            {
+                akaWeight = 1f;
+                akaOffset = akaReleaseOffset;
+                akaChestEuler = new Vector3(-3f, -14f, -2f);
+                akaFingerExtension = 1f;
             }
             else if (AkaPhase == AkaCastPhase.Releasing)
             {
@@ -552,6 +575,7 @@ namespace JujutsuDuel.Prototype
                 akaWeight = Mathf.Lerp(akaStartWeight, 1f, t);
                 akaOffset = Vector3.Lerp(akaStartOffset, akaReleaseOffset, t);
                 akaChestEuler = Vector3.Lerp(akaStartChest, new Vector3(-3f, -14f, -2f), t);
+                akaFingerExtension = Mathf.Lerp(akaStartFingerExtension, 1f, t);
             }
             else if (AkaPhase == AkaCastPhase.Recovering)
             {
@@ -559,6 +583,7 @@ namespace JujutsuDuel.Prototype
                 akaWeight = akaStartWeight * (1f - t);
                 akaOffset = akaStartOffset;
                 akaChestEuler = akaStartChest;
+                akaFingerExtension = akaStartFingerExtension;
             }
         }
 
@@ -713,32 +738,30 @@ namespace JujutsuDuel.Prototype
                 }
                 if (akaPose && hasAkaPalmBasis)
                 {
-                    bool release = akaReleased && (AkaPhase == AkaCastPhase.Releasing || AkaPhase == AkaCastPhase.Recovering);
+                    if (AkaPhase == AkaCastPhase.Aiming) akaReleaseDirection = AkaAimDirectionFrom(rightHand.position);
+                    Vector3 fire = akaReleaseDirection.sqrMagnitude > .01f ? akaReleaseDirection : actor.forward;
                     if (akaV10Hand != null)
                     {
-                        float extend = AkaPhase == AkaCastPhase.Releasing
-                            ? Mathf.SmoothStep(0f, 1f, akaElapsed / Mathf.Max(.01f, akaReleaseSeconds))
-                            : release ? 1f : 0f;
                         Quaternion raised = akaV10Hand.WristRotation(actor.up + actor.forward * .12f,
                             -actor.right - actor.forward * .22f);
-                        Vector3 fire = akaReleaseDirection.sqrMagnitude > .01f ? akaReleaseDirection : actor.forward;
                         Vector3 palm = Vector3.ProjectOnPlane(-actor.right - actor.up * .36f, fire);
                         Quaternion aimed = akaV10Hand.WristRotation(fire, palm.sqrMagnitude > .01f ? palm : actor.up);
-                        Quaternion wrist = Quaternion.Slerp(rightHand.rotation, Quaternion.Slerp(raised, aimed, extend), akaWeight);
+                        Quaternion wrist = Quaternion.Slerp(rightHand.rotation, Quaternion.Slerp(raised, aimed, akaFingerExtension), akaWeight);
                         Vector3 axis = (rightHand.position - rightLower.position).normalized;
                         Vector3 forearmPalm = Vector3.ProjectOnPlane(rightLower.TransformDirection(akaForearmPalm), axis);
                         Vector3 wristPalm = Vector3.ProjectOnPlane(wrist * akaV10Hand.PalmNormal, axis);
                         float roll = Vector3.SignedAngle(forearmPalm, wristPalm, axis);
                         rightLower.rotation = Quaternion.AngleAxis(roll * .45f * akaWeight, axis) * rightLower.rotation;
                         rightHand.rotation = wrist;
-                        akaV10Hand.Apply(akaWeight, extend);
+                        akaV10Hand.Apply(akaWeight, akaFingerExtension);
                     }
                     else
                     {
-                        Vector3 direction = release || !UsesAkaPreparation ? actor.forward : actor.up;
+                        bool aiming = akaFingerExtension > .5f;
+                        Vector3 direction = aiming ? fire : !UsesAkaPreparation ? actor.forward : actor.up;
                         Quaternion wrist = Quaternion.LookRotation(direction, -actor.right) * Quaternion.Inverse(akaPalmBasis);
                         rightHand.rotation = Quaternion.Slerp(rightHand.rotation, wrist, akaWeight);
-                        if (UsesAkaPreparation) ApplyAkaFingers(release);
+                        if (UsesAkaPreparation) ApplyAkaFingers(aiming);
                     }
                 }
                 else akaFingersPosed = false;
@@ -861,15 +884,21 @@ namespace JujutsuDuel.Prototype
             if (!line.enabled) return;
             float radius = orb == murasaki.ActiveOrb ? 0.40f * heldFusionScale
                 : 0.26f * (orb == ao.ActiveOrb ? AoHeldScale : AkaHeldScale);
+            bool lockedAim = orb == aka.ActiveOrb && AkaPhase == AkaCastPhase.Aiming;
             Camera view = aimInput != null ? aimInput.SpatialAimView : null;
             if (view != null)
             {
                 line.enabled = aimInput.isActiveAndEnabled && aimInput.ShowsAim && !aimInput.IsFirstPerson;
                 if (line.enabled)
-                    DuelAimVisuals.DrawGuide(line, view, orb.transform.position, aimInput.AimDirectionFrom(orb.transform.position), radius, orb.MaximumDistance);
+                {
+                    Vector3 guideDirection = lockedAim ? AkaAimDirectionFrom(orb.transform.position)
+                        : aimInput.AimDirectionFrom(orb.transform.position);
+                    DuelAimVisuals.DrawGuide(line, view, orb.transform.position, guideDirection, radius, orb.MaximumDistance);
+                }
                 return;
             }
-            Vector3 direction = aimMarker != null ? Vector3.ProjectOnPlane(aimMarker.position - orb.transform.position, Vector3.up) : actor.forward;
+            Vector3 direction = lockedAim ? AkaAimDirectionFrom(orb.transform.position)
+                : aimMarker != null ? Vector3.ProjectOnPlane(aimMarker.position - orb.transform.position, Vector3.up) : actor.forward;
             // Match HeldSpell/MurasakiSpell's near-origin launch fallback exactly.
             if (direction.sqrMagnitude < 0.01f) direction = actor.forward;
             direction.Normalize();
@@ -977,6 +1006,7 @@ namespace JujutsuDuel.Prototype
             if (aka != null)
             {
                 aka.Created -= OnAkaCreated;
+                aka.ReleaseQueued -= StartAkaAim;
                 aka.Launched -= OnAkaLaunched;
             }
             if (murasaki != null)
