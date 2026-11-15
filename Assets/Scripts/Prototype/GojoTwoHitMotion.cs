@@ -33,6 +33,7 @@ namespace JujutsuDuel.Prototype
         private AnimationClipPlayable domainCastPlayable;
         private AnimationClip domainCastClip;
         private GojoV10DomainPose domainPose;
+        private SukunaEnmatenPose enmatenPose;
         private float domainProgress = -1f, domainWeight;
         private Transform chest, leftThigh, rightThigh, leftShin, rightShin;
         private CombatMotion combatMotion;
@@ -89,7 +90,7 @@ namespace JujutsuDuel.Prototype
 
         internal void CancelNetworkStrike() => networkStrike = false;
         internal bool IsNetworkStriking => networkStrike && Time.time - networkStart < networkWindup + networkRecovery;
-        internal bool ShowingDomainCast => (domainPose != null || domainCastPlayable.IsValid())
+        internal bool ShowingDomainCast => (domainPose != null || enmatenPose != null || domainCastPlayable.IsValid())
             && (domainProgress >= 0f || domainWeight > 0f);
         internal void SetDomainCastProgress(float progress) => domainProgress = progress;
         internal Vector3? NetworkPresentationPosition { get; set; }
@@ -171,6 +172,8 @@ namespace JujutsuDuel.Prototype
                     }
                 }
             }
+            else if (idle.name == "SukunaV22_MixamoIdle")
+                enmatenPose = SukunaEnmatenPose.Bind(actor, animator);
             domainProgress = -1f;
             domainWeight = 0f;
             int inputs = combo.SixHitEnabled ? FirstDuelStrikeInput + duelStrikes.Length
@@ -311,7 +314,7 @@ namespace JujutsuDuel.Prototype
             if (combo.SixHitEnabled)
                 for (int i = 0; i < duelStrikes.Length; i++)
                     mixer.SetInputWeight(FirstDuelStrikeInput + i, displayStage == i + 2 ? attackWeight : 0f);
-            if (domainPose != null || domainCastPlayable.IsValid())
+            if (domainPose != null || enmatenPose != null || domainCastPlayable.IsValid())
                 domainWeight = Mathf.MoveTowards(domainWeight, domainProgress >= 0f ? 1f : 0f, dt / 0.12f);
             if (domainCastPlayable.IsValid())
             {
@@ -359,8 +362,11 @@ namespace JujutsuDuel.Prototype
                 else
                     mixamoMotion.Apply(idle, (float)idlePlayable.GetTime(), mixer.GetInputWeight(0) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
             }
-            if (domainPose != null && domainWeight > 0f)
-                domainPose.Apply(domainProgress, domainWeight);
+            if (domainWeight > 0f)
+            {
+                domainPose?.Apply(domainProgress, domainWeight);
+                enmatenPose?.Apply(domainProgress, domainWeight);
+            }
             if (combo.SixHitEnabled)
                 ApplyAerialPose(airborne, velocity, dt);
             if (!originalStrike && !ShowingDomainCast && !extraStrike)
@@ -554,6 +560,7 @@ namespace JujutsuDuel.Prototype
             hitMotion?.Unbind();
             if (graph.IsValid()) graph.Destroy();
             domainPose = null;
+            enmatenPose = null;
             domainCastClip = null;
             if (movingLegMask != null)
             {

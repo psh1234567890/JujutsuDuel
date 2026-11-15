@@ -116,7 +116,7 @@ namespace JujutsuDuel.Prototype
             slashDamage = 8;
             if (!simulate) return;
             recovery = DuelTechniqueRecovery.Configure(caster, HasClosedBarrier);
-            if (HasClosedBarrier) casterMotion = caster.GetComponentInChildren<GojoTwoHitMotion>();
+            casterMotion = caster.GetComponentInChildren<GojoTwoHitMotion>();
             caster.Damaged += CountClashDamage;
         }
 

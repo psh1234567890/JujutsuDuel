@@ -763,7 +763,7 @@ namespace JujutsuDuel.Prototype
             hand.localRotation = Quaternion.Slerp(handRaw, hand.localRotation, weight);
         }
 
-        private static void SolveArm(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 hint)
+        internal static void SolveArm(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 hint)
         {
             Vector3 shoulder = upper.position;
             float a = Vector3.Distance(shoulder, lower.position), b = Vector3.Distance(lower.position, hand.position);

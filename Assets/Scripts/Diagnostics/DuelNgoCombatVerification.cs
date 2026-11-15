@@ -104,6 +104,12 @@ namespace JujutsuDuel.Diagnostics
             }
             yield return Until(() => gojo.CastingDomain && sukuna.CastingDomain);
             if (!Check("both domain startup states replicated", gojo.CastingDomain && sukuna.CastingDomain)) yield break;
+            yield return new WaitForSeconds(.75f);
+            var shrineMotion = sukuna.GetComponentInChildren<GojoTwoHitMotion>();
+            var leftMiddle = shrineMotion.animator.GetBoneTransform(HumanBodyBones.LeftMiddleDistal);
+            var rightMiddle = shrineMotion.animator.GetBoneTransform(HumanBodyBones.RightMiddleDistal);
+            if (!Check("Sukuna forms the two-handed seal on this peer", shrineMotion.ShowingDomainCast
+                && Vector3.Distance(leftMiddle.position, rightMiddle.position) < .055f)) yield break;
             yield return Until(() => gojo.DomainActive && sukuna.DomainActive);
             if (!Check("both domains finished", gojo.DomainActive && sukuna.DomainActive)) yield break;
             int gojoHealth = gojo.HealthPoints.Value;
