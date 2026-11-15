@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 16 Aka release and Gojo domain timing
+
+- Use protocol 16 on both PCs. The host fires Aka one second after accepting the release input. Gojo's new chant determines the start of barrier expansion, and Gojo and Sukuna have shorter kick recovery.
+
 ### Protocol 15 Gojo technique chants
 
 - Use protocol 15 on both PCs. The host permits Ao, Aka and fused Murasaki to launch after the corresponding Japanese chant. Heavy hits cancel the active chant and its preparation on both peers.

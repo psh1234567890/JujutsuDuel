@@ -92,7 +92,7 @@ namespace JujutsuDuel.Diagnostics
             Check("the runtime Gojo plays the domain hand sign", motion.ShowingDomainCast);
             var voice = localVoid.transform.Find("Unlimited Void chant")?.GetComponent<AudioSource>();
             Check("Gojo plays the full-speed chant without opening the barrier", voice != null && voice.isPlaying
-                && Mathf.Abs(voice.clip.length - 3.2f) < .01f && localVoid.BarrierGrowth(localVoid.CastProgress) == 0f);
+                && Mathf.Abs(voice.clip.length - 3.6644f) < .01f && localVoid.BarrierGrowth(localVoid.CastProgress) == 0f);
             nav.player.GetComponent<CombatMotion>().TryKnockback(Vector3.right, 0.3f, 0.15f);
             yield return new WaitForSeconds(0.2f);
             Check("knockback cancels the domain hand sign before charging energy", !localVoid.IsCasting
@@ -289,7 +289,7 @@ namespace JujutsuDuel.Diagnostics
         {
             var punch = combo.Punch;
             int[] firstFrames = { 5, 3, 8, 8, 4, 11 };
-            int[] removedEndFrames = { 5, 4, 14, 14, 6, 10 };
+            int[] removedEndFrames = { 5, 4, 20, 20, 6, 10 };
             for (int stage = 0; stage < clipNames.Length; stage++)
             {
                 int expectedStage = stage;

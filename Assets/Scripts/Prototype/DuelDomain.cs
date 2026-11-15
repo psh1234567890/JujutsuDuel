@@ -25,7 +25,6 @@ namespace JujutsuDuel.Prototype
 
         private const float SlashInterval = 0.125f;
         private const float GojoOpeningSeconds = 0.77f;
-        internal const float GojoChantSeconds = 3.2f;
         internal const float GojoBarrierSeconds = 1.2f;
         private const float ShrineCastSeconds = 1.6f;
         private const float ShrineExpansionSeconds = 0.4f;
@@ -35,6 +34,16 @@ namespace JujutsuDuel.Prototype
         private const float BarrierDamagePerSecond = 20f;
         private const int ShrineCollapseDamage = 750;
         private static readonly HashSet<DuelDomain> activeDomains = new HashSet<DuelDomain>();
+        private static AudioClip gojoVoice;
+        private static AudioClip GojoVoice
+        {
+            get
+            {
+                if (gojoVoice == null) gojoVoice = Resources.Load<AudioClip>("DuelCombat/GojoDomainVoice");
+                return gojoVoice;
+            }
+        }
+        internal static float GojoChantSeconds => GojoVoice?.length ?? 3.2f;
         private LocalDuelNavigation navigation;
         private CursedEnergy energy;
         private MahoragaSummon opposingSummon;
@@ -238,7 +247,7 @@ namespace JujutsuDuel.Prototype
             if (castVoice == null)
             {
                 castVoice = CreateCastAudio(HasClosedBarrier ? "Unlimited Void chant" : "Malevolent Shrine chant",
-                    HasClosedBarrier ? "GojoDomainVoice" : "SukunaShrineVoice");
+                    HasClosedBarrier ? GojoVoice : Resources.Load<AudioClip>("DuelCombat/SukunaShrineVoice"));
                 if (castVoice == null) return;
                 castVoice.spatialBlend = 1f;
                 castVoice.volume = .8f;
@@ -271,7 +280,7 @@ namespace JujutsuDuel.Prototype
             }
             if (shrineMusic == null)
             {
-                shrineMusic = CreateCastAudio("Malevolent Shrine music", "SukunaShrineMusic");
+                shrineMusic = CreateCastAudio("Malevolent Shrine music", Resources.Load<AudioClip>("DuelCombat/SukunaShrineMusic"));
                 if (shrineMusic == null) return;
                 shrineMusic.volume = .45f;
             }
@@ -279,9 +288,8 @@ namespace JujutsuDuel.Prototype
             shrineMusic.PlayScheduled(start + Math.Max(0d, castVoice.clip.length + ShrineMusicDelay - elapsed));
         }
 
-        private AudioSource CreateCastAudio(string objectName, string clipName)
+        private AudioSource CreateCastAudio(string objectName, AudioClip clip)
         {
-            var clip = Resources.Load<AudioClip>("DuelCombat/" + clipName);
             if (clip == null) return null;
             var audioObject = new GameObject(objectName);
             audioObject.transform.SetParent(transform, false);

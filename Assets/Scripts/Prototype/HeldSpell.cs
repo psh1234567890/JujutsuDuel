@@ -21,14 +21,20 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private MurasakiSpell fusionSpell;
 
         private SpellOrb orb;
+        internal const float AkaFireDelay = 1f;
         private const float MinimumRange = 4f;
         private const float RangeStep = 2f;
         private float selectedRange = 12f;
+        private double releasesAt;
+        private Vector3 queuedAim;
+        private bool queuedSpatialAim;
 
         public float SelectedRange => selectedRange;
         internal AttackKind Kind => orbPrefab != null ? orbPrefab.Kind : AttackKind.Unknown;
         internal GojoSpellChant Chant { get; set; }
-        internal bool ReadyToRelease => State == SpellState.Holding && (Chant == null || Chant.CanRelease(Kind));
+        internal bool ReleasePending => releasesAt > 0d;
+        internal bool ReadyToRelease => State == SpellState.Holding && !ReleasePending
+            && (Chant == null || Chant.CanRelease(Kind));
 
         internal void SetDuelCost()
         {
@@ -40,7 +46,7 @@ namespace JujutsuDuel.Prototype
         // A range change is allowed only while the chosen orb is held.
         public bool TryAdjustRange(int steps)
         {
-            if (State != SpellState.Holding || steps == 0 || orb == null)
+            if (State != SpellState.Holding || ReleasePending || steps == 0 || orb == null)
             {
                 return false;
             }
@@ -77,11 +83,13 @@ namespace JujutsuDuel.Prototype
             if (State == SpellState.Holding)
             {
                 if (!ReadyToRelease) return false;
-                Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, aimPoint, spatialAim, transform.forward);
-
-                // Launch the held instance, without creating another orb or charging again.
-                orb.Launch(direction, spatialAim, selectedRange);
-                Launched?.Invoke(orb);
+                if (Chant != null && Kind == AttackKind.Aka)
+                {
+                    queuedAim = aimPoint;
+                    queuedSpatialAim = spatialAim;
+                    releasesAt = Time.timeAsDouble + AkaFireDelay;
+                }
+                else Release(aimPoint, spatialAim);
                 return true;
             }
 
@@ -101,6 +109,30 @@ namespace JujutsuDuel.Prototype
             return true;
         }
 
+        private void Update()
+        {
+            if (!ReleasePending || Time.timeAsDouble < releasesAt || PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (State != SpellState.Holding)
+            {
+                releasesAt = 0d;
+                return;
+            }
+            if (DuelTechniqueRecovery.BlocksInnate(this) || !Chant.CanRelease(Kind))
+            {
+                ConsumeHeld();
+                return;
+            }
+            releasesAt = 0d;
+            Release(queuedAim, queuedSpatialAim);
+        }
+
+        private void Release(Vector3 aimPoint, bool spatialAim)
+        {
+            Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, aimPoint, spatialAim, transform.forward);
+            orb.Launch(direction, spatialAim, selectedRange);
+            Launched?.Invoke(orb);
+        }
+
         internal void ConsumeHeld()
         {
             if (State != SpellState.Holding)
@@ -112,12 +144,19 @@ namespace JujutsuDuel.Prototype
             orb.gameObject.SetActive(false);
             Destroy(orb.gameObject);
             orb = null;
-            Chant?.Cancel(Kind);
+            CancelPreparation();
+        }
+
+        private void CancelPreparation()
+        {
+            bool queued = ReleasePending;
+            releasesAt = 0d;
+            Chant?.Cancel(Kind, queued);
         }
 
         private void OnDisable()
         {
-            Chant?.Cancel(Kind);
+            CancelPreparation();
             if (orb != null)
             {
                 Destroy(orb.gameObject);

@@ -99,16 +99,20 @@ namespace JujutsuDuel.Prototype
             voice?.Stop();
         }
 
-        internal void Cancel(AttackKind kind)
+        internal void Cancel(AttackKind kind, bool releasePending = false)
         {
-            if (preparing != kind) return;
-            bool pending = IsChanting;
-            StopVoice();
+            bool pending = releasePending;
+            if (preparing == kind)
+            {
+                pending |= IsChanting;
+                StopVoice();
+            }
             if (pending) Cancelled?.Invoke(kind);
         }
 
         private void Interrupt()
         {
+            if (aka != null && aka.ReleasePending) aka.ConsumeHeld();
             if (!IsChanting) return;
             if (preparing == AttackKind.Ao) ao?.ConsumeHeld();
             else if (preparing == AttackKind.Aka) aka?.ConsumeHeld();

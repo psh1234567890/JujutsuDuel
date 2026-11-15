@@ -92,7 +92,7 @@ namespace JujutsuDuel.Diagnostics
             yield return null;
             var voice = gojo.transform.Find("Unlimited Void chant")?.GetComponent<AudioSource>();
             if (!Check("Gojo domain chant plays on this peer", voice != null && voice.isPlaying
-                && Mathf.Abs(voice.clip.length - 3.2f) < .01f)) yield break;
+                && Mathf.Abs(voice.clip.length - 3.6644f) < .01f)) yield break;
             if (host)
             {
                 var shrine = sukuna.GetComponent<DuelDomain>();
@@ -177,10 +177,15 @@ namespace JujutsuDuel.Diagnostics
                 && chant.clip == GojoSpellChant.ClipFor(AttackKind.Aka))) yield break;
             yield return Until(() => !chant.isPlaying);
             yield return new WaitForSeconds(.15f);
+            float releaseRequestedAt = Time.time;
             if (!host) yield return Tap(keyboard, Key.E);
+            yield return new WaitForSeconds(.50f);
+            if (!Check("Aka stays in hand halfway through the release delay",
+                gojo.AkaPhase.Value == (byte)SpellState.Holding)) yield break;
             yield return Until(() => gojo.AkaPhase.Value == (byte)SpellState.Flying);
-            if (!Check("remote Aka can launch after its completed chant",
-                gojo.AkaPhase.Value == (byte)SpellState.Flying)) yield break;
+            if (!Check("remote Aka automatically launches one second after release input",
+                gojo.AkaPhase.Value == (byte)SpellState.Flying
+                && Mathf.Abs(Time.time - releaseRequestedAt - HeldSpell.AkaFireDelay) < .2f)) yield break;
             Debug.Log("[NGO Combat] PASS complete");
         }
 

@@ -46,7 +46,7 @@ namespace JujutsuDuel.Prototype
         // Source frames removed from preparation and recovery, in combo order.
         private static readonly Vector2Int[] TrimmedFrames =
         {
-            new(5, 5), new(3, 4), new(8, 14), new(8, 14), new(4, 6), new(11, 10)
+            new(5, 5), new(3, 4), new(8, 20), new(8, 20), new(4, 6), new(11, 10)
         };
 
         public int Stage { get; private set; } = -1;
