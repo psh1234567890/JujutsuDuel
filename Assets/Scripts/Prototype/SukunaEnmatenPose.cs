@@ -35,11 +35,11 @@ namespace JujutsuDuel.Prototype
             ApplyHandBack(strength * 100f);
             if (strength <= 0f) return;
 
-            Quaternion look = Quaternion.LookRotation(actor.forward - actor.up * .025f, actor.up);
+            Quaternion look = Quaternion.LookRotation(actor.forward, actor.up);
             head.rotation = Quaternion.Slerp(head.rotation, look * Quaternion.Inverse(headBasis), strength * .9f);
             Vector3 face = actor.InverseTransformPoint(head.position);
-            // Use the current cast height on the ground or in the air, with the seal in front of the nose.
-            Vector3 apex = actor.TransformPoint(new Vector3(face.x, face.y + .068f, face.z + .28f));
+            // The raised fingertips sit near the chin, with the hands below the eyes.
+            Vector3 apex = actor.TransformPoint(new Vector3(face.x, face.y - .027f, face.z + .25f));
             left.Apply(actor, apex, strength);
             right.Apply(actor, apex, strength);
         }
@@ -61,16 +61,16 @@ namespace JujutsuDuel.Prototype
             // folded fingers most of the bend is at the middle knuckle.
             private static readonly Vector3[] Flexion =
             {
-                new(34f, 56f, 83f), // Thumb folds in beneath the index
-                new(37f, 126f, 151f),
-                new(1f, 6f, 19f),
-                new(2f, 7f, 20f),
-                new(46f, 133f, 157f)
+                new(38f, 66f, 112f), // Thumb closes the base of the seal
+                new(40f, 141f, 191f),
+                new(1f, 4f, 11f),
+                new(3f, 9f, 16f),
+                new(45f, 119f, 195f)
             };
             private static readonly Vector3[] Spread =
             {
-                new(17f, 12f, 8f), new(9f, 7f, 5f), new(0f, 0f, 0f),
-                new(8f, 9f, 9f), new(-9f, -8f, -6f)
+                new(10f, 8f, 4f), new(5f, 4f, 3f), new(0f, 0f, 0f),
+                new(8f, 9f, 9f), new(11f, 16f, 19f)
             };
 
             private readonly Transform upper, forearm, wrist;
@@ -130,12 +130,12 @@ namespace JujutsuDuel.Prototype
             {
                 Quaternion upperRaw = upper.localRotation, forearmRaw = forearm.localRotation;
                 Quaternion wristRaw = wrist.localRotation;
-                Vector3 raised = actor.up - actor.right * (side * .54f) + actor.forward * .26f;
-                Vector3 inward = -actor.right * side - actor.forward * .14f;
+                Vector3 raised = actor.up - actor.right * (side * .41f) + actor.forward * .16f;
+                Vector3 inward = -actor.right * side - actor.forward * .13f;
                 Quaternion wristPose = Quaternion.LookRotation(raised, inward) * Quaternion.Inverse(palmBasis);
                 Vector3 wristTarget = apex + actor.right * (side * .004f)
                     - wristPose * Vector3.Scale(middleTip, wrist.lossyScale);
-                Vector3 elbowHint = upper.position + actor.right * (side * .18f) - actor.up * .40f - actor.forward * .035f;
+                Vector3 elbowHint = upper.position + actor.right * (side * .27f) - actor.up * .32f - actor.forward * .035f;
                 GojoSpellHands.SolveArm(upper, forearm, wrist, wristTarget, elbowHint);
                 // Aim the deltoid cap consistently on both sides. The elbow solver
                 // sets the arm direction and otherwise inherits twist from the idle pose.
