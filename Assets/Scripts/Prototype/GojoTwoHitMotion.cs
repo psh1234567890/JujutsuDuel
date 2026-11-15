@@ -363,10 +363,8 @@ namespace JujutsuDuel.Prototype
                     mixamoMotion.Apply(idle, (float)idlePlayable.GetTime(), mixer.GetInputWeight(0) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
             }
             if (domainWeight > 0f)
-            {
                 domainPose?.Apply(domainProgress, domainWeight);
-                enmatenPose?.Apply(domainProgress, domainWeight);
-            }
+            enmatenPose?.Apply(domainProgress, domainWeight);
             if (combo.SixHitEnabled)
                 ApplyAerialPose(airborne, velocity, dt);
             if (!originalStrike && !ShowingDomainCast && !extraStrike)
@@ -560,6 +558,7 @@ namespace JujutsuDuel.Prototype
             hitMotion?.Unbind();
             if (graph.IsValid()) graph.Destroy();
             domainPose = null;
+            enmatenPose?.Clear();
             enmatenPose = null;
             domainCastClip = null;
             if (movingLegMask != null)

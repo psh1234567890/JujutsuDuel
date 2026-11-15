@@ -8,7 +8,10 @@ namespace JujutsuDuel.Prototype
         private readonly Transform actor, head;
         private readonly Hand left, right;
         private readonly Quaternion headBasis;
+        private readonly SkinnedMeshRenderer skin;
+        private readonly int handBackShape;
         private float formation;
+        private float handBackWeight;
 
         private SukunaEnmatenPose(Transform actor, Animator animator)
         {
@@ -17,6 +20,9 @@ namespace JujutsuDuel.Prototype
             headBasis = Quaternion.Inverse(head.rotation) * actor.rotation;
             left = new Hand(actor, animator, false);
             right = new Hand(actor, animator, true);
+            skin = animator.GetComponentInChildren<SkinnedMeshRenderer>();
+            handBackShape = skin != null && skin.sharedMesh != null
+                ? skin.sharedMesh.GetBlendShapeIndex("EnmatenHandBack") : -1;
         }
 
         internal static SukunaEnmatenPose Bind(Transform actor, Animator animator) =>
@@ -26,6 +32,7 @@ namespace JujutsuDuel.Prototype
         {
             if (progress >= 0f) formation = Mathf.SmoothStep(0f, 1f, progress / .38f);
             float strength = weight * formation;
+            ApplyHandBack(strength * 100f);
             if (strength <= 0f) return;
 
             Quaternion look = Quaternion.LookRotation(actor.forward - actor.up * .025f, actor.up);
@@ -35,6 +42,16 @@ namespace JujutsuDuel.Prototype
             Vector3 apex = actor.TransformPoint(new Vector3(face.x, face.y + .068f, face.z + .28f));
             left.Apply(actor, apex, strength);
             right.Apply(actor, apex, strength);
+        }
+
+        internal void Clear() => ApplyHandBack(0f);
+
+        private void ApplyHandBack(float weight)
+        {
+            // The corrective follows the seal's formation and release.
+            if (handBackShape < 0 || skin == null || handBackWeight == weight) return;
+            skin.SetBlendShapeWeight(handBackShape, weight);
+            handBackWeight = weight;
         }
 
         private sealed class Hand
