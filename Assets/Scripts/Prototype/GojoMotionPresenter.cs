@@ -29,7 +29,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.01f)] private float referenceWalkSpeed = 1.8f;
         [SerializeField, Min(0.01f)] private float blendSeconds = 0.08f;
         [SerializeField] private bool useOriginalPunchPlayback;
-        [Tooltip("One right-hand strike selected from the downloaded combo, in source seconds.")]
+        [Tooltip("Start, contact, and end of the punch in source seconds.")]
         [SerializeField] private Vector3 punchWindow = new Vector3(0.75f, 0.866667f, 1.066667f);
 
         private PlayableGraph graph;
@@ -150,9 +150,7 @@ namespace JujutsuDuel.Prototype
                 float windup = localPunch ? Mathf.Max(0.001f, punch.WindupDuration) : 7f / 60f;
                 float recovery = localPunch ? Mathf.Max(0.001f, punch.RecoveryDuration) : 20f / 60f;
                 float elapsed = localPunch ? punch.AttackElapsed : Time.time - onlinePunchStarted;
-                PunchSourceTime = useOriginalPunchPlayback ? Mathf.Min(elapsed, punchClip.length) : elapsed <= windup
-                    ? Mathf.Lerp(punchWindow.x, punchWindow.y, Mathf.Clamp01(elapsed / windup))
-                    : Mathf.Lerp(punchWindow.y, punchWindow.z, Mathf.Clamp01((elapsed - windup) / recovery));
+                PunchSourceTime = GojoTwoHitCombo.SampleStrikeWindow(punchWindow, elapsed, windup, recovery);
                 punchPlayable.SetTime(Mathf.Clamp(PunchSourceTime, 0, punchClip.length));
             }
             mixer.SetInputWeight(0, (1 - punchWeight) * (1 - walkWeight));

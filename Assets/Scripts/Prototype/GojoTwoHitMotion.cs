@@ -63,7 +63,8 @@ namespace JujutsuDuel.Prototype
         private bool networkStrike;
         private int networkStage;
         private bool networkEmpowered, networkHeavy, networkHook;
-        private float networkStart, networkWindup, networkRecovery, networkContactSource;
+        private float networkStart, networkWindup, networkRecovery;
+        private Vector3 networkSourceWindow;
 
         internal void UseNetworkPresentation() => networkPresentation = true;
 
@@ -82,7 +83,7 @@ namespace JujutsuDuel.Prototype
             networkStart = Time.time - elapsed;
             networkWindup = windup;
             networkRecovery = recovery;
-            networkContactSource = clip.length * contact;
+            networkSourceWindow = combo.StrikeWindow(clip, stage, contact);
             networkStrike = true;
         }
 
@@ -296,7 +297,7 @@ namespace JujutsuDuel.Prototype
             }
             else if (VisibleStage >= 0 && (networkPresentation ? networkStrike : combo.Punch.LastAttackCompleted))
             {
-                SourceTime = ClipLength(VisibleStage);
+                SourceTime = networkPresentation ? networkSourceWindow.z : StrikeEndTime(VisibleStage);
                 SampleStrike(VisibleStage, SourceTime);
             }
             float locomotionWalkWeight = heavyStrike ? 0f : walkWeight;
@@ -399,18 +400,17 @@ namespace JujutsuDuel.Prototype
             if (bone != null) bone.rotation = Quaternion.AngleAxis(degrees, axis) * bone.rotation;
         }
 
-        private float NetworkSourceTime(float elapsed)
-        {
-            if (combo.useOriginalStrikePlayback) return Mathf.Clamp(elapsed, 0f, ClipLength(VisibleStage));
-            if (elapsed <= networkWindup)
-                return Mathf.Lerp(0f, networkContactSource, elapsed / networkWindup);
-            return Mathf.Lerp(networkContactSource, ClipLength(VisibleStage), (elapsed - networkWindup) / networkRecovery);
-        }
+        private float NetworkSourceTime(float elapsed) =>
+            GojoTwoHitCombo.SampleStrikeWindow(networkSourceWindow, elapsed, networkWindup, networkRecovery);
 
         private bool IsExtraStrike(int stage) => combo.SixHitEnabled && stage >= 2 && stage < 2 + duelStrikes.Length;
 
-        private float ClipLength(int stage) => IsExtraStrike(stage) ? combo.DuelClip(stage).length
-            : VisibleEmpoweredPunch ? VisibleHeavyClip.length : stage == 1 ? combo.straight.length : combo.jab.length;
+        private float StrikeEndTime(int stage)
+        {
+            if (combo.SixHitEnabled)
+                return combo.StrikeWindow(combo.DuelClip(stage), stage, combo.DuelContact(stage)).z;
+            return VisibleEmpoweredPunch ? VisibleHeavyClip.length : stage == 1 ? combo.straight.length : combo.jab.length;
+        }
 
         private void SampleStrike(int stage, float time)
         {

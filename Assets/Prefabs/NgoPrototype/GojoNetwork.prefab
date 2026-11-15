@@ -818,6 +818,7 @@ MonoBehaviour:
   jabRecoveryMultiplier: 1
   straightRecoveryMultiplier: 1
   useOriginalStrikePlayback: 1
+  trimDuelStrikes: 1
   leftKickOverride: {fileID: -203655887218126122, guid: aea15e4746164384cb6cb905557f6ef9, type: 3}
   rightKickOverride: {fileID: -203655887218126122, guid: 07cf3533dfcfada4998d3031342f1c71, type: 3}
   hookOverride: {fileID: -203655887218126122, guid: 0bed80d0a4ad87348b713953ceb0d542, type: 3}

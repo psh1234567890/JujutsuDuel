@@ -153,7 +153,10 @@ namespace JujutsuDuel.Diagnostics
             DisableInputs(nav);
             sukuna = nav.player;
             gojo = nav.opponent;
-            Check("Sukuna has the six-hit duel clips", sukuna.GetComponent<GojoTwoHitCombo>().SixHitEnabled);
+            var sukunaCombo = sukuna.GetComponent<GojoTwoHitCombo>();
+            Check("Sukuna starts his six-hit duel chain", sukunaCombo.SixHitEnabled && sukunaCombo.RequestPunch());
+            yield return CheckComboStages(sukunaCombo, new[] { "SukunaV22_MixamoJab", "SukunaV22_MixamoRightPunch",
+                "SukunaV22_MixamoLeftKick", "SukunaV22_MixamoRightKick", "SukunaV22_MixamoLeftPunch", "SukunaV22_MixamoCross" });
             Place(sukuna, Vector3.zero);
             Place(gojo, new Vector3(0f, 4f, 4f));
             Check("Dismantle keeps its existing 15 energy cost",
@@ -242,29 +245,8 @@ namespace JujutsuDuel.Diagnostics
             Check("Gojo starts the six-hit duel chain", combo.SixHitEnabled && combo.RequestPunch());
             Check("early right-click infusion charges once", flash.TryFocus() && !flash.TimingMatched
                 && !flash.TryFocus() && energy.CurrentEnergy == energyBefore - 2);
-            string[] clipNames = combo.useOriginalStrikePlayback
-                ? new[] { "GojoV10_MixamoJab", "GojoV10_MixamoRightPunch", "GojoV10_MixamoLeftKick",
-                    "GojoV10_MixamoRightKick", "GojoV10_MixamoUppercut", "GojoV10_MixamoCross" }
-                : new[] { null, null, "LeftKick", "RightKick", "LeftHook", null };
-            for (int stage = 0; stage < clipNames.Length; stage++)
-            {
-                int expectedStage = stage;
-                float startsBy = Time.time + 1.5f;
-                yield return new WaitUntil(() => combo.Stage == expectedStage && punch.IsAttacking || Time.time > startsBy);
-                bool valid = combo.Stage == stage && punch.IsAttacking
-                    && (clipNames[stage] == null || combo.CurrentClip.name == clipNames[stage]);
-                Check("combo stage " + (stage + 1), valid);
-                if (!valid) yield break;
-                if (combo.useOriginalStrikePlayback)
-                    Check("original speed and full duration for combo stage " + (stage + 1),
-                        combo.ActivePlaybackSpeed == 1f && combo.ActiveRecoverySpeed == 1f
-                        && Mathf.Abs(punch.WindupDuration + punch.RecoveryDuration - combo.CurrentClip.length) < 0.0001f);
-                if (stage == clipNames.Length - 1) break;
-                yield return new WaitUntil(() => !punch.IsAttacking
-                    || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= 0.16f);
-                Check("follow-up input " + (stage + 2), combo.RequestPunch());
-            }
-            yield return new WaitUntil(() => !punch.IsAttacking);
+            yield return CheckComboStages(combo, new[] { "GojoV10_MixamoJab", "GojoV10_MixamoRightPunch",
+                "GojoV10_MixamoLeftKick", "GojoV10_MixamoRightKick", "GojoV10_MixamoUppercut", "GojoV10_MixamoCross" });
             Check("all six strikes land with one infused hit", enemyBefore - nav.opponent.CurrentHealth == 177);
 
             var recovery = nav.player.GetComponent<DuelTechniqueRecovery>();
@@ -284,6 +266,37 @@ namespace JujutsuDuel.Diagnostics
                 enemyBefore - nav.opponent.CurrentHealth == 50 && recovery.OutputPercent == 75);
             Check("next infusion window is wider", combo.RequestPunch()
                 && Mathf.Abs(flash.WindowSeconds - 0.091f) < 0.001f);
+        }
+
+        private IEnumerator CheckComboStages(GojoTwoHitCombo combo, string[] clipNames)
+        {
+            var punch = combo.Punch;
+            int[] firstFrames = { 5, 3, 8, 8, 4, 11 };
+            int[] removedEndFrames = { 5, 4, 14, 14, 6, 10 };
+            for (int stage = 0; stage < clipNames.Length; stage++)
+            {
+                int expectedStage = stage;
+                float startsBy = Time.time + 1.5f;
+                yield return new WaitUntil(() => combo.Stage == expectedStage && punch.IsAttacking || Time.time > startsBy);
+                var clip = combo.CurrentClip;
+                bool valid = combo.Stage == stage && punch.IsAttacking && clip.name == clipNames[stage];
+                Check("combo plays " + clipNames[stage], valid);
+                if (!valid) yield break;
+
+                float start = firstFrames[stage] / clip.frameRate;
+                float end = clip.length - removedEndFrames[stage] / clip.frameRate;
+                float contact = clip.length * combo.DuelContact(stage);
+                Check("trimmed full-body strike at 1.5x " + clip.name, combo.ActivePlaybackSpeed == 1.5f
+                    && combo.ActiveRecoverySpeed == 1.5f
+                    && Mathf.Abs(punch.WindupDuration * 1.5f + start - contact) < .001f
+                    && Mathf.Abs(punch.RecoveryDuration * 1.5f + contact - end) < .001f
+                    && Mathf.Abs(combo.SourceTime - Mathf.Min(end, start + punch.AttackElapsed * 1.5f)) < .001f);
+                if (stage == clipNames.Length - 1) break;
+                yield return new WaitUntil(() => !punch.IsAttacking
+                    || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= 0.16f);
+                Check("queues the next strike after " + clip.name, combo.RequestPunch());
+            }
+            yield return new WaitUntil(() => !punch.IsAttacking);
         }
 
         private static CursedEnergy Energy(Health health) => health.GetComponent<CursedEnergy>();

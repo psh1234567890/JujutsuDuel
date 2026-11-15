@@ -4412,6 +4412,7 @@ MonoBehaviour:
   empoweredPunch: {fileID: -203655887218126122, guid: 63b3d9cfc85767543a872f4b069c1592, type: 3}
   empoweredHook: {fileID: -203655887218126122, guid: 544517cd71e3e9742b66f6dc3fcdbda7, type: 3}
   useOriginalStrikePlayback: 1
+  trimDuelStrikes: 1
   leftKickOverride: {fileID: -203655887218126122, guid: 21f1bc0ab894bb4498e518911a5e56d1, type: 3}
   rightKickOverride: {fileID: -203655887218126122, guid: ceca18edcc3c90a4798851b05d8e59d7, type: 3}
   hookOverride: {fileID: -203655887218126122, guid: ae6691c4722c96e4b844d2af636bfcac, type: 3}

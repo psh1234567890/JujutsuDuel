@@ -1458,8 +1458,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.PunchAttack
   fist: {fileID: 122646277}
-  windup: 0.53333336
-  recovery: 0.5
+  windup: 0.24444444
+  recovery: 0.22222222
   hitCenter: {x: 0, y: 1.1, z: 0.95}
   hitRadius: 0.55
   damage: 20
@@ -3245,6 +3245,7 @@ MonoBehaviour:
   empoweredPunch: {fileID: -203655887218126122, guid: 63b3d9cfc85767543a872f4b069c1592, type: 3}
   empoweredHook: {fileID: -203655887218126122, guid: 544517cd71e3e9742b66f6dc3fcdbda7, type: 3}
   useOriginalStrikePlayback: 1
+  trimDuelStrikes: 1
   leftKickOverride: {fileID: -203655887218126122, guid: 21f1bc0ab894bb4498e518911a5e56d1, type: 3}
   rightKickOverride: {fileID: -203655887218126122, guid: ceca18edcc3c90a4798851b05d8e59d7, type: 3}
   hookOverride: {fileID: -203655887218126122, guid: ae6691c4722c96e4b844d2af636bfcac, type: 3}
@@ -14827,7 +14828,7 @@ MonoBehaviour:
   referenceWalkSpeed: 5.5
   blendSeconds: 0.08
   useOriginalPunchPlayback: 1
-  punchWindow: {x: 0, y: 0.53333336, z: 1.0333334}
+  punchWindow: {x: 0.16666667, y: 0.53333336, z: 0.8666667}
 --- !u!1 &1546780061
 GameObject:
   m_ObjectHideFlags: 0

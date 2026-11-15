@@ -12,6 +12,7 @@ namespace JujutsuDuel.Prototype
         public AnimationClip empoweredPunch;
         public AnimationClip empoweredHook;
         public bool useOriginalStrikePlayback;
+        public bool trimDuelStrikes;
         public AnimationClip leftKickOverride, rightKickOverride;
         public AnimationClip hookOverride;
         [Range(0.05f, 0.95f)] public float kickContact = 0.44f;
@@ -37,9 +38,16 @@ namespace JujutsuDuel.Prototype
         private float followupUntil = -1f;
         private bool lastEmpowered;
         private AnimationClip activeClip;
+        private Vector3 activeSourceWindow;
         private AnimationClip leftKick, rightKick, leftHook;
         private CombatMotion combatMotion;
+        private const float TrimmedStrikeSpeed = 1.5f;
         private static readonly int[] DuelStrikeDamage = { 20, 24, 26, 28, 32, 40 };
+        // Source frames removed from preparation and recovery, in combo order.
+        private static readonly Vector2Int[] TrimmedFrames =
+        {
+            new(5, 5), new(3, 4), new(8, 14), new(8, 14), new(4, 6), new(11, 10)
+        };
 
         public int Stage { get; private set; } = -1;
         public int StartedAttacks { get; private set; }
@@ -55,14 +63,14 @@ namespace JujutsuDuel.Prototype
             {
                 var clip = CurrentClip;
                 if (clip == null) return 0f;
-                if (punch == null || !punch.IsAttacking) return clip.length;
+                if (punch == null || !punch.IsAttacking) return activeClip != null ? activeSourceWindow.z : clip.length;
                 float elapsed = punch.AttackElapsed;
                 // Both phases meet at the exact sampled contact pose. Snapshot
                 // rates are immutable until the next accepted strike, including
                 // when Inspector values change while the current strike plays.
                 float preparation = Mathf.Min(elapsed, punch.WindupDuration) * ActivePlaybackSpeed;
                 float recovery = Mathf.Max(0f, elapsed - punch.WindupDuration) * ActiveRecoverySpeed;
-                return Mathf.Min(clip.length, preparation + recovery);
+                return Mathf.Min(activeSourceWindow.z, activeSourceWindow.x + preparation + recovery);
             }
         }
         public AnimationClip CurrentClip => Stage >= 0 && activeClip != null ? activeClip : Stage == 1 ? straight : jab;
@@ -113,6 +121,27 @@ namespace JujutsuDuel.Prototype
             _ => empoweredContact
         };
 
+        // x/y/z are source seconds for the first frame, contact, and last frame.
+        internal Vector3 StrikeWindow(AnimationClip clip, int stage, float contact)
+        {
+            float impact = clip.length * contact;
+            if (!trimDuelStrikes || !SixHitEnabled || stage < 0 || stage >= TrimmedFrames.Length || clip.frameRate <= 0f)
+                return new Vector3(0f, impact, clip.length);
+
+            Vector2Int trim = TrimmedFrames[stage];
+            float frameSeconds = 1f / clip.frameRate;
+            float start = Mathf.Clamp(impact - frameSeconds, 0f, trim.x * frameSeconds);
+            float end = Mathf.Min(clip.length, Mathf.Max(impact + frameSeconds, clip.length - trim.y * frameSeconds));
+            return new Vector3(start, impact, end);
+        }
+
+        internal static float SampleStrikeWindow(Vector3 window, float elapsed, float windup, float recovery)
+        {
+            if (elapsed <= windup)
+                return Mathf.Lerp(window.x, window.y, elapsed / Mathf.Max(.001f, windup));
+            return Mathf.Lerp(window.y, window.z, (elapsed - windup) / Mathf.Max(.001f, recovery));
+        }
+
         public bool RequestPunch(bool empowered = false, bool hook = false)
         {
             if (!CanAct) { CancelChain(); return false; }
@@ -135,20 +164,23 @@ namespace JujutsuDuel.Prototype
             AnimationClip heavyClip = hook ? empoweredHook : empoweredPunch;
             bool heavy = empowered && heavyClip != null;
             AnimationClip clip = SixHitEnabled ? DuelClip(stage) : heavy ? heavyClip : stage == 1 ? straight : jab;
-            float baseSpeed = useOriginalStrikePlayback ? 1f : SixHitEnabled && stage >= 2 && stage <= 4 ? 2.8f
+            bool trimmed = trimDuelStrikes && SixHitEnabled;
+            bool uniformSpeed = trimmed || useOriginalStrikePlayback;
+            float baseSpeed = trimmed ? TrimmedStrikeSpeed
+                : useOriginalStrikePlayback ? 1f : SixHitEnabled && stage >= 2 && stage <= 4 ? 2.8f
                 : heavy || (SixHitEnabled && stage == 5) ? empoweredPlaybackSpeed : playbackSpeed;
             if (!CanAct || clip == null || clip.length <= 0f || float.IsNaN(baseSpeed) || float.IsInfinity(baseSpeed)
                 || (heavy && baseSpeed <= 0f)) return false;
-            float strikeMultiplier = useOriginalStrikePlayback || heavy ? 1f : stage == 1 ? straightSpeedMultiplier : 1f;
-            float recoveryMultiplier = useOriginalStrikePlayback ? 1f : heavy ? empoweredRecoveryMultiplier : stage == 1 ? straightRecoveryMultiplier : jabRecoveryMultiplier;
+            float strikeMultiplier = uniformSpeed || heavy ? 1f : stage == 1 ? straightSpeedMultiplier : 1f;
+            float recoveryMultiplier = uniformSpeed ? 1f : heavy ? empoweredRecoveryMultiplier : stage == 1 ? straightRecoveryMultiplier : jabRecoveryMultiplier;
             if (!ValidMultiplier(strikeMultiplier) || !ValidMultiplier(recoveryMultiplier)) return false;
             float acceptedSpeed = Mathf.Max(0.1f, baseSpeed) * strikeMultiplier;
             float acceptedRecoverySpeed = acceptedSpeed * recoveryMultiplier;
             if (!ValidMultiplier(acceptedSpeed) || !ValidMultiplier(acceptedRecoverySpeed)) return false;
-            float contactSourceTime = clip.length * (SixHitEnabled ? DuelContact(stage)
+            Vector3 window = StrikeWindow(clip, stage, SixHitEnabled ? DuelContact(stage)
                 : heavy ? (hook ? hookContact : empoweredContact) : stage == 1 ? straightContact : jabContact);
-            float contact = contactSourceTime / acceptedSpeed;
-            float recovery = (clip.length - contactSourceTime) / acceptedRecoverySpeed;
+            float contact = (window.y - window.x) / acceptedSpeed;
+            float recovery = (window.z - window.y) / acceptedRecoverySpeed;
             bool accepted = SixHitEnabled
                 ? punch.TryDuelStrike(contact, recovery, DuelStrikeDamage[stage], stage == 2 || stage == 3)
                 : punch.TryPunchTimed(empowered, contact, recovery);
@@ -156,6 +188,7 @@ namespace JujutsuDuel.Prototype
             Stage = stage;
             UsesEmpoweredClip = heavy;
             activeClip = clip;
+            activeSourceWindow = window;
             ActivePlaybackSpeed = acceptedSpeed;
             ActiveRecoverySpeed = acceptedRecoverySpeed;
             lastEmpowered = empowered;

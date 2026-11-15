@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 14 combo timing
+
+- Use protocol 14 on both PCs. Gojo and Sukuna play their trimmed six-hit combos at 1.5× speed. Both peers use the same source-frame contact and the host's strike timing.
+
 ### Protocol 13 Sukuna V22
 
 - Use the same protocol 13 build on both PCs. Sukuna uses the V22 body and the full original-speed Mixamo combo. The left roundhouse comes before the right roundhouse.

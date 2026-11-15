@@ -67,6 +67,16 @@ namespace JujutsuDuel.Diagnostics
                 InputSystem.QueueStateEvent(mouse, new MouseState());
             }
 
+            var gojoMotion = gojo.GetComponentInChildren<GojoTwoHitMotion>();
+            yield return Until(() => gojoMotion.VisibleStage == 0 && gojoMotion.SourceTime > .18f);
+            float jabTime = gojoMotion.SourceTime;
+            float jabFrameTime = Time.time;
+            yield return new WaitForSeconds(.06f);
+            float sampled = gojoMotion.SourceTime - jabTime;
+            if (!Check("trimmed Gojo jab plays at 1.5x on this peer", gojoMotion.VisibleStage == 0
+                && jabTime >= 5f / 30f && Mathf.Abs(sampled - (Time.time - jabFrameTime) * 1.5f) < .045f))
+                yield break;
+
             yield return Until(() => sukuna.HealthPoints.Value < 3000);
             if (!Check("remote punch replicated", sukuna.HealthPoints.Value == 2980)) yield break;
             yield return new WaitForSeconds(.9f);
