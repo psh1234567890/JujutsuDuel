@@ -27,7 +27,10 @@ namespace JujutsuDuel.Prototype
             palmLength = along.magnitude;
             along /= palmLength;
             Vector3 across = Vector3.ProjectOnPlane(fingers[1][0].position - fingers[4][0].position, along).normalized;
-            Vector3 normal = Vector3.Cross(along, across) * (right ? -1f : 1f);
+            Vector3 normal = Vector3.Cross(along, across);
+            // The thumb sits forward of the knuckles on the right V10 hand.
+            if (right && Vector3.Dot(normal, fingers[0][0].position - wrist.position) < 0f)
+                normal = -normal;
             palmBasis = Quaternion.Inverse(wrist.rotation) * Quaternion.LookRotation(along, normal);
             for (int finger = 0; finger < fingers.Length; finger++)
                 for (int joint = 0; joint < JointsPerFinger; joint++)
@@ -36,13 +39,15 @@ namespace JujutsuDuel.Prototype
             if (right)
             {
                 released = new Quaternion[joints.Length];
-                SetFinger(fingers[0], 0, new Vector3(26, 40, 48), new Vector3(35, 12, -23), held);
-                SetFinger(fingers[1], 1, new Vector3(1, 3, 7), new Vector3(4, 2, 1), held);
-                SetFinger(fingers[2], 2, new Vector3(61, 128, 157), new Vector3(2, 2, 4), held);
-                SetFinger(fingers[3], 3, new Vector3(65, 130, 158), new Vector3(-4, -5, -2), held);
-                SetFinger(fingers[4], 4, new Vector3(67, 132, 161), new Vector3(-11, -9, -5), held);
+                SetFinger(fingers[0], 0, new Vector3(15, 26, 36), new Vector3(17, -6, -32), held);
+                SetFinger(fingers[1], 1, new Vector3(1, 3, 5), new Vector3(0, -2, -2), held);
+                SetFinger(fingers[2], 2, new Vector3(67, 163, 218), new Vector3(3, 4, 4), held);
+                SetFinger(fingers[3], 3, new Vector3(68, 163, 221), new Vector3(-3, -3, -2), held);
+                SetFinger(fingers[4], 4, new Vector3(65, 156, 208), new Vector3(-7, -5, -3), held);
                 System.Array.Copy(held, released, held.Length);
-                SetFinger(fingers[2], 2, new Vector3(2, 4, 8), new Vector3(-4, -3, -2), released);
+                SetFinger(fingers[0], 0, new Vector3(20, 33, 48), new Vector3(18, -4, -28), released);
+                SetFinger(fingers[1], 1, new Vector3(1, 3, 5), new Vector3(-2, -3, -3), released);
+                SetFinger(fingers[2], 2, new Vector3(2, 5, 8), new Vector3(2, 3, 3), released);
             }
             else
             {
@@ -110,6 +115,8 @@ namespace JujutsuDuel.Prototype
 
         internal Quaternion WristRotation(Vector3 fingers, Vector3 palm) =>
             Quaternion.LookRotation(fingers, palm) * Quaternion.Inverse(palmBasis);
+
+        internal Vector3 PalmNormal => palmBasis * Vector3.up;
 
         internal Vector3 CupCenter(float radius)
         {

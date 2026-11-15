@@ -132,6 +132,7 @@ namespace JujutsuDuel.NgoPrototype
         private GojoTwoHitMotion punchMotion;
         private GojoSpellHands spellHands;
         private SpellAudioPresentation spellAudio;
+        private GojoSpellChant spellChant;
         private AkaImpactPresentation akaImpact;
         private MurasakiImpactPresentation purpleImpact;
         private GojoImpactFeedback punchAudio;
@@ -195,9 +196,9 @@ namespace JujutsuDuel.NgoPrototype
             blackFlash = GetComponent<BlackFlashPunch>();
             punchMotion = GetComponentInChildren<GojoTwoHitMotion>();
             combatMotion = GetComponent<CombatMotion>();
-            if (Gojo) Aka?.SetPreparation(HeldSpell.AkaPreparationSeconds);
             if (IsClient) SetupCombatPresentation();
             domain?.ConfigureForNetwork(Health, Gojo, () => Round.Value == RoundState.Active, DomainTargets, IsServer);
+            if (Gojo) spellChant = GojoSpellChant.GetOrAdd(gameObject);
             recovery = GetComponent<DuelTechniqueRecovery>();
             simple?.ConfigureNetworkPressure(IsUnderDomainPressure);
             // Original PlayerInputReader must NEVER read keyboard for proxies.
@@ -258,6 +259,7 @@ namespace JujutsuDuel.NgoPrototype
             if (punchMotion != null) punchMotion.NetworkPresentationPosition = null;
             movementPrediction = null;
             if (IsServer) StopCombat();
+            spellChant?.StopVoice();
             domain?.PresentCastVoice(false, 0f);
             if (domain != null) domain.SlashLanded -= PresentDomainSlashRpc;
             if (blackFlash != null) blackFlash.Landed -= OnBlackFlashLanded;
@@ -361,6 +363,7 @@ namespace JujutsuDuel.NgoPrototype
                 {
                     ClearRemoteFusionViews();
                     spellHands?.StopNetworkPresentation();
+                    spellChant?.StopVoice();
                 }
                 RefreshProxyOrbs();
                 RefreshTechniqueViews();
@@ -809,7 +812,7 @@ namespace JujutsuDuel.NgoPrototype
                 Ao.Launched += PresentAoLaunch;
                 Aka.Created += ObserveAka;
                 Aka.Launched += PresentAkaLaunch;
-                Aka.PreparationCancelled += SendAkaCancellation;
+                if (spellChant != null) spellChant.Cancelled += SendCastCancellation;
                 Fusion.Fused += ObservePurple;
                 Fusion.Launched += PresentPurpleLaunch;
             }
@@ -821,7 +824,7 @@ namespace JujutsuDuel.NgoPrototype
                 Ao.Launched -= PresentAoLaunch;
                 Aka.Created -= ObserveAka;
                 Aka.Launched -= PresentAkaLaunch;
-                Aka.PreparationCancelled -= SendAkaCancellation;
+                if (spellChant != null) spellChant.Cancelled -= SendCastCancellation;
                 Fusion.Fused -= ObservePurple;
                 Fusion.Launched -= PresentPurpleLaunch;
             }
@@ -844,20 +847,26 @@ namespace JujutsuDuel.NgoPrototype
         private void ObserveSpell(SpellOrb orb, AttackKind kind)
         {
             orb.HitApplied += OnSpellHit;
-            PresentSpellCastRpc(kind, false, orb.transform.position);
+            PresentSpellCastRpc(kind, false, orb.transform.position, Vector3.zero, NetworkManager.ServerTime.Time);
         }
 
-        private void PresentAoLaunch(SpellOrb orb) => PresentSpellCastRpc(AttackKind.Ao, true, orb.transform.position);
-        private void PresentAkaLaunch(SpellOrb orb) => PresentSpellCastRpc(AttackKind.Aka, true, orb.transform.position);
-        private void PresentPurpleLaunch(SpellOrb orb) => PresentSpellCastRpc(AttackKind.Murasaki, true, orb.transform.position);
+        private void PresentAoLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Ao, orb);
+        private void PresentAkaLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Aka, orb);
+        private void PresentPurpleLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Murasaki, orb);
+        private void PresentSpellLaunch(AttackKind kind, SpellOrb orb) =>
+            PresentSpellCastRpc(kind, true, orb.transform.position, orb.transform.forward, 0d);
 
-        private void SendAkaCancellation() => CancelAkaPresentationRpc();
+        private void SendCastCancellation(AttackKind kind)
+        {
+            if (IsSpawned) CancelSpellPresentationRpc(kind);
+        }
 
         [Rpc(SendTo.NotServer)]
-        private void CancelAkaPresentationRpc(RpcParams context = default)
+        private void CancelSpellPresentationRpc(AttackKind kind, RpcParams context = default)
         {
-            if (context.Receive.SenderClientId == Unity.Netcode.NetworkManager.ServerClientId)
-                spellHands?.CancelNetworkAka();
+            if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+            spellHands?.CancelNetworkCast(kind);
+            spellChant?.Cancel(kind);
         }
 
         private void OnSpellHit(SpellImpactResult hit)
@@ -881,11 +890,13 @@ namespace JujutsuDuel.NgoPrototype
         }
 
         [Rpc(SendTo.NotServer)]
-        private void PresentSpellCastRpc(AttackKind kind, bool launched, Vector3 position, RpcParams context = default)
+        private void PresentSpellCastRpc(AttackKind kind, bool launched, Vector3 position, Vector3 direction,
+            double startedAt, RpcParams context = default)
         {
             if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
-            spellHands?.PresentNetworkCast(kind, launched);
+            spellHands?.PresentNetworkCast(kind, launched, direction);
             spellAudio?.Play(kind, launched ? SpellAudioCue.Launch : SpellAudioCue.Creation, position);
+            if (!launched) spellChant?.Present(kind, Mathf.Max(0f, (float)(NetworkManager.ServerTime.Time - startedAt)));
         }
 
         [Rpc(SendTo.NotServer)]

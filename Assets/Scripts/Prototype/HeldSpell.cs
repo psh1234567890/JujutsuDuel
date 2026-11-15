@@ -13,8 +13,6 @@ namespace JujutsuDuel.Prototype
     // One component per hand; Ao and Aka keep independent instances and costs.
     public sealed class HeldSpell : MonoBehaviour
     {
-        internal const float AkaPreparationSeconds = 0.6f;
-
         [SerializeField] private CursedEnergy energy;
         [SerializeField] private PunchAttack punchAttack;
         [SerializeField] private Transform handAnchor;
@@ -23,41 +21,20 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private MurasakiSpell fusionSpell;
 
         private SpellOrb orb;
-        private Health health;
-        private CombatMotion motion;
-        private float readyAt;
         private const float MinimumRange = 4f;
         private const float RangeStep = 2f;
         private float selectedRange = 12f;
 
         public float SelectedRange => selectedRange;
-        internal float PreparationSeconds { get; private set; }
-        internal bool ReadyToRelease => State == SpellState.Holding && Time.time >= readyAt;
+        internal AttackKind Kind => orbPrefab != null ? orbPrefab.Kind : AttackKind.Unknown;
+        internal GojoSpellChant Chant { get; set; }
+        internal bool ReadyToRelease => State == SpellState.Holding && (Chant == null || Chant.CanRelease(Kind));
 
         internal void SetDuelCost()
         {
             if (orbPrefab == null) return;
             if (orbPrefab.Kind == AttackKind.Ao) creationCost = 5;
             else if (orbPrefab.Kind == AttackKind.Aka) creationCost = 10;
-        }
-
-        internal void SetPreparation(float seconds)
-        {
-            PreparationSeconds = seconds;
-            health = GetComponent<Health>();
-            motion = GetComponent<CombatMotion>();
-        }
-
-        private bool PreparationInterrupted => (health != null && (health.ActionsLocked || health.IsDefeated))
-            || (motion != null && motion.IsKnockedBack);
-
-        private void Update()
-        {
-            if (PreparationSeconds > 0f && State == SpellState.Holding && !ReadyToRelease && PreparationInterrupted)
-            {
-                ConsumeHeld();
-                PreparationCancelled?.Invoke();
-            }
         }
 
         // A range change is allowed only while the chosen orb is held.
@@ -83,7 +60,6 @@ namespace JujutsuDuel.Prototype
         // or hit timing.
         public event System.Action<SpellOrb> Created;
         public event System.Action<SpellOrb> Launched;
-        internal event System.Action PreparationCancelled;
 
         public SpellOrb ActiveOrb => orb != null && orb.IsAvailable ? orb : null;
         public SpellState State => ActiveOrb == null ? SpellState.Empty
@@ -93,7 +69,6 @@ namespace JujutsuDuel.Prototype
         public bool TryToggle(Vector3 aimPoint, bool spatialAim = false)
         {
             if (!isActiveAndEnabled || DuelTechniqueRecovery.BlocksInnate(this) || (punchAttack != null && punchAttack.IsAttacking)
-                || (PreparationSeconds > 0f && PreparationInterrupted)
                 || (fusionSpell != null && fusionSpell.State != SpellState.Empty))
             {
                 return false;
@@ -111,6 +86,7 @@ namespace JujutsuDuel.Prototype
             }
 
             if (State != SpellState.Empty || energy == null || handAnchor == null
+                || Chant != null && !Chant.CanBegin(Kind)
                 || orbPrefab == null || !energy.TrySpend(creationCost))
             {
                 return false;
@@ -120,7 +96,7 @@ namespace JujutsuDuel.Prototype
             orb.transform.localPosition = Vector3.zero;
             orb.transform.localRotation = Quaternion.identity;
             orb.Initialize(transform);
-            readyAt = Time.time + PreparationSeconds;
+            Chant?.Begin(Kind);
             Created?.Invoke(orb);
             return true;
         }
@@ -136,10 +112,12 @@ namespace JujutsuDuel.Prototype
             orb.gameObject.SetActive(false);
             Destroy(orb.gameObject);
             orb = null;
+            Chant?.Cancel(Kind);
         }
 
         private void OnDisable()
         {
+            Chant?.Cancel(Kind);
             if (orb != null)
             {
                 Destroy(orb.gameObject);

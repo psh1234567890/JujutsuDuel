@@ -23,7 +23,7 @@ namespace JujutsuDuel.Diagnostics
             var root = new GameObject(nameof(DuelCombatRulesVerification));
             DontDestroyOnLoad(root);
             var smoke = root.AddComponent<DuelCombatRulesVerification>();
-            smoke.deadline = Time.realtimeSinceStartup + 45f;
+            smoke.deadline = Time.realtimeSinceStartup + 60f;
             smoke.StartCoroutine(smoke.Run());
         }
 
@@ -47,13 +47,30 @@ namespace JujutsuDuel.Diagnostics
             Place(nav.opponent, Vector3.forward * 5f);
             var hands = nav.player.GetComponentInChildren<GojoSpellHands>();
             Vector3 aim = nav.opponent.GetComponent<CharacterController>().bounds.center;
-            Check("prepare Ao and Aka at duel costs", hands.ao.TryToggle(aim, true) && hands.aka.TryToggle(aim, true)
-                && Energy(nav.player).CurrentEnergy == 985);
-            Check("Aka preparation rejects early launch and fusion", !hands.aka.TryToggle(aim, true)
+            Check("Ao starts its chant and rejects early fire or a second chant", hands.ao.TryToggle(aim, true)
+                && !hands.ao.TryToggle(aim, true) && !hands.aka.TryToggle(aim, true)
+                && Energy(nav.player).CurrentEnergy == 995);
+            var techniqueVoice = nav.player.transform.Find("Gojo spell chant")?.GetComponent<AudioSource>();
+            Check("Ao voice uses the unmodified clip", techniqueVoice != null
+                && techniqueVoice.clip == GojoSpellChant.ClipFor(AttackKind.Ao) && techniqueVoice.pitch == 1f);
+            nav.player.ApplyDamage(20);
+            Check("a light hit preserves the current chant", hands.ao.State == SpellState.Holding && !hands.ao.ReadyToRelease);
+            yield return new WaitUntil(() => hands.ao.ReadyToRelease);
+            Check("Aka starts after Ao and cannot fire or fuse early", hands.aka.TryToggle(aim, true)
+                && !hands.aka.TryToggle(aim, true) && !hands.murasaki.TryToggle(aim, true));
+            nav.player.ApplyDamage(55);
+            Check("a heavy hit stops Aka and clears its orb", hands.aka.State == SpellState.Empty
+                && hands.ao.ReadyToRelease && techniqueVoice != null && !techniqueVoice.isPlaying);
+            nav.player.Heal(75);
+            Check("Aka can start a fresh chant after interruption", hands.aka.TryToggle(aim, true)
+                && !hands.aka.ReadyToRelease);
+            yield return new WaitUntil(() => hands.aka.ReadyToRelease);
+            Check("completed ingredients can fuse", hands.murasaki.TryToggle(aim, true));
+            Check("fused Murasaki starts a separate chant and cannot launch early",
+                techniqueVoice != null && techniqueVoice.clip == GojoSpellChant.ClipFor(AttackKind.Murasaki)
                 && !hands.murasaki.TryToggle(aim, true));
-            yield return new WaitForSeconds(0.65f);
-            Check("completed Aka preparation can fuse", hands.murasaki.TryToggle(aim, true));
-            yield return null;
+            float releaseAt = Time.time + GojoSpellChant.ClipFor(AttackKind.Murasaki).length + .06f;
+            yield return new WaitUntil(() => Time.time >= releaseAt && !techniqueVoice.isPlaying);
             var purple = hands.murasaki.ActiveOrb;
             Check("launch fused Murasaki", hands.murasaki.TryToggle(aim, true));
             float hitDeadline = Time.time + 0.85f;
@@ -67,7 +84,7 @@ namespace JujutsuDuel.Diagnostics
             for (int step = 0; step < 10; step++)
                 motor.TickAerial(Vector3.zero, before + Vector3.forward * 20f, 0.02f, false, false, false, null);
             Check("Ao dash travels seven metres and costs five", Mathf.Abs(nav.player.transform.position.x - before.x - 7f) < 0.2f
-                && Energy(nav.player).CurrentEnergy == 980 && !motor.TryAoDash(Vector3.right));
+                && Energy(nav.player).CurrentEnergy == 970 && !motor.TryAoDash(Vector3.right));
             var localVoid = nav.GetComponent<DuelDomain>();
             var motion = nav.player.GetComponentInChildren<GojoTwoHitMotion>();
             Check("Gojo starts the imported domain cast", localVoid.TryExpand());
@@ -79,7 +96,7 @@ namespace JujutsuDuel.Diagnostics
             nav.player.GetComponent<CombatMotion>().TryKnockback(Vector3.right, 0.3f, 0.15f);
             yield return new WaitForSeconds(0.2f);
             Check("knockback cancels the domain hand sign before charging energy", !localVoid.IsCasting
-                && !localVoid.IsActive && !motion.ShowingDomainCast && Energy(nav.player).CurrentEnergy == 980);
+                && !localVoid.IsActive && !motion.ShowingDomainCast && Energy(nav.player).CurrentEnergy == 970);
             Check("the interrupted chant stops", voice != null && !voice.isPlaying);
             Place(nav.player, Vector3.up * 3f);
             yield return new WaitForSeconds(.25f);

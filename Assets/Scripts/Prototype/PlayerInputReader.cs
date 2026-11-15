@@ -73,7 +73,6 @@ namespace JujutsuDuel.Prototype
             if (aerialCombat)
             {
                 motor.EnableAerialCombat(character);
-                if (character == CombatCharacter.Gojo) akaSpell?.SetPreparation(HeldSpell.AkaPreparationSeconds);
             }
             twoHitCombo = GetComponent<GojoTwoHitCombo>();
             blackFlash = GetComponent<BlackFlashPunch>();

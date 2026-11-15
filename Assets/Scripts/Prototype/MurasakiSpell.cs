@@ -12,6 +12,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private SpellOrb orbPrefab;
 
         private SpellOrb orb;
+        internal GojoSpellChant Chant { get; set; }
 
         // Accepted actions only; observers do not own fusion, costs or flight timing.
         public event System.Action<SpellOrb> Fused;
@@ -30,6 +31,7 @@ namespace JujutsuDuel.Prototype
 
             if (State == SpellState.Holding)
             {
+                if (Chant != null && !Chant.CanRelease(AttackKind.Murasaki)) return false;
                 Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, aimPoint, spatialAim, transform.forward);
 
                 orb.Launch(direction, spatialAim);
@@ -39,6 +41,7 @@ namespace JujutsuDuel.Prototype
 
             if (State != SpellState.Empty || aoSpell == null || akaSpell == null
                 || aoSpell == akaSpell || handAnchor == null || orbPrefab == null
+                || Chant != null && !Chant.CanBegin(AttackKind.Murasaki)
                 || !aoSpell.ReadyToRelease || !akaSpell.ReadyToRelease)
             {
                 return false;
@@ -52,6 +55,7 @@ namespace JujutsuDuel.Prototype
             orb.Initialize(transform);
             aoSpell.ConsumeHeld();
             akaSpell.ConsumeHeld();
+            Chant?.Begin(AttackKind.Murasaki);
             Fused?.Invoke(orb);
             return true;
         }
@@ -62,10 +66,12 @@ namespace JujutsuDuel.Prototype
             orb.gameObject.SetActive(false);
             Destroy(orb.gameObject);
             orb = null;
+            Chant?.Cancel(AttackKind.Murasaki);
         }
 
         private void OnDisable()
         {
+            Chant?.Cancel(AttackKind.Murasaki);
             if (orb != null)
             {
                 Destroy(orb.gameObject);

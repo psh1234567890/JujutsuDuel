@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 15 Gojo technique chants
+
+- Use protocol 15 on both PCs. The host permits Ao, Aka and fused Murasaki to launch after the corresponding Japanese chant. Heavy hits cancel the active chant and its preparation on both peers.
+
 ### Protocol 14 combo timing
 
 - Use protocol 14 on both PCs. Gojo and Sukuna play their trimmed six-hit combos at 1.5× speed. Both peers use the same source-frame contact and the host's strike timing.

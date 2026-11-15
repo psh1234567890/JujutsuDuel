@@ -144,7 +144,46 @@ namespace JujutsuDuel.Diagnostics
                 OwnFighter.HealthPoints.Value == (host ? 3000 : 1000) &&
                 OtherFighter.HealthPoints.Value == (host ? 1000 : 3000) &&
                 OwnFighter.EnergyPoints.Value == (host ? 4000 : 1000))) yield break;
+
+            gojo = host ? OtherFighter : OwnFighter;
+            if (!host) yield return Tap(keyboard, Key.Q);
+            yield return Until(() => gojo.AoPhase.Value == (byte)SpellState.Holding);
+            yield return Until(() => gojo.transform.Find("Gojo spell chant") != null);
+            var chant = gojo.transform.Find("Gojo spell chant")?.GetComponent<AudioSource>();
+            if (!Check("Ao chant starts on both peers", chant != null && chant.isPlaying
+                && chant.clip == GojoSpellChant.ClipFor(AttackKind.Ao))) yield break;
+            yield return new WaitForSeconds(.16f);
+            if (!host) yield return Tap(keyboard, Key.Q);
+            yield return new WaitForSeconds(.32f);
+            if (!Check("the host rejects an early remote Ao release",
+                gojo.AoPhase.Value == (byte)SpellState.Holding)) yield break;
+            if (host)
+            {
+                yield return new WaitForSeconds(.25f);
+                gojo.Health.ApplyDamage(55);
+            }
+            yield return Until(() => gojo.AoPhase.Value == (byte)SpellState.Empty && !chant.isPlaying);
+            if (!Check("heavy damage clears Ao and stops its chant on both peers",
+                gojo.AoPhase.Value == (byte)SpellState.Empty && !chant.isPlaying)) yield break;
+
+            if (!host) yield return Tap(keyboard, Key.E);
+            yield return Until(() => chant.isPlaying && chant.clip == GojoSpellChant.ClipFor(AttackKind.Aka));
+            if (!Check("Aka starts a new chant after interruption", chant.isPlaying
+                && chant.clip == GojoSpellChant.ClipFor(AttackKind.Aka))) yield break;
+            yield return Until(() => !chant.isPlaying);
+            yield return new WaitForSeconds(.15f);
+            if (!host) yield return Tap(keyboard, Key.E);
+            yield return Until(() => gojo.AkaPhase.Value == (byte)SpellState.Flying);
+            if (!Check("remote Aka can launch after its completed chant",
+                gojo.AkaPhase.Value == (byte)SpellState.Flying)) yield break;
             Debug.Log("[NGO Combat] PASS complete");
+        }
+
+        private static IEnumerator Tap(Keyboard keyboard, Key key)
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
         }
 
         private static IEnumerator Until(Func<bool> condition)
