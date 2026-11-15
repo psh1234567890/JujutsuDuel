@@ -15,8 +15,8 @@ namespace JujutsuDuel.Prototype
             this.actor = actor;
             head = animator.GetBoneTransform(HumanBodyBones.Head);
             headBasis = Quaternion.Inverse(head.rotation) * actor.rotation;
-            left = new Hand(animator, false);
-            right = new Hand(animator, true);
+            left = new Hand(actor, animator, false);
+            right = new Hand(actor, animator, true);
         }
 
         internal static SukunaEnmatenPose Bind(Transform actor, Animator animator) =>
@@ -40,13 +40,15 @@ namespace JujutsuDuel.Prototype
         private sealed class Hand
         {
             private const int JointCount = 3;
+            // Angles are measured from the long axis of the palm. On the
+            // folded fingers most of the bend is at the middle knuckle.
             private static readonly Vector3[] Flexion =
             {
-                new(26f, 47f, 89f), // Thumb beside the index
-                new(60f, 113f, 150f),
-                new(2f, 4f, 11f),
-                new(3f, 5f, 12f),
-                new(66f, 117f, 150f)
+                new(22f, 43f, 81f), // Thumb beside the index
+                new(37f, 126f, 151f),
+                new(1f, 6f, 19f),
+                new(2f, 7f, 20f),
+                new(46f, 133f, 157f)
             };
             private static readonly Vector3[] Spread =
             {
@@ -59,14 +61,17 @@ namespace JujutsuDuel.Prototype
             private readonly Quaternion[] pose = new Quaternion[15];
             private readonly Quaternion palmBasis;
             private readonly Vector3 middleTip;
+            private readonly Vector3 shoulderCapAxis;
             private readonly float side;
 
-            internal Hand(Animator animator, bool right)
+            internal Hand(Transform actor, Animator animator, bool right)
             {
                 side = right ? 1f : -1f;
                 upper = animator.GetBoneTransform(right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
                 forearm = animator.GetBoneTransform(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
                 wrist = animator.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+                Vector3 upperArm = forearm.position - upper.position;
+                shoulderCapAxis = upper.InverseTransformDirection(Vector3.ProjectOnPlane(actor.up, upperArm).normalized);
                 HumanBodyBones first = right ? HumanBodyBones.RightThumbProximal : HumanBodyBones.LeftThumbProximal;
                 for (int index = 0; index < joints.Length; index++)
                     joints[index] = animator.GetBoneTransform((HumanBodyBones)((int)first + index));
@@ -114,6 +119,15 @@ namespace JujutsuDuel.Prototype
                     - wristPose * Vector3.Scale(middleTip, wrist.lossyScale);
                 Vector3 elbowHint = upper.position + actor.right * (side * .25f) - actor.up * .38f;
                 GojoSpellHands.SolveArm(upper, forearm, wrist, wristTarget, elbowHint);
+                // Aim the deltoid cap consistently on both sides. The elbow solver
+                // sets the arm direction and otherwise inherits twist from the idle pose.
+                Vector3 axis = (forearm.position - upper.position).normalized;
+                Vector3 cap = upper.TransformDirection(shoulderCapAxis);
+                Vector3 targetCap = Vector3.ProjectOnPlane(actor.up + actor.right * (side * .3f), axis);
+                float twist = Vector3.SignedAngle(cap, targetCap, axis);
+                Quaternion forearmWorld = forearm.rotation;
+                upper.rotation = Quaternion.AngleAxis(twist, axis) * upper.rotation;
+                forearm.rotation = forearmWorld;
                 wrist.rotation = wristPose;
                 upper.localRotation = Quaternion.Slerp(upperRaw, upper.localRotation, weight);
                 forearm.localRotation = Quaternion.Slerp(forearmRaw, forearm.localRotation, weight);
