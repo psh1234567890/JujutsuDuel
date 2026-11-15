@@ -117,6 +117,11 @@ namespace JujutsuDuel.Diagnostics
             if (!Check("overlap cancels sure hits", gojo.ClashesWith(sukuna) && !gojo.Locked && !sukuna.Locked
                 && gojo.HealthPoints.Value == gojoHealth && gojoHealth >= 976
                 && gojo.EnergyPoints.Value == 950 && sukuna.EnergyPoints.Value == 3800)) yield break;
+            var shrineMusic = sukuna.transform.Find("Malevolent Shrine music")?.GetComponent<AudioSource>();
+            if (!Check("Shrine music waits after the chant", shrineMusic != null
+                && shrineMusic.timeSamples == 0 && shrineMusic.clip.samples == 36 * shrineMusic.clip.frequency)) yield break;
+            yield return Until(() => shrineMusic != null && shrineMusic.timeSamples > 0);
+            if (!Check("Shrine music begins on this peer", shrineMusic != null && shrineMusic.timeSamples > 0)) yield break;
 
             if (!host)
             {

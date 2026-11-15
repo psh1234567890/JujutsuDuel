@@ -260,7 +260,7 @@ namespace JujutsuDuel.NgoPrototype
             movementPrediction = null;
             if (IsServer) StopCombat();
             spellChant?.StopVoice();
-            domain?.PresentCastVoice(false, 0f);
+            domain?.StopCastAudio();
             if (domain != null) domain.SlashLanded -= PresentDomainSlashRpc;
             if (blackFlash != null) blackFlash.Landed -= OnBlackFlashLanded;
             if (Cleave != null) Cleave.Contact -= OnCleaveContact;
@@ -1042,7 +1042,8 @@ namespace JujutsuDuel.NgoPrototype
             burnoutPresented = burnedOut;
             float progress = domainProgress.Value / 100f;
             punchMotion?.SetDomainCastProgress(domainCasting.Value ? domain?.CastMotionProgress(progress) ?? progress : -1f);
-            domain?.PresentCastVoice(domainCasting.Value, progress);
+            if (Round.Value == RoundState.Active) domain?.PresentCastVoice(domainCasting.Value, progress, DomainActive);
+            else domain?.StopCastAudio();
             float growth = domainCasting.Value && domain != null ? domain.BarrierGrowth(progress) : 0f;
             if (growth > 0f)
             {

@@ -29,6 +29,7 @@ namespace JujutsuDuel.Prototype
         internal const float GojoBarrierSeconds = 1.2f;
         private const float ShrineCastSeconds = 1.6f;
         private const float ShrineExpansionSeconds = 0.4f;
+        internal const double ShrineMusicDelay = 1d;
         private const float CounterCastGrace = 0.3f;
         private const float BarrierMaximum = 240f;
         private const float BarrierDamagePerSecond = 20f;
@@ -47,6 +48,7 @@ namespace JujutsuDuel.Prototype
         private DomainField field;
         private DomainField preview;
         private AudioSource castVoice;
+        private AudioSource shrineMusic;
         private bool presentingCastVoice;
         private Vector3 castCenter;
         private float completesAt, barrierHealth;
@@ -144,8 +146,9 @@ namespace JujutsuDuel.Prototype
 
         private void CompleteCast()
         {
-            CancelCast();
-            if (!energy.TrySpend(energyCost)) return;
+            bool paid = energy.TrySpend(energyCost);
+            CancelCast(paid && !HasClosedBarrier);
+            if (!paid) return;
             field = DomainField.Create(gameObject.scene, castCenter, Radius, HasClosedBarrier, lineMaterial, shrinePrefab);
             activeDomains.Add(this);
             barrierHealth = BarrierMaximum;
@@ -182,6 +185,7 @@ namespace JujutsuDuel.Prototype
             }
             if (!IsActive)
             {
+                if (shrineMusic != null && shrineMusic.isPlaying && !RoundIsLive()) StopCastAudio();
                 if (status != null && caster != null) RefreshIdleStatus();
                 return;
             }
@@ -198,12 +202,12 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        private void CancelCast()
+        private void CancelCast(bool keepShrineAudio = false)
         {
             if (!IsCasting) return;
             completesAt = 0f;
             casterMotion?.SetDomainCastProgress(-1f);
-            castVoice?.Stop();
+            if (!keepShrineAudio) StopCastAudio();
             if (caster != null) caster.CastingDomain = false;
             if (preview != null)
             {
@@ -213,26 +217,29 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        internal void PresentCastVoice(bool casting, float progress)
+        internal void PresentCastVoice(bool casting, float progress, bool completed)
         {
             if (casting == presentingCastVoice) return;
             presentingCastVoice = casting;
             if (casting) PlayCastVoice(progress);
-            else castVoice?.Stop();
+            else if (HasClosedBarrier || !completed) StopCastAudio();
+        }
+
+        internal void StopCastAudio()
+        {
+            presentingCastVoice = false;
+            castVoice?.Stop();
+            shrineMusic?.Stop();
         }
 
         private void PlayCastVoice(float progress)
         {
-            if (!HasClosedBarrier || caster == null) return;
+            if (caster == null) return;
             if (castVoice == null)
             {
-                var clip = Resources.Load<AudioClip>("DuelCombat/GojoDomainVoice");
-                if (clip == null) return;
-                var voiceObject = new GameObject("Unlimited Void chant");
-                voiceObject.transform.SetParent(transform, false);
-                castVoice = voiceObject.AddComponent<AudioSource>();
-                castVoice.playOnAwake = false;
-                castVoice.clip = clip;
+                castVoice = CreateCastAudio(HasClosedBarrier ? "Unlimited Void chant" : "Malevolent Shrine chant",
+                    HasClosedBarrier ? "GojoDomainVoice" : "SukunaShrineVoice");
+                if (castVoice == null) return;
                 castVoice.spatialBlend = 1f;
                 castVoice.volume = .8f;
                 castVoice.dopplerLevel = 0f;
@@ -241,10 +248,47 @@ namespace JujutsuDuel.Prototype
                 castVoice.maxDistance = 34f;
             }
             float offset = progress * CastSeconds;
-            if (offset >= castVoice.clip.length) return;
             castVoice.transform.position = caster.transform.position + Vector3.up * 1.65f;
+            if (!HasClosedBarrier)
+            {
+                ScheduleShrineAudio(offset);
+                return;
+            }
+            if (offset >= castVoice.clip.length) return;
             castVoice.time = offset;
             castVoice.Play();
+        }
+
+        private void ScheduleShrineAudio(float elapsed)
+        {
+            // Schedule both cues on the same audio clock so the silence lasts exactly one second.
+            double start = AudioSettings.dspTime + .05d;
+            if (elapsed < castVoice.clip.length)
+            {
+                castVoice.Stop();
+                castVoice.time = elapsed;
+                castVoice.PlayScheduled(start);
+            }
+            if (shrineMusic == null)
+            {
+                shrineMusic = CreateCastAudio("Malevolent Shrine music", "SukunaShrineMusic");
+                if (shrineMusic == null) return;
+                shrineMusic.volume = .45f;
+            }
+            shrineMusic.Stop();
+            shrineMusic.PlayScheduled(start + Math.Max(0d, castVoice.clip.length + ShrineMusicDelay - elapsed));
+        }
+
+        private AudioSource CreateCastAudio(string objectName, string clipName)
+        {
+            var clip = Resources.Load<AudioClip>("DuelCombat/" + clipName);
+            if (clip == null) return null;
+            var audioObject = new GameObject(objectName);
+            audioObject.transform.SetParent(transform, false);
+            var source = audioObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.clip = clip;
+            return source;
         }
 
         private static void RefreshActiveLocks()
@@ -422,6 +466,7 @@ namespace JujutsuDuel.Prototype
         private void End(bool burnout)
         {
             CancelCast();
+            if (!burnout) StopCastAudio();
             activeDomains.Remove(this);
             foreach (Health target in lockedTargets)
                 if (target != null) target.SetDomainLock(this, false);
