@@ -129,6 +129,8 @@ namespace JujutsuDuel.Prototype
 
                 target.ApplyDamage(attack.WithDirection(direction.normalized));
             }
+
+            CityBreach.ForScene(gameObject.scene)?.Blast(transform.position);
         }
 
         private bool HasSight(Health target)

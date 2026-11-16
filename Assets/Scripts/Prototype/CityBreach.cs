@@ -11,12 +11,14 @@ namespace JujutsuDuel.Prototype
     {
         internal const float PurpleRange = 96f;
         internal const string PilotBlock = "Block 8-8";
+        internal const float BlastRadius = 60f;
         private const float TunnelRadius = 2.25f;
         private const float SectionSize = 1.6f;
         private const float PlaneTolerance = .00001f;
 
         private readonly List<Building> buildings = new List<Building>();
         private Material cutSurface;
+        private CityRoadDamage roads;
         private static Scene cachedScene;
         private static CityBreach cached;
 
@@ -36,14 +38,14 @@ namespace JujutsuDuel.Prototype
                 if (!block.TryGetComponent(out cached))
                 {
                     cached = block.gameObject.AddComponent<CityBreach>();
-                    cached.Prepare();
+                    cached.Prepare(root.transform.Find("Roads and street fixtures"));
                 }
                 return cached;
             }
             return null;
         }
 
-        private void Prepare()
+        private void Prepare(Transform streets)
         {
             foreach (Transform lot in transform)
             {
@@ -61,6 +63,7 @@ namespace JujutsuDuel.Prototype
             cutSurface.mainTexture = Texture2D.whiteTexture;
             cutSurface.color = new Color(.43f, .39f, .36f);
             cutSurface.SetFloat("_Smoothness", .04f);
+            if (streets != null) roads = new CityRoadDamage(streets, cutSurface);
         }
 
         internal bool TryCut(Collider target, Vector3 origin, Vector3 direction, float remaining)
@@ -78,11 +81,36 @@ namespace JujutsuDuel.Prototype
             return false;
         }
 
-        internal int BuildingCount => buildings.Count;
-        internal byte[] State(int id) => id >= 0 && id < buildings.Count ? buildings[id].Removed : null;
+        internal void Blast(Vector3 origin)
+        {
+            bool collapsed = false;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                Building building = buildings[i];
+                if (!building.Collapse(origin, BlastRadius)) continue;
+                building.Rebuild(cutSurface);
+                Changed?.Invoke(i, building.Removed);
+                collapsed = true;
+            }
+            if (collapsed)
+            {
+                GeometryVersion++;
+                Physics.SyncTransforms();
+            }
+            if (roads != null && roads.Blast(origin, BlastRadius))
+                Changed?.Invoke(buildings.Count, roads.State);
+        }
+
+        internal int StateCount => buildings.Count + (roads == null ? 0 : 1);
+        internal byte[] State(int id)
+        {
+            if (id == buildings.Count) return roads?.State;
+            return id >= 0 && id < buildings.Count ? buildings[id].Removed : null;
+        }
 
         internal bool ApplyState(int id, byte[] state)
         {
+            if (id == buildings.Count) return roads != null && roads.ApplyState(state);
             byte[] destination = State(id);
             if (destination == null || state == null || destination.Length != state.Length) return false;
             bool changed = false;
@@ -97,6 +125,7 @@ namespace JujutsuDuel.Prototype
 
         internal void Restore()
         {
+            roads?.Restore();
             bool changed = false;
             foreach (Building building in buildings)
                 if (building.Restore()) changed = true;
@@ -114,6 +143,7 @@ namespace JujutsuDuel.Prototype
 
         private void OnDestroy()
         {
+            roads?.Dispose();
             foreach (Building building in buildings) building.ReleaseMesh();
             if (cutSurface != null) Destroy(cutSurface);
         }
@@ -155,10 +185,14 @@ namespace JujutsuDuel.Prototype
             private readonly Vertex[] clipStart = new Vertex[12], clipEnd = new Vertex[12];
             private Mesh mesh;
             private MeshRenderer cut;
+            private MeshFilter rubble;
+            private Mesh rubbleMesh;
 
             internal Transform Root => intact.transform;
             internal Material OriginalMaterial => facade.sharedMaterial;
             internal readonly byte[] Removed;
+            private bool Collapsed => Removed[0] == byte.MaxValue
+                && Array.TrueForAll(Removed, value => value == byte.MaxValue);
 
             internal Building(BoxCollider box, MeshFilter filter)
             {
@@ -189,6 +223,7 @@ namespace JujutsuDuel.Prototype
 
             internal bool Cut(Vector3 worldStart, Vector3 worldEnd)
             {
+                if (Collapsed) return false;
                 Vector3 start = Root.InverseTransformPoint(worldStart);
                 Vector3 end = Root.InverseTransformPoint(worldEnd);
                 Vector3 path = end - start;
@@ -214,6 +249,16 @@ namespace JujutsuDuel.Prototype
                 return changed;
             }
 
+            internal bool Collapse(Vector3 origin, float radius)
+            {
+                if (Collapsed) return false;
+                Vector3 local = Root.InverseTransformPoint(origin);
+                Vector3 closest = Vector3.Max(minimum, Vector3.Min(minimum + intact.size, local));
+                if ((Root.TransformPoint(closest) - origin).sqrMagnitude > radius * radius) return false;
+                Array.Fill(Removed, byte.MaxValue);
+                return true;
+            }
+
             internal void Rebuild(Material surface)
             {
                 if (Array.TrueForAll(Removed, value => value == 0))
@@ -222,6 +267,26 @@ namespace JujutsuDuel.Prototype
                     return;
                 }
 
+                if (Collapsed)
+                {
+                    solids.Clear();
+                    UpdateColliders();
+                    facade.enabled = false;
+                    if (cut != null) cut.enabled = false;
+                    if (rubble == null)
+                    {
+                        Vector3 center = new Vector3(intact.center.x, minimum.y, intact.center.z);
+                        var size = new Vector3(intact.size.x, 1.4f / Root.lossyScale.y, intact.size.z);
+                        Vector3 position = Root.position;
+                        int seed = Mathf.RoundToInt(position.x) * 397 ^ Mathf.RoundToInt(position.z);
+                        rubble = CityRubble.Create(Root, center, size, seed, surface);
+                        rubbleMesh = rubble.sharedMesh;
+                    }
+                    rubble.gameObject.SetActive(true);
+                    return;
+                }
+
+                if (rubble != null) rubble.gameObject.SetActive(false);
                 BuildSolidBoxes();
                 UpdateColliders();
                 vertices.Clear();
@@ -421,12 +486,14 @@ namespace JujutsuDuel.Prototype
                 intact.enabled = true;
                 facade.enabled = true;
                 if (cut != null) cut.enabled = false;
+                if (rubble != null) rubble.gameObject.SetActive(false);
                 foreach (BoxCollider part in sections) part.enabled = false;
             }
 
             internal void ReleaseMesh()
             {
                 if (mesh != null) Destroy(mesh);
+                if (rubbleMesh != null) Destroy(rubbleMesh);
             }
         }
     }

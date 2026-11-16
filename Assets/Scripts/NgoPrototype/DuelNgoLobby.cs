@@ -92,7 +92,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 24;
+            manager.NetworkConfig.ProtocolVersion = 25;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -395,7 +395,7 @@ namespace JujutsuDuel.NgoPrototype
             slots.Add(clientId, player);
             SpawnPlayer(clientId, player);
             if (clientId != NetworkManager.ServerClientId && cityBreach != null)
-                for (int i = 0; i < cityBreach.BuildingCount; i++)
+                for (int i = 0; i < cityBreach.StateCount; i++)
                     SendCityState(clientId, i, cityBreach.State(i));
             status = "Connected players: " + slots.Count + "/" + maxPlayers;
             Debug.Log("[NGO LAN] JOIN id=" + clientId + " slot=" + slot + " " + player.Fighter.name +

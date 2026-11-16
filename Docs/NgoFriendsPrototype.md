@@ -136,6 +136,12 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 25 remote Purple city destruction
+
+- Remote Purple collapses pilot buildings and tears up road sections inside the 60 m environment blast. The existing 12 m fighter damage radius applies separately.
+- The host sends the collapsed building states and removed road sections. Starting a new round restores intact collision and street meshes on both peers.
+- Two Windows players over loopback verified the same three collapsed buildings and 12 damaged road sections, followed by restoration on round two. Use `Build/CityBlast-20261116/Ngo` on both PCs for the LAN check.
+
 ### Protocol 24 city breach pilot
 
 - The host sends the exact removed building sections, and both peers rebuild the same passage and collisions. The pilot covers the three buildings in the first block northeast of the central crossing. Starting the next round restores the structures.
