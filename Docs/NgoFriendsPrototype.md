@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 20 base movement speed
+
+- Use protocol 20 on both PCs. Gojo and Sukuna both move at 8 m/s horizontally. The host and local movement prediction use the updated player prefabs.
+
 ### Protocol 19 defense visuals and Aka timing
 
 - Use protocol 19 on both PCs. Aka fires after holding its aiming pose for half a second. Infinity surrounds Gojo with a transparent membrane and Domain Amplification follows both of Sukuna's hands as red cursed energy.

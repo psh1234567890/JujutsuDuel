@@ -543,7 +543,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d24e8a1f98c64d4bbbdd5acf3b9fa88, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.PlayerMotor
-  moveSpeed: 5.5
+  moveSpeed: 8
   turnSpeed: 1080
   gravity: -25
   energy: {fileID: 1887543395349830393}

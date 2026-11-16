@@ -25,7 +25,9 @@
 
 ## 2026-11-12 · 로컬 대전과 2인 LAN
 
-로컬은 `JujutsuDuel.exe`에서 캐릭터를 고르면 AI 대전이 시작된다. 두 PC LAN은 같은 공유기에서 같은 프로토콜 19 빌드의 `JujutsuDuelNGO.exe`를 실행한다. 한쪽에서 Host, 다른 쪽에서 호스트 주소로 Join, 입장 후 호스트에서 Start Round를 누른다. [LAN 실행 안내](NgoFriendsPrototype.md)
+로컬은 `JujutsuDuel.exe`에서 캐릭터를 고르면 AI 대전이 시작된다. 두 PC LAN은 같은 공유기에서 같은 프로토콜 20 빌드의 `JujutsuDuelNGO.exe`를 실행한다. 한쪽에서 Host, 다른 쪽에서 호스트 주소로 Join, 입장 후 호스트에서 Start Round를 누른다. [LAN 실행 안내](NgoFriendsPrototype.md)
+
+고죠와 스쿠나 플레이어의 기본 수평 이동 속도는 지상·공중 모두 8m/s다.
 
 `C`를 누르면 고죠의 무하한은 몸을 감싸는 투명한 막으로, 스쿠나의 영역전연은 양손 움직임을 따르는 붉은 주력으로 표시된다.
 
