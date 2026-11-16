@@ -101,6 +101,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<float> focusWindowSeconds = new NetworkVariable<float>(0.07f);
         private readonly NetworkVariable<int> blackFlashCount = new NetworkVariable<int>();
         private readonly NetworkVariable<float> heldRange = new NetworkVariable<float>();
+        private readonly NetworkVariable<bool> dashActive = new NetworkVariable<bool>();
         private NetworkList<Vector3> dismantlePositions;
 
         private Vector3 serverMove;
@@ -260,7 +261,11 @@ namespace JujutsuDuel.NgoPrototype
             if (IsServer && NetworkManager?.NetworkTickSystem is NetworkTickSystem tickSystem)
                 tickSystem.Tick -= PublishMovementSnapshot;
             movementPrediction?.Reset();
-            if (punchMotion != null) punchMotion.NetworkPresentationPosition = null;
+            if (punchMotion != null)
+            {
+                punchMotion.NetworkPresentationPosition = null;
+                punchMotion.NetworkDashActive = false;
+            }
             movementPrediction = null;
             if (IsServer) StopCombat();
             spellChant?.StopVoice();
@@ -360,6 +365,9 @@ namespace JujutsuDuel.NgoPrototype
             if (IsSpawned && IsServer) RefreshPunch();
             if (IsSpawned && IsClient && !IsServer)
             {
+                if (punchMotion != null)
+                    punchMotion.NetworkDashActive = dashActive.Value && !Locked
+                        && Round.Value == RoundState.Active && HealthPoints.Value > 0;
                 if (Locked || Round.Value != RoundState.Active || HealthPoints.Value <= 0)
                     punchMotion?.CancelNetworkStrike();
                 if (Round.Value != RoundState.Active || HealthPoints.Value <= 0)
@@ -981,6 +989,8 @@ namespace JujutsuDuel.NgoPrototype
             healingOutput.Value = recovery != null ? (byte)recovery.OutputPercent : (byte)100;
             brainRepairs.Value = recovery != null ? (byte)recovery.RepairCount : (byte)0;
             actionsLocked.Value = Health != null && Health.ActionsLocked;
+            dashActive.Value = Round.Value == RoundState.Active && Health != null && !Health.IsDefeated
+                && !Health.ActionsLocked && Motor != null && (Motor.IsDashing || Motor.DashedThisTick);
             defenseActive.Value = (Infinity != null && Infinity.IsActive) ||
                 (Amplification != null && Amplification.IsActive);
             simpleIntegrity.Value = simple != null ? simple.Integrity : (byte)0;

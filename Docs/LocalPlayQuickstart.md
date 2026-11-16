@@ -18,7 +18,7 @@
 
 - 고죠는 지상에서 `Running.fbx`의 달리기를 재생한다. 공중에서는 몸을 앞으로 기울이고 왼쪽 무릎을 접어 체공한다. 로컬 플레이어 고죠와 LAN 고죠에 적용되며, 로컬 AI 고죠도 지상 달리기를 사용한다.
 - 고죠와 스쿠나 모두 Space를 누르면 상승하고, 떼면 체공한다. Alt로 하강하고 옥상에 착지할 수 있다. 비행 상한은 160m, 수직 속도는 14m/s다.
-- 두 캐릭터 모두 V로 대시한다. 0.2초 동안 고죠는 7m에 주력 5, 스쿠나는 6m에 주력 10을 쓴다. 두 대시의 재사용 대기시간은 0.8초다.
+- 두 캐릭터 모두 V로 대시한다. 0.2초 동안 고죠는 7m에 주력 5, 스쿠나는 6m에 주력 10을 쓴다. 두 대시의 재사용 대기시간은 0.8초다. 지상 대시 중에는 두 캐릭터가 체공 자세를 취하고, 대시가 끝나면 이동 또는 대기 자세로 돌아온다.
 - 복마어주자 반경은 200m다. 붉은 경계와 경계까지 남은 거리가 표시된다. 중앙에서 장애물 없이 이동한 스쿠나 기준으로 지상 이동은 25.00초, 연속 대시는 14.62초, 상승하며 전진하면 14.84초가 걸렸다. 겹친 영역의 필중 상쇄와 참격 피해는 기존 규칙을 쓴다.
 - 로컬 AI와 마허라는 몸체가 통과할 수 있으면 직진하고, 건물이 앞을 막으면 지상 격자에서 Moving Target D* Lite로 우회한다. 마허라는 가까운 공중 상대에게 전용 도약 모션으로 덤빈다.
 
@@ -33,8 +33,8 @@
 
 로컬과 Unity NGO LAN에 같은 1.5km × 1.5km 도심을 배치했다. 중앙 교차로와 광장에서 출발한다. 상가와 고층 건물 780채의 충돌은 파괴 상태에 맞춰 바뀌고, 3인칭 카메라는 건물 벽에 가까워지면 당겨진다.
 
-- 로컬은 `Build/SukunaMovement-20261117/Local/JujutsuDuel.exe`를 실행하거나 Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
-- LAN은 `Build/SukunaMovement-20261117/Ngo/JujutsuDuelNGO.exe`를 실행한다. 호스트와 참가자는 같은 프로토콜 28 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
+- 로컬은 `Build/GroundDashHover-20261117/Local/JujutsuDuel.exe`를 실행하거나 Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
+- LAN은 `Build/GroundDashHover-20261117/Ngo/JujutsuDuelNGO.exe`를 실행한다. 호스트와 참가자는 같은 프로토콜 29 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
 - 건물과 도로에 Kenney의 CC0 에셋을 사용했다. 원본 라이선스는 `Assets/Art/Environment/CityArena` 아래에 있다. [상업 건물](https://kenney.nl/assets/city-kit-commercial) · [도로](https://opengameart.org/content/city-kit-roads)
 
 ## 고죠 술식 영창

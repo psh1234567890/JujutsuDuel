@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 29 ground dash animation
+
+- The host synchronizes accepted dash state so both players see the hover pose during ground dashes. Host and joining players use the Windows builds under `Build/GroundDashHover-20261117/Ngo`.
+
 ### Protocol 28 Sukuna's borrowed wheel
 
 - Sukuna presses N to pay the Mahoraga summon cost and equip the wheel. The host tracks exposure to Blue, Red, Infinity, and Unlimited Void. Domain Amplification pauses the adaptation clock and new exposures.

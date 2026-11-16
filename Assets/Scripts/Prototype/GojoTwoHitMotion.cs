@@ -40,6 +40,10 @@ namespace JujutsuDuel.Prototype
         private CombatMotion combatMotion;
         private bool isGojo;
         private Vector3 airVelocity;
+        private float groundDashWeight;
+        private const float GroundDashBlendIn = .045f;
+        private const float GroundDashBlendOut = .10f;
+        private const float GroundDashLift = .16f;
         private const int DomainInput = 6;
         private const int FirstDuelStrikeInput = 7;
         private readonly AnimationClipPlayable[] duelStrikes = new AnimationClipPlayable[4];
@@ -95,6 +99,7 @@ namespace JujutsuDuel.Prototype
             && (domainProgress >= 0f || domainWeight > 0f);
         internal void SetDomainCastProgress(float progress) => domainProgress = progress;
         internal Vector3? NetworkPresentationPosition { get; set; }
+        internal bool NetworkDashActive { get; set; }
         internal float AerialPoseWeight { get; private set; }
 
         public bool GraphReady => graph.IsValid();
@@ -161,6 +166,7 @@ namespace JujutsuDuel.Prototype
                 rightToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
             }
             AerialPoseWeight = 0f;
+            groundDashWeight = 0f;
             airVelocity = Vector3.zero;
             if (isGojo)
             {
@@ -267,8 +273,10 @@ namespace JujutsuDuel.Prototype
                 : combo.Punch.IsAttacking && combo.Stage >= 0;
             int stage = networkPresentation ? networkStage : combo.Stage;
             bool empowered = networkPresentation ? networkEmpowered : combo.Punch.IsEmpowered;
-            DashPoseFrame = motor != null && (motor.IsDashing || (keepMovingLegs && motor.DashedThisTick));
+            DashPoseFrame = networkPresentation ? NetworkDashActive
+                : motor != null && (motor.IsDashing || ((keepMovingLegs || combo.SixHitEnabled) && motor.DashedThisTick));
             bool airborne = networkPresentation ? PlayerMotor.IsAboveSurface(position) : motor != null && motor.IsAirborne;
+            bool groundDash = combo.SixHitEnabled && DashPoseFrame && !airborne;
             bool aerialDomain = airborne && domainPose != null;
             bool moving = speed > 0.05f && !airborne;
             bool walking = moving && !DashPoseFrame;
@@ -279,7 +287,7 @@ namespace JujutsuDuel.Prototype
             bool originalStrike = combo.useOriginalStrikePlayback;
             attackWeight = originalStrike ? (attacking ? 1f : 0f) : heavyStrike ? Mathf.SmoothStep(0f, 1f, elapsed / HeavyEntryBlendSeconds)
                 : Mathf.MoveTowards(attackWeight, attacking ? 1f : 0f, blend);
-            walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1f : 0f, blend);
+            walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1f : 0f, groundDash ? dt / GroundDashBlendIn : blend);
             // During fade-out retain the last strike, not the preceding jab input.
             int displayStage = attacking ? stage : VisibleStage;
             bool extraStrike = IsExtraStrike(displayStage);
@@ -375,7 +383,7 @@ namespace JujutsuDuel.Prototype
             if (domainWeight > 0f)
                 domainPose?.Apply(domainProgress, domainWeight, rightArmOnly: aerialDomain);
             if (combo.SixHitEnabled)
-                ApplyAerialPose(airborne, velocity, dt, aerialDomain || enmatenPose != null);
+                ApplyAerialPose(airborne, groundDash, velocity, dt, aerialDomain || enmatenPose != null);
             enmatenPose?.Apply(domainProgress, domainWeight);
             if (!originalStrike && !ShowingDomainCast && !extraStrike)
             {
@@ -387,15 +395,17 @@ namespace JujutsuDuel.Prototype
                 attacking && empowered && (VisibleEmpoweredPunch || stage == 1));
         }
 
-        private void ApplyAerialPose(bool airborne, Vector3 velocity, float dt, bool retainAerialPoseDuringCast)
+        private void ApplyAerialPose(bool airborne, bool groundDash, Vector3 velocity, float dt, bool retainAerialPoseDuringCast)
         {
             bool casting = domainProgress >= 0f || ShowingDomainCast || health != null && health.CastingDomain;
             bool interrupted = (casting && !retainAerialPoseDuringCast) || attackWeight > .01f
                 || combatMotion != null && combatMotion.IsKnockedBack;
             AerialPoseWeight = interrupted ? 0f :
                 Mathf.MoveTowards(AerialPoseWeight, airborne ? 1f : 0f, dt / .16f);
+            groundDashWeight = interrupted || casting ? 0f : Mathf.MoveTowards(groundDashWeight, groundDash ? 1f : 0f,
+                dt / (groundDash ? GroundDashBlendIn : GroundDashBlendOut));
             airVelocity = Vector3.Lerp(airVelocity, actor.InverseTransformDirection(velocity), dt * 10f);
-            float weight = AerialPoseWeight;
+            float weight = Mathf.Max(AerialPoseWeight, groundDashWeight);
             if (weight <= 0f) return;
 
             float forward = Mathf.Clamp(airVelocity.z / 8f, -1f, 1f);
@@ -403,8 +413,10 @@ namespace JujutsuDuel.Prototype
             float rising = Mathf.Clamp(airVelocity.y / 8f, -1f, 1f);
             if (idle.name is "GojoV10_MixamoIdle" or "SukunaV22_MixamoIdle")
             {
-                weight *= 1f - (hitMotion?.ActiveWeight ?? 0f);
-                if (hips != null) hips.position -= actor.up * (.065f * weight);
+                float poseVisibility = 1f - (hitMotion?.ActiveWeight ?? 0f);
+                weight *= poseVisibility;
+                if (hips != null)
+                    hips.position += actor.up * (GroundDashLift * groundDashWeight * poseVisibility - .065f * weight);
                 Turn(chest, actor.right, (12f + 5f * Mathf.Max(0f, forward) - 2f * rising) * weight);
                 Turn(chest, actor.forward, -sideways * 5f * weight);
                 const float leftShinBackSlope = 1.40f;
