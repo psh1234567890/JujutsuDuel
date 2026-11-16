@@ -374,9 +374,9 @@ namespace JujutsuDuel.Prototype
                     mixer.GetInputWeight(1) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
             if (domainWeight > 0f)
                 domainPose?.Apply(domainProgress, domainWeight, rightArmOnly: aerialDomain);
-            enmatenPose?.Apply(domainProgress, domainWeight);
             if (combo.SixHitEnabled)
-                ApplyAerialPose(airborne, velocity, dt, aerialDomain);
+                ApplyAerialPose(airborne, velocity, dt, aerialDomain || enmatenPose != null);
+            enmatenPose?.Apply(domainProgress, domainWeight);
             if (!originalStrike && !ShowingDomainCast && !extraStrike)
             {
                 ApplyCorrection();
@@ -387,10 +387,10 @@ namespace JujutsuDuel.Prototype
                 attacking && empowered && (VisibleEmpoweredPunch || stage == 1));
         }
 
-        private void ApplyAerialPose(bool airborne, Vector3 velocity, float dt, bool aerialDomain)
+        private void ApplyAerialPose(bool airborne, Vector3 velocity, float dt, bool retainAerialPoseDuringCast)
         {
             bool casting = domainProgress >= 0f || ShowingDomainCast || health != null && health.CastingDomain;
-            bool interrupted = (casting && !aerialDomain) || attackWeight > .01f
+            bool interrupted = (casting && !retainAerialPoseDuringCast) || attackWeight > .01f
                 || combatMotion != null && combatMotion.IsKnockedBack;
             AerialPoseWeight = interrupted ? 0f :
                 Mathf.MoveTowards(AerialPoseWeight, airborne ? 1f : 0f, dt / .16f);
@@ -401,7 +401,7 @@ namespace JujutsuDuel.Prototype
             float forward = Mathf.Clamp(airVelocity.z / 8f, -1f, 1f);
             float sideways = Mathf.Clamp(airVelocity.x / 8f, -1f, 1f);
             float rising = Mathf.Clamp(airVelocity.y / 8f, -1f, 1f);
-            if (idle.name == "GojoV10_MixamoIdle")
+            if (idle.name is "GojoV10_MixamoIdle" or "SukunaV22_MixamoIdle")
             {
                 weight *= 1f - (hitMotion?.ActiveWeight ?? 0f);
                 if (hips != null) hips.position -= actor.up * (.065f * weight);
@@ -427,10 +427,13 @@ namespace JujutsuDuel.Prototype
             Turn(rightShin, actor.right, (isGojo ? 12f : 26f) * weight);
         }
 
-        private void AimBone(Transform bone, Transform child, Vector3 direction, float weight)
+        private void AimBone(Transform bone, Transform child, Vector3 direction, float weight) =>
+            AimBoneInWorld(bone, child, actor.TransformDirection(direction), weight);
+
+        internal static void AimBoneInWorld(Transform bone, Transform child, Vector3 direction, float weight)
         {
             if (bone == null || child == null) return;
-            Quaternion rotation = Quaternion.FromToRotation(child.position - bone.position, actor.TransformDirection(direction));
+            Quaternion rotation = Quaternion.FromToRotation(child.position - bone.position, direction);
             bone.rotation = Quaternion.Slerp(Quaternion.identity, rotation, weight) * bone.rotation;
         }
 

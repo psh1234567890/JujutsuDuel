@@ -11,7 +11,6 @@ namespace JujutsuDuel.EditorTools
     {
         private const string ImportFolder = "Assets/MixamoTemporaryImport";
         private const string Hips = "mixamorig:Hips";
-        private const string GojoRun = "GojoV10_MixamoRun";
 
         [MenuItem("Tools/Jujutsu Duel/Bake Gojo V10 Mixamo Poses")]
         public static void BakeGojo() => Bake("GojoV10", "Gojo_Rodin_Rig");
@@ -22,19 +21,23 @@ namespace JujutsuDuel.EditorTools
         [MenuItem("Tools/Jujutsu Duel/Bake Gojo V10 Running Pose")]
         public static void BakeGojoRun() => Bake("GojoV10", "Gojo_Rodin_Rig", true);
 
+        [MenuItem("Tools/Jujutsu Duel/Bake Sukuna V22 Running Pose")]
+        public static void BakeSukunaRun() => Bake("SukunaV22", "Armature", true);
+
         private static void Bake(string rig, string armature, bool runOnly = false)
         {
             if (AssetDatabase.IsValidFolder(ImportFolder))
                 throw new InvalidOperationException($"Temporary import folder already exists: {ImportFolder}");
 
             string folder = "Assets/Art/Characters/" + rig;
-            string keyframes = runOnly ? $"{folder}/Resources/GojoV10RunPoses.bytes"
+            string runName = rig + "_MixamoRun";
+            string keyframes = runOnly ? $"{folder}/Resources/{rig}RunPoses.bytes"
                 : $"Assets/Resources/DuelCombat/{rig}MixamoPoses.bytes";
             GameObject target = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}/{rig}.fbx"));
             try
             {
                 string[] paths = Directory.GetFiles(folder + "/Motions", rig + "_Mixamo*.fbx")
-                    .Where(path => (Path.GetFileNameWithoutExtension(path) == GojoRun) == runOnly)
+                    .Where(path => (Path.GetFileNameWithoutExtension(path) == runName) == runOnly)
                     .Select(path => path.Replace('\\', '/')).OrderBy(path => path, StringComparer.Ordinal).ToArray();
                 if (paths.Length == 0) throw new InvalidOperationException($"No {rig} Mixamo FBXs were found.");
                 Transform targetHips = target.transform.Find(armature + "/" + Hips);
@@ -45,7 +48,7 @@ namespace JujutsuDuel.EditorTools
                 writer.Write(targetBones.Length);
                 foreach (Transform bone in targetBones) writer.Write(bone.name);
                 writer.Write(paths.Length);
-                foreach (string path in paths) BakeClip(path, rig + "_MixamoIdle", targetBones, writer);
+                foreach (string path in paths) BakeClip(path, rig + "_MixamoIdle", runOnly, targetBones, writer);
                 if (runOnly && !AssetDatabase.IsValidFolder(folder + "/Resources"))
                     AssetDatabase.CreateFolder(folder, "Resources");
                 File.WriteAllBytes(keyframes, stream.ToArray());
@@ -58,7 +61,7 @@ namespace JujutsuDuel.EditorTools
             }
         }
 
-        private static void BakeClip(string path, string idleName, Transform[] targetBones, BinaryWriter writer)
+        private static void BakeClip(string path, string idleName, bool running, Transform[] targetBones, BinaryWriter writer)
         {
             string name = Path.GetFileNameWithoutExtension(path);
             string rawPath = $"{ImportFolder}/{name}.fbx";
@@ -78,7 +81,6 @@ namespace JujutsuDuel.EditorTools
             importer.materialImportMode = ModelImporterMaterialImportMode.None;
             ModelImporterClipAnimation take = importer.defaultClipAnimations.Single();
             take.name = name;
-            bool running = name == GojoRun;
             take.loopTime = name == idleName || running;
             take.mirror = false;
             importer.clipAnimations = new[] { take };

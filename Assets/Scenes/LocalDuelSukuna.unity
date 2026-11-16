@@ -15359,11 +15359,11 @@ MonoBehaviour:
   life: {fileID: 255463442}
   corrections: {fileID: 0}
   idle: {fileID: -203655887218126122, guid: c3d200db1ca1beb49929b1f9afdbc20c, type: 3}
-  walk: {fileID: -203655887218126122, guid: 39109003b003d4942bb9c7032df37c5b, type: 3}
+  walk: {fileID: -203655887218126122, guid: f819fc07a3abb864d90294f788ce58dd, type: 3}
   jabController: {fileID: 9100000, guid: a271d042af5e9df46927ac7436e3e9bb, type: 2}
   leftEmpoweredFist: {fileID: 0}
   rightEmpoweredFist: {fileID: 0}
-  referenceWalkSpeed: 5.5
+  referenceWalkSpeed: 7
   blendSeconds: 0.15
   keepMovingLegs: 0
   correctAttackFacing: 0

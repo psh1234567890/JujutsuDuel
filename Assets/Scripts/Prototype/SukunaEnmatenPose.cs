@@ -5,18 +5,44 @@ namespace JujutsuDuel.Prototype
     // The two raised fingers meet above the folded fingers in front of the face.
     internal sealed class SukunaEnmatenPose
     {
-        private readonly Transform actor, head;
+        private const float StraightenUntil = .20f;
+        private const float SealFormedAt = .52f;
+        private readonly Transform actor, hips, head, leftFoot, rightFoot;
+        private readonly (Transform Joint, Transform Child, Vector3 Direction)[] uprightBones;
         private readonly Hand left, right;
         private readonly Quaternion headBasis;
         private readonly SkinnedMeshRenderer skin;
         private readonly int handBackShape;
-        private float formation;
+        private float upright, formation;
         private float handBackWeight;
 
         private SukunaEnmatenPose(Transform actor, Animator animator)
         {
             this.actor = actor;
+            hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             head = animator.GetBoneTransform(HumanBodyBones.Head);
+            Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            Transform chest = animator.GetBoneTransform(HumanBodyBones.Chest);
+            Transform neck = animator.GetBoneTransform(HumanBodyBones.Neck);
+            Transform leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            Transform rightThigh = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            Transform leftShin = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            Transform rightShin = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            uprightBones = new (Transform, Transform, Vector3)[]
+            {
+                (hips, spine, Vector3.up),
+                (spine, chest, Vector3.up),
+                (chest, neck, Vector3.up),
+                (neck, head, Vector3.up),
+                (leftThigh, leftShin, new Vector3(-.12f, -1f, .03f)),
+                (leftShin, leftFoot, new Vector3(-.12f, -1f, -.03f)),
+                (rightThigh, rightShin, new Vector3(.12f, -1f, .03f)),
+                (rightShin, rightFoot, new Vector3(.12f, -1f, -.03f)),
+                (leftFoot, animator.GetBoneTransform(HumanBodyBones.LeftToes), new Vector3(-.14f, -.32f, 1f)),
+                (rightFoot, animator.GetBoneTransform(HumanBodyBones.RightToes), new Vector3(.14f, -.32f, 1f))
+            };
             headBasis = Quaternion.Inverse(head.rotation) * actor.rotation;
             left = new Hand(actor, animator, false);
             right = new Hand(actor, animator, true);
@@ -30,18 +56,31 @@ namespace JujutsuDuel.Prototype
 
         internal void Apply(float progress, float weight)
         {
-            if (progress >= 0f) formation = Mathf.SmoothStep(0f, 1f, progress / .38f);
+            if (progress >= 0f)
+            {
+                upright = Mathf.SmoothStep(0f, 1f, progress / StraightenUntil);
+                formation = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StraightenUntil, SealFormedAt, progress));
+            }
+            if (upright * weight > 0f) ApplyUprightStance(upright * weight);
             float strength = weight * formation;
             ApplyHandBack(strength * 100f);
             if (strength <= 0f) return;
 
-            Quaternion look = Quaternion.LookRotation(actor.forward, actor.up);
-            head.rotation = Quaternion.Slerp(head.rotation, look * Quaternion.Inverse(headBasis), strength * .9f);
             Vector3 face = actor.InverseTransformPoint(head.position);
             // The raised fingertips sit near the chin, with the hands below the eyes.
             Vector3 apex = actor.TransformPoint(new Vector3(face.x, face.y - .027f, face.z + .25f));
             left.Apply(actor, apex, strength);
             right.Apply(actor, apex, strength);
+        }
+
+        private void ApplyUprightStance(float weight)
+        {
+            // Keep the lower ankle at its original height as the knees extend.
+            float footHeight = Mathf.Min(leftFoot.position.y, rightFoot.position.y);
+            foreach (var (joint, child, direction) in uprightBones)
+                GojoTwoHitMotion.AimBoneInWorld(joint, child, actor.TransformDirection(direction), weight);
+            hips.position += Vector3.up * (footHeight - Mathf.Min(leftFoot.position.y, rightFoot.position.y));
+            head.rotation = Quaternion.Slerp(head.rotation, actor.rotation * Quaternion.Inverse(headBasis), weight);
         }
 
         internal void Clear() => ApplyHandBack(0f);

@@ -44,9 +44,12 @@ namespace JujutsuDuel.Prototype
             return Bind(model, armature, "DuelCombat/" + rig + "MixamoPoses");
         }
 
-        internal static MixamoRigMotion BindRun(Transform model, AnimationClip movement) =>
-            movement != null && movement.name == "GojoV10_MixamoRun"
-                ? Bind(model, "Gojo_Rodin_Rig", "GojoV10RunPoses") : null;
+        internal static MixamoRigMotion BindRun(Transform model, AnimationClip movement) => movement?.name switch
+        {
+            "GojoV10_MixamoRun" => Bind(model, "Gojo_Rodin_Rig", "GojoV10RunPoses"),
+            "SukunaV22_MixamoRun" => Bind(model, "Armature", "SukunaV22RunPoses"),
+            _ => null
+        };
 
         private static MixamoRigMotion Bind(Transform model, string armature, string resource)
         {

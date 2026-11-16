@@ -14729,7 +14729,7 @@ MonoBehaviour:
   health: {fileID: 147017426}
   life: {fileID: 147017423}
   idleClip: {fileID: -203655887218126122, guid: c3d200db1ca1beb49929b1f9afdbc20c, type: 3}
-  walkClip: {fileID: -203655887218126122, guid: 39109003b003d4942bb9c7032df37c5b, type: 3}
+  walkClip: {fileID: -203655887218126122, guid: f819fc07a3abb864d90294f788ce58dd, type: 3}
   punchClip: {fileID: -203655887218126122, guid: b1c9d99224513524d8c59f3b48be4c4d, type: 3}
   empoweredFistVisual: {fileID: 0}
   referenceWalkSpeed: 5.5
