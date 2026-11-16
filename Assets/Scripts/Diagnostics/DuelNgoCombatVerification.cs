@@ -211,6 +211,9 @@ namespace JujutsuDuel.Diagnostics
             yield return null;
             if (!Check("both defense effects hide on this peer", !gojo.Defending && !sukuna.Defending
                 && !membrane.enabled && !leftAura.enabled && !rightAura.enabled)) yield break;
+            if (host) yield return Tap(keyboard, Key.F);
+            yield return Until(() => sukuna.SummonHealth == 400);
+            if (!Check("Mahoraga spawns with 400 HP on both peers", sukuna.SummonHealth == 400)) yield break;
             Debug.Log("[NGO Combat] PASS complete");
         }
 

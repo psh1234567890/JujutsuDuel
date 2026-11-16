@@ -36,9 +36,12 @@ namespace JujutsuDuel.Prototype
         private const float ParryClipOffset = SlashContactSeconds - ParryContactSeconds;
         private const float InterceptionReach = 2.35f;
         private const float SwingContactSeconds = 106f / 30f * 0.47f;
-        private const float RegenDelay = 0.6f;
-        private const float RegenInterval = 0.2f;
-        private const int RegenPerTick = 4;
+        private const double RegenDelay = 0.6d;
+        private const double RegenInterval = 0.125d;
+        private const int RegenPerTick = 8;
+        private const float MoveSpeed = 9f;
+        private const int SlamDamage = 64;
+        private const int SwingDamage = 32;
         private const float JumpGravity = 25f;
         private const float JumpHeight = 5.25f;
         private const float JumpCooldown = 2f;
@@ -50,7 +53,8 @@ namespace JujutsuDuel.Prototype
         private System.Func<Health> retarget;
         private DomainAmplification amplification;
         private CharacterController controller;
-        private float adaptationTime, nextRegenAt, firstAttackAt, impactAt, actionEndsAt, wheelAngle;
+        private float adaptationTime, firstAttackAt, impactAt, actionEndsAt, wheelAngle;
+        private double nextRegenAt;
         private int currentPose, moveIndex, pendingDamage;
         private float pendingRange;
         private SpellOrb pendingInterception;
@@ -193,10 +197,12 @@ namespace JujutsuDuel.Prototype
             if (PracticeSessionControls.IsSimulationPaused(this)) return;
             float now = Time.time;
             if (!AdaptationPaused) TickAdaptation(Time.deltaTime);
-            if (now >= nextRegenAt)
+            double regenTime = Time.timeAsDouble;
+            if (regenTime >= nextRegenAt && Health.CurrentHealth < Health.MaximumHealth)
             {
-                Health.Heal(RegenPerTick);
-                nextRegenAt = now + RegenInterval;
+                int ticks = 1 + (int)((regenTime - nextRegenAt) / RegenInterval);
+                nextRegenAt += ticks * RegenInterval;
+                Health.Heal(RegenPerTick * ticks);
             }
 
             if (Health.ActionsLocked)
@@ -262,15 +268,15 @@ namespace JujutsuDuel.Prototype
             if (Mathf.Abs(targetHeight) <= VerticalStrikeRange
                 && distance <= (moveIndex == 2 ? 1.65f : 2.05f) && now >= firstAttackAt && HasSight())
             {
-                if (moveIndex == 1) BeginStrike(Slam, slam, 16, SlamRadius, SlamContactSeconds, now);
-                else if (moveIndex == 2) BeginStrike(Left, leftSwing, 8, 1.8f, SwingContactSeconds, now);
+                if (moveIndex == 1) BeginStrike(Slam, slam, SlamDamage, SlamRadius, SlamContactSeconds, now);
+                else if (moveIndex == 2) BeginStrike(Left, leftSwing, SwingDamage, 1.8f, SwingContactSeconds, now);
                 else BeginStrike(Right, rightSlash, 10, 2.35f, SlashContactSeconds, now);
                 moveIndex = (moveIndex + 1) % 3;
                 return;
             }
             bool moving = distance > (moveIndex == 2 ? 1.55f : 1.85f);
             SetPose(moving ? Walk : Idle);
-            controller.SimpleMove(moving ? offset.normalized * 3.6f : Vector3.zero);
+            controller.SimpleMove(moving ? offset.normalized * MoveSpeed : Vector3.zero);
         }
 
         private void BeginJump(Vector3 offset, float now)
@@ -336,7 +342,7 @@ namespace JujutsuDuel.Prototype
             else
             {
                 SetPose(Walk);
-                controller.SimpleMove(approach.normalized * 3.6f);
+                controller.SimpleMove(approach.normalized * MoveSpeed);
             }
             return true;
         }
@@ -393,7 +399,7 @@ namespace JujutsuDuel.Prototype
 
         private void React(DamageResult result)
         {
-            nextRegenAt = Time.time + RegenDelay;
+            nextRegenAt = Time.timeAsDouble + RegenDelay;
             if (Health.IsDefeated || pendingDamage > 0 || Time.time < actionEndsAt) return;
             bool heavy = result.Attack.Kind == AttackKind.BlackFlash || result.ActualDamage >= 30;
             actionEndsAt = Time.time + Mathf.Min(0.5f, (heavy ? headHit : bodyHit).length);

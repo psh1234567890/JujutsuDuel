@@ -277,8 +277,8 @@ namespace JujutsuDuel.Diagnostics
             int before = energy.CurrentEnergy;
             yield return KeyPress(Key.F);
             var mahoraga = summon.Active;
-            CheckThat("F summons one Mahoraga with 100 HP and spends 200 CE",
-                mahoraga != null && mahoraga.Health.CurrentHealth == 100 && energy.CurrentEnergy == before - 200);
+            CheckThat("F summons one Mahoraga with 400 HP and spends 200 CE",
+                mahoraga != null && mahoraga.Health.CurrentHealth == 400 && energy.CurrentEnergy == before - 200);
             if (mahoraga == null) yield break;
             var body = mahoraga.Health;
             var wheel = mahoraga.GetComponentInChildren<MahoragaWheelLevelFollow>();
@@ -299,7 +299,7 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Duplicate attack cannot speed analysis", !body.ApplyDamage(punch).Applied);
             yield return new WaitForSeconds(0.68f);
             CheckThat("Passive regeneration restores damage before any turn",
-                body.CurrentHealth > 80 && mahoraga.WheelTurns == 0, body.CurrentHealth);
+                body.CurrentHealth > body.MaximumHealth - 20 && mahoraga.WheelTurns == 0, body.CurrentHealth);
             CheckThat("A repeated punch still lands before adaptation", body.ApplyDamage(
                 AttackContext.Create(nav.opponent.transform, AttackKind.EmpoweredPunch, 20, Vector3.back)).ActualDamage == 20);
             nav.controls.TrySetPaused(true);
@@ -335,7 +335,7 @@ namespace JujutsuDuel.Diagnostics
             }
             CheckThat("Repeat accelerates first turn and adaptation restores full HP",
                 mahoraga.WheelTurns == 1 && Time.time - hitAt - pausedSeconds < 3.35f
-                && Time.time - resumedAt > 1.1f && body.CurrentHealth == 100, Time.time - resumedAt);
+                && Time.time - resumedAt > 1.1f && body.CurrentHealth == body.MaximumHealth, Time.time - resumedAt);
             yield return new WaitForSeconds(0.14f);
             yield return new WaitForEndOfFrame();
             CheckThat("Existing wheel rotates visibly and stays horizontal",
@@ -353,13 +353,14 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Further analysis continues after first adaptation", mahoraga != null && mahoraga.WheelTurns >= 2);
             CheckThat("Second stage can fully counter the observed attack", !body.ApplyDamage(
                 AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back)).Applied);
-            CheckThat("Summon attacks Gojo using existing round health", nav.opponent.CurrentHealth < 100, nav.opponent.CurrentHealth);
+            CheckThat("Summon attacks Gojo using existing round health",
+                nav.opponent.CurrentHealth < nav.opponent.MaximumHealth, nav.opponent.CurrentHealth);
             opponent.SetPassive(false);
             yield return new WaitForSeconds(1.3f);
             Vector3 desired = Vector3.ProjectOnPlane(mahoraga.transform.position - nav.opponent.transform.position, Vector3.up);
             CheckThat("Gojo AI can prioritize the summon", desired.sqrMagnitude < 0.001f
                 || Vector3.Dot(nav.opponent.transform.forward, desired.normalized) > 0.8f);
-            body.ApplyDamage(100);
+            body.ApplyDamage(body.MaximumHealth);
             yield return new WaitForSeconds(0.2f);
             CheckThat("Lethal damage dismisses without regeneration or ending the duel", summon.Active == null
                 && nav.duel.Outcome == DuelOutcome.Fighting);
@@ -378,7 +379,7 @@ namespace JujutsuDuel.Diagnostics
             yield return KeyPress(Key.F);
             summon = nav.player.GetComponent<MahoragaSummon>();
             CheckThat("New round restores a fresh summon", summon.Active != null
-                && summon.Active.Health.CurrentHealth == 100 && summon.Active.WheelTurns == 0);
+                && summon.Active.Health.CurrentHealth == 400 && summon.Active.WheelTurns == 0);
             var next = summon.Active;
             if (next == null) yield break;
             float summonedAt = Time.time;
@@ -392,17 +393,17 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Fixture enables Gojo Infinity", infinity.TryActivate());
             float contactDeadline = Time.time + 2.3f;
             yield return new WaitUntil(() => next.AdaptationStatus.Contains("무하한") || Time.time >= contactDeadline);
-            CheckThat("Infinity initially blocks the summon and starts analysis", nav.opponent.CurrentHealth == 100
+            CheckThat("Infinity initially blocks the summon and starts analysis", nav.opponent.CurrentHealth == nav.opponent.MaximumHealth
                 && next.AdaptationStatus == "무하한 분석 중" && !next.BypassesInfinity);
             var warning = next.GetComponentsInChildren<LineRenderer>(true).Single(line => line.name == "Slam warning");
             float slamDeadline = Time.time + 3f;
             yield return new WaitUntil(() => warning.enabled || Time.time >= slamDeadline);
-            CheckThat("Slam displays a warning before applying damage", warning.enabled && !damages.Contains(16));
+            CheckThat("Slam displays a warning before applying damage", warning.enabled && !damages.Contains(64));
             float slamStarted = Time.time;
             yield return Snapshot("mahoraga-slam-warning");
             yield return new WaitUntil(() => !warning.enabled || Time.time - slamStarted > 1.35f);
             CheckThat("Slam clears its warning at the descending hands and Infinity blocks the hit",
-                !damages.Contains(16) && !warning.enabled && Mathf.Abs(Time.time - slamStarted - 35f / 30f) < 0.11f,
+                !damages.Contains(64) && !warning.enabled && Mathf.Abs(Time.time - slamStarted - 35f / 30f) < 0.11f,
                 Time.time - slamStarted);
             var mahoragaAnimator = next.GetComponentInChildren<Animator>();
             var strikeClips = mahoragaAnimator.runtimeAnimatorController.animationClips;
@@ -422,11 +423,11 @@ namespace JujutsuDuel.Diagnostics
                 && nav.opponent.ApplyDamage(AttackContext.Create(next.transform, AttackKind.MahoragaStrike, 1, Vector3.forward)).Applied);
             while (summon.Active != null && Time.time - summonedAt < 16f)
             {
-                if (nav.opponent.CurrentHealth < 55) nav.opponent.Heal(nav.opponent.MaximumHealth);
+                if (nav.opponent.CurrentHealth <= 64) nav.opponent.Heal(nav.opponent.MaximumHealth);
                 yield return null;
             }
-            CheckThat("All three moves apply their assigned damage", damages.Contains(10) && damages.Contains(16)
-                && damages.Contains(8), string.Join(", ", damages));
+            CheckThat("All three moves apply their assigned damage", damages.Contains(10) && damages.Contains(64)
+                && damages.Contains(32), string.Join(", ", damages));
             CheckThat("Summon remains active past its old lifetime", summon.Active == next
                 && nav.duel.Outcome == DuelOutcome.Fighting);
         }

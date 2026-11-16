@@ -730,7 +730,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fcfcbc5eb0d25d145a8089894f813c76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.Health
-  maximumHealth: 100
+  maximumHealth: 400
 --- !u!114 &2655931317823045008
 MonoBehaviour:
   m_ObjectHideFlags: 0
