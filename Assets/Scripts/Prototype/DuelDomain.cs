@@ -24,6 +24,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(1)] private int slashDamage = 6;
 
         private const float SlashInterval = 0.125f;
+        private const float TerrainSlashInterval = 1f;
         private const float GojoOpeningSeconds = 0.77f;
         internal const float GojoBarrierSeconds = 1.2f;
         private const float ShrineMotionSeconds = 1.6f;
@@ -71,7 +72,8 @@ namespace JujutsuDuel.Prototype
         private Vector3 castCenter;
         private float completesAt, barrierHealth;
         private int clashDamage;
-        private float endsAt, nextSlashAt;
+        private float endsAt, nextSlashAt, nextTerrainSlashAt;
+        private CityBreach shrineTerrain;
         private int displayedSeconds = -1;
         private int displayedBoundary;
         private bool displayedClash;
@@ -175,6 +177,8 @@ namespace JujutsuDuel.Prototype
             clashDamage = 0;
             endsAt = Time.time + (HasClosedBarrier ? voidDuration : shrineDuration);
             nextSlashAt = Time.time;
+            shrineTerrain = HasClosedBarrier ? null : CityBreach.ForScene(gameObject.scene);
+            nextTerrainSlashAt = nextSlashAt + TerrainSlashInterval;
             displayedSeconds = -1;
             RefreshActiveLocks();
             RefreshActiveStatus();
@@ -396,6 +400,11 @@ namespace JujutsuDuel.Prototype
 
             while (nextSlashAt <= now && nextSlashAt < endsAt && IsActive && RoundIsLive())
             {
+                if (shrineTerrain != null && nextSlashAt >= nextTerrainSlashAt)
+                {
+                    nextTerrainSlashAt += TerrainSlashInterval;
+                    shrineTerrain.Erode(castCenter, Radius, IsSuppressed);
+                }
                 nextSlashAt += SlashInterval;
                 foreach (Health prop in scenery)
                 {
@@ -494,6 +503,7 @@ namespace JujutsuDuel.Prototype
         private void End(bool burnout)
         {
             CancelCast();
+            shrineTerrain = null;
             if (!burnout) StopCastAudio();
             activeDomains.Remove(this);
             foreach (Health target in lockedTargets)

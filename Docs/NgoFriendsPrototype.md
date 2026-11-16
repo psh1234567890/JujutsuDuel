@@ -136,6 +136,12 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 26 Malevolent Shrine city destruction
+
+- The host applies terrain cuts once per second during the active domain. Pilot roads are scored then stripped, and buildings lose facade sections before they collapse. Overlapping domains suspend the cuts at the affected road or building section.
+- Peers receive each visible stage. Starting a round restores roads, buildings, colliders, and the accumulated exposure.
+- Two Windows players on loopback reproduced the same three collapsed buildings and 15 stripped road sections. The crossing sheltered by Unlimited Void stayed intact, and round two restored the pilot on both peers. Use `Build/ShrineCity-20261116/Ngo` on both PCs for LAN play.
+
 ### Protocol 25 remote Purple city destruction
 
 - Remote Purple collapses pilot buildings and tears up road sections inside the 60 m environment blast. The existing 12 m fighter damage radius applies separately.

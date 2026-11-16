@@ -83,22 +83,34 @@ namespace JujutsuDuel.Prototype
 
         internal void Blast(Vector3 origin)
         {
-            bool collapsed = false;
+            DamageBuildings(building => building.Collapse(origin, BlastRadius));
+            if (roads != null && roads.Blast(origin, BlastRadius))
+                Changed?.Invoke(buildings.Count, roads.State);
+        }
+
+        internal void Erode(Vector3 origin, float radius, Func<Vector3, bool> suppressed)
+        {
+            DamageBuildings(building => building.Erode(origin, radius, suppressed));
+            if (roads != null && roads.Erode(origin, radius, suppressed))
+                Changed?.Invoke(buildings.Count, roads.State);
+        }
+
+        private void DamageBuildings(Func<Building, bool> damage)
+        {
+            bool changed = false;
             for (int i = 0; i < buildings.Count; i++)
             {
                 Building building = buildings[i];
-                if (!building.Collapse(origin, BlastRadius)) continue;
+                if (!damage(building)) continue;
                 building.Rebuild(cutSurface);
                 Changed?.Invoke(i, building.Removed);
-                collapsed = true;
+                changed = true;
             }
-            if (collapsed)
+            if (changed)
             {
                 GeometryVersion++;
                 Physics.SyncTransforms();
             }
-            if (roads != null && roads.Blast(origin, BlastRadius))
-                Changed?.Invoke(buildings.Count, roads.State);
         }
 
         internal int StateCount => buildings.Count + (roads == null ? 0 : 1);
@@ -182,6 +194,7 @@ namespace JujutsuDuel.Prototype
             private readonly List<int> facadeFaces = new List<int>();
             private readonly List<int> interiorFaces = new List<int>();
             private readonly bool[] used;
+            private readonly byte[] shrineExposure;
             private readonly Vertex[] clipStart = new Vertex[12], clipEnd = new Vertex[12];
             private Mesh mesh;
             private MeshRenderer cut;
@@ -218,6 +231,7 @@ namespace JujutsuDuel.Prototype
                 depth = Mathf.Max(1, Mathf.CeilToInt(box.size.z * scale / SectionSize));
                 cell = new Vector3(box.size.x / width, box.size.y / height, box.size.z / depth);
                 used = new bool[width * height * depth];
+                shrineExposure = new byte[used.Length];
                 Removed = new byte[(used.Length + 7) / 8];
             }
 
@@ -251,12 +265,54 @@ namespace JujutsuDuel.Prototype
 
             internal bool Collapse(Vector3 origin, float radius)
             {
-                if (Collapsed) return false;
-                Vector3 local = Root.InverseTransformPoint(origin);
-                Vector3 closest = Vector3.Max(minimum, Vector3.Min(minimum + intact.size, local));
-                if ((Root.TransformPoint(closest) - origin).sqrMagnitude > radius * radius) return false;
+                if (Collapsed || !Intersects(origin, radius * radius)) return false;
                 Array.Fill(Removed, byte.MaxValue);
                 return true;
+            }
+
+            private bool Intersects(Vector3 origin, float radiusSquared)
+            {
+                Vector3 local = Root.InverseTransformPoint(origin);
+                Vector3 nearest = Vector3.Max(minimum, Vector3.Min(minimum + intact.size, local));
+                return (Root.TransformPoint(nearest) - origin).sqrMagnitude <= radiusSquared;
+            }
+
+            internal bool Erode(Vector3 origin, float radius, Func<Vector3, bool> suppressed)
+            {
+                float radiusSquared = radius * radius;
+                if (Collapsed || !Intersects(origin, radiusSquared)) return false;
+                Matrix4x4 toWorld = Root.localToWorldMatrix;
+                bool changed = false;
+                int remaining = 0;
+                for (int y = 0; y < height; y++)
+                for (int z = 0; z < depth; z++)
+                for (int x = 0; x < width; x++)
+                {
+                    int index = Index(x, y, z);
+                    if (Gone(index)) continue;
+                    Vector3 position = toWorld.MultiplyPoint3x4(Point(x, y, z) + cell * .5f);
+                    if ((position - origin).sqrMagnitude < radiusSquared && !suppressed(position)
+                        && ++shrineExposure[index] >= ShrineHits(x, y, z))
+                    {
+                        Removed[index >> 3] |= (byte)(1 << (index & 7));
+                        changed = true;
+                    }
+                    else remaining++;
+                }
+                if (changed && remaining == 0) Array.Fill(Removed, byte.MaxValue);
+                return changed;
+            }
+
+            private int ShrineHits(int x, int y, int z)
+            {
+                // Diagonal cuts open in the outer wall before the interior gives way.
+                if (x != 0 && x != width - 1 && z != 0 && z != depth - 1) return 6;
+                return ((x + y + z) % 9) switch
+                {
+                    0 => 2,
+                    1 => 4,
+                    _ => 6
+                };
             }
 
             internal void Rebuild(Material surface)
@@ -475,6 +531,7 @@ namespace JujutsuDuel.Prototype
 
             internal bool Restore()
             {
+                Array.Clear(shrineExposure, 0, shrineExposure.Length);
                 if (intact.enabled) return false;
                 Array.Clear(Removed, 0, Removed.Length);
                 RestoreShape();

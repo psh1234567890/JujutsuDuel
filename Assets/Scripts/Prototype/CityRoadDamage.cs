@@ -10,11 +10,17 @@ namespace JujutsuDuel.Prototype
         // The streets around Block 8-8 run along both edges of a 100 m city block.
         private const int TilesPerSide = 5;
         private const float TileSize = 25f;
+        private const byte Scored = 1;
+        private const byte Crumbled = 2;
+        private const int ShrineHits = 4;
 
         private readonly Transform streets;
         private readonly Material surface;
         private readonly List<StreetMesh> meshes = new List<StreetMesh>();
         private readonly MeshFilter[] rubble = new MeshFilter[TilesPerSide * TilesPerSide];
+        private readonly MeshFilter[] scars = new MeshFilter[TilesPerSide * TilesPerSide];
+        private readonly byte[] shrineExposure = new byte[TilesPerSide * TilesPerSide];
+        private Material scarSurface;
         internal readonly byte[] State = new byte[TilesPerSide * TilesPerSide];
 
         internal CityRoadDamage(Transform streets, Material surface)
@@ -28,10 +34,24 @@ namespace JujutsuDuel.Prototype
             var next = (byte[])State.Clone();
             for (int i = 0; i < next.Length; i++)
             {
-                if (!IsRoad(i) || next[i] != 0) continue;
+                if (!IsRoad(i) || next[i] == Crumbled) continue;
                 Vector3 center = Center(i);
                 if ((streets.TransformPoint(center) - origin).sqrMagnitude <= radius * radius)
-                    next[i] = 1;
+                    next[i] = Crumbled;
+            }
+            return ApplyState(next);
+        }
+
+        internal bool Erode(Vector3 origin, float radius, Func<Vector3, bool> suppressed)
+        {
+            float radiusSquared = radius * radius;
+            var next = (byte[])State.Clone();
+            for (int i = 0; i < next.Length; i++)
+            {
+                if (!IsRoad(i) || next[i] == Crumbled) continue;
+                Vector3 point = streets.TransformPoint(Center(i));
+                if ((point - origin).sqrMagnitude >= radiusSquared || suppressed(point)) continue;
+                next[i] = ++shrineExposure[i] >= ShrineHits ? Crumbled : Scored;
             }
             return ApplyState(next);
         }
@@ -40,32 +60,81 @@ namespace JujutsuDuel.Prototype
         {
             if (state == null || state.Length != State.Length) return false;
             int changed = 0;
+            int changedSurface = 0;
             for (int i = 0; i < state.Length; i++)
             {
-                if (state[i] != 0 && (state[i] != 1 || !IsRoad(i))) return false;
+                if (state[i] != 0 && (state[i] > Crumbled || !IsRoad(i))) return false;
                 if (State[i] != state[i]) changed |= 1 << i;
+                if ((State[i] == Crumbled) != (state[i] == Crumbled)) changedSurface |= 1 << i;
             }
             if (changed == 0) return false;
             Array.Copy(state, State, state.Length);
 
-            if (meshes.Count == 0) FindMeshes();
-            foreach (StreetMesh mesh in meshes)
-                if ((mesh.Tiles & changed) != 0) mesh.Rebuild(State);
+            if (changedSurface != 0)
+            {
+                if (meshes.Count == 0) FindMeshes();
+                foreach (StreetMesh mesh in meshes)
+                    if ((mesh.Tiles & changedSurface) != 0) mesh.Rebuild(State);
+            }
 
             for (int i = 0; i < State.Length; i++)
             {
                 if ((changed & (1 << i)) == 0) continue;
-                if (State[i] != 0 && rubble[i] == null)
+                if (State[i] == Crumbled && rubble[i] == null)
                 {
                     var size = new Vector3(TileSize * .82f, .72f, TileSize * .82f);
                     rubble[i] = CityRubble.Create(streets, Center(i), size, i, surface);
                 }
-                if (rubble[i] != null) rubble[i].gameObject.SetActive(State[i] != 0);
+                if (State[i] == Scored && scars[i] == null) scars[i] = CreateScars(i);
+                if (rubble[i] != null) rubble[i].gameObject.SetActive(State[i] == Crumbled);
+                if (scars[i] != null) scars[i].gameObject.SetActive(State[i] == Scored);
             }
             return true;
         }
 
-        internal void Restore() => ApplyState(new byte[State.Length]);
+        internal void Restore()
+        {
+            Array.Clear(shrineExposure, 0, shrineExposure.Length);
+            ApplyState(new byte[State.Length]);
+        }
+
+        private MeshFilter CreateScars(int tile)
+        {
+            if (scarSurface == null)
+            {
+                scarSurface = new Material(surface) { name = "Shrine road scar", color = new Color(.13f, .08f, .07f) };
+            }
+
+            const int slashCount = 5;
+            var vertices = new List<Vector3>(slashCount * 4);
+            var indices = new List<int>(slashCount * 6);
+            var random = new System.Random(tile);
+            Vector3 along = new Vector3(.86f, 0f, .51f);
+            Vector3 across = new Vector3(-along.z, 0f, along.x);
+            for (int i = 0; i < slashCount; i++)
+            {
+                var center = new Vector3((float)random.NextDouble() * 6f - 3f, .075f, (i - 2) * 2.6f);
+                float length = 3.5f + (float)random.NextDouble() * 3.5f;
+                int start = vertices.Count;
+                vertices.Add(center - along * length);
+                vertices.Add(center + across * .17f);
+                vertices.Add(center + along * length);
+                vertices.Add(center - across * .13f);
+                indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            }
+
+            var obj = new GameObject("Shrine road scars", typeof(MeshFilter), typeof(MeshRenderer));
+            obj.transform.SetParent(streets, false);
+            obj.transform.localPosition = Center(tile);
+            var mesh = new Mesh { name = "Shrine road scars" };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(indices, 0);
+            mesh.RecalculateNormals();
+            var filter = obj.GetComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            obj.GetComponent<MeshRenderer>().sharedMaterial = scarSurface;
+            return filter;
+        }
 
         private void FindMeshes()
         {
@@ -74,7 +143,8 @@ namespace JujutsuDuel.Prototype
                 new Vector3(125f, 24f, 125f));
             foreach (Transform child in streets)
             {
-                if (!child.TryGetComponent(out MeshFilter filter)
+                if (!child.name.StartsWith("Streets ", StringComparison.Ordinal)
+                    || !child.TryGetComponent(out MeshFilter filter)
                     || !child.TryGetComponent(out MeshRenderer renderer)
                     || !renderer.bounds.Intersects(pilot) || filter.sharedMesh == null
                     || !filter.sharedMesh.isReadable) continue;
@@ -98,6 +168,9 @@ namespace JujutsuDuel.Prototype
             foreach (StreetMesh mesh in meshes) mesh.Dispose();
             foreach (MeshFilter filter in rubble)
                 if (filter != null) Object.Destroy(filter.sharedMesh);
+            foreach (MeshFilter filter in scars)
+                if (filter != null) Object.Destroy(filter.sharedMesh);
+            if (scarSurface != null) Object.Destroy(scarSurface);
         }
 
         private sealed class StreetMesh : IDisposable
@@ -142,7 +215,7 @@ namespace JujutsuDuel.Prototype
                 for (int triangle = 0, start = 0; start < indices.Length; triangle++, start += 3)
                 {
                     int tile = tileByTriangle[triangle];
-                    if (tile >= 0 && state[tile] != 0) continue;
+                    if (tile >= 0 && state[tile] == Crumbled) continue;
                     visible.Add(indices[start]);
                     visible.Add(indices[start + 1]);
                     visible.Add(indices[start + 2]);
