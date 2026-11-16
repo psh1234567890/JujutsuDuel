@@ -37,7 +37,7 @@ namespace JujutsuDuel.Prototype
         private AnimationClipPlayable idlePlayable, walkPlayable, punchPlayable;
         private SukunaHitMotion hitMotion;
         private GojoV10FingerMotion fingerMotion;
-        private MixamoRigMotion mixamoMotion;
+        private MixamoRigMotion mixamoMotion, runMotion;
         private Vector3 previousPosition;
         private double idleTime, walkTime;
         private float walkWeight, punchWeight;
@@ -95,6 +95,7 @@ namespace JujutsuDuel.Prototype
             fingerMotion?.Add(idleClip, 0f, 1f);
             fingerMotion?.Apply();
             mixamoMotion = MixamoRigMotion.Bind(animator.transform, idleClip);
+            runMotion = MixamoRigMotion.BindRun(animator.transform, walkClip);
             mixamoMotion?.Apply(idleClip, 0f, 1f);
         }
 
@@ -173,6 +174,9 @@ namespace JujutsuDuel.Prototype
                 else
                     mixamoMotion.Apply(idleClip, (float)idlePlayable.GetTime(), mixer.GetInputWeight(0) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
             }
+            if (!attacking || !useOriginalPunchPlayback)
+                runMotion?.Apply(walkClip, (float)walkPlayable.GetTime(),
+                    mixer.GetInputWeight(1) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
         }
 
         private static double Wrapped(double value, float length)

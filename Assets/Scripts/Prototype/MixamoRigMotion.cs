@@ -41,22 +41,31 @@ namespace JujutsuDuel.Prototype
             };
             if (rig == null) return null;
             string armature = rig == "GojoV10" ? "Gojo_Rodin_Rig" : "Armature";
+            return Bind(model, armature, "DuelCombat/" + rig + "MixamoPoses");
+        }
+
+        internal static MixamoRigMotion BindRun(Transform model, AnimationClip movement) =>
+            movement != null && movement.name == "GojoV10_MixamoRun"
+                ? Bind(model, "Gojo_Rodin_Rig", "GojoV10RunPoses") : null;
+
+        private static MixamoRigMotion Bind(Transform model, string armature, string resource)
+        {
             Transform hips = model.Find(armature + "/mixamorig:Hips");
             if (hips == null)
             {
-                Debug.LogError($"{rig} Mixamo armature could not be found.", model);
+                Debug.LogError($"Mixamo armature {armature} could not be found.", model);
                 return null;
             }
-            if (!loadedRigs.TryGetValue(rig, out RigPoses poses))
+            if (!loadedRigs.TryGetValue(resource, out RigPoses poses))
             {
-                var asset = Resources.Load<TextAsset>("DuelCombat/" + rig + "MixamoPoses");
+                var asset = Resources.Load<TextAsset>(resource);
                 if (asset == null)
                 {
-                    Debug.LogError($"{rig} Mixamo poses have not been baked.", model);
+                    Debug.LogError($"Mixamo poses {resource} have not been baked.", model);
                     return null;
                 }
                 poses = Load(asset.bytes);
-                loadedRigs.Add(rig, poses);
+                loadedRigs.Add(resource, poses);
             }
             var hierarchy = new Dictionary<string, Transform>(StringComparer.Ordinal);
             foreach (Transform bone in hips.GetComponentsInChildren<Transform>(true))
@@ -65,7 +74,7 @@ namespace JujutsuDuel.Prototype
             for (int index = 0; index < bones.Length; index++)
                 if (!hierarchy.TryGetValue(poses.Bones[index], out bones[index]))
                 {
-                    Debug.LogError($"{rig} is missing Mixamo bone {poses.Bones[index]}.", model);
+                    Debug.LogError($"Mixamo poses {resource} require bone {poses.Bones[index]}.", model);
                     return null;
                 }
             return new MixamoRigMotion(bones, poses.Clips);

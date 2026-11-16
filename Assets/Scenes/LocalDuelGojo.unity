@@ -8000,11 +8000,11 @@ MonoBehaviour:
   life: {fileID: 255463442}
   corrections: {fileID: 786723318}
   idle: {fileID: -203655887218126122, guid: aece8795563bac84fb17a10bd96d88b6, type: 3}
-  walk: {fileID: -203655887218126122, guid: ecebcd653dc7018448bc00317d74152c, type: 3}
+  walk: {fileID: -203655887218126122, guid: 3e6746ce7919fea439a70b4a17d36d57, type: 3}
   jabController: {fileID: 9100000, guid: fc4d264e40389214187aa22b450b5cc1, type: 2}
   leftEmpoweredFist: {fileID: 1569067279}
   rightEmpoweredFist: {fileID: 1173574707}
-  referenceWalkSpeed: 5.5
+  referenceWalkSpeed: 7
   blendSeconds: 0.15
   keepMovingLegs: 0
   correctAttackFacing: 0

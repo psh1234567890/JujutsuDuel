@@ -11,6 +11,7 @@ namespace JujutsuDuel.EditorTools
     {
         private const string ImportFolder = "Assets/MixamoTemporaryImport";
         private const string Hips = "mixamorig:Hips";
+        private const string GojoRun = "GojoV10_MixamoRun";
 
         [MenuItem("Tools/Jujutsu Duel/Bake Gojo V10 Mixamo Poses")]
         public static void BakeGojo() => Bake("GojoV10", "Gojo_Rodin_Rig");
@@ -18,17 +19,22 @@ namespace JujutsuDuel.EditorTools
         [MenuItem("Tools/Jujutsu Duel/Bake Sukuna V22 Mixamo Poses")]
         public static void BakeSukuna() => Bake("SukunaV22", "Armature");
 
-        private static void Bake(string rig, string armature)
+        [MenuItem("Tools/Jujutsu Duel/Bake Gojo V10 Running Pose")]
+        public static void BakeGojoRun() => Bake("GojoV10", "Gojo_Rodin_Rig", true);
+
+        private static void Bake(string rig, string armature, bool runOnly = false)
         {
             if (AssetDatabase.IsValidFolder(ImportFolder))
                 throw new InvalidOperationException($"Temporary import folder already exists: {ImportFolder}");
 
             string folder = "Assets/Art/Characters/" + rig;
-            string keyframes = $"Assets/Resources/DuelCombat/{rig}MixamoPoses.bytes";
+            string keyframes = runOnly ? $"{folder}/Resources/GojoV10RunPoses.bytes"
+                : $"Assets/Resources/DuelCombat/{rig}MixamoPoses.bytes";
             GameObject target = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"{folder}/{rig}.fbx"));
             try
             {
                 string[] paths = Directory.GetFiles(folder + "/Motions", rig + "_Mixamo*.fbx")
+                    .Where(path => (Path.GetFileNameWithoutExtension(path) == GojoRun) == runOnly)
                     .Select(path => path.Replace('\\', '/')).OrderBy(path => path, StringComparer.Ordinal).ToArray();
                 if (paths.Length == 0) throw new InvalidOperationException($"No {rig} Mixamo FBXs were found.");
                 Transform targetHips = target.transform.Find(armature + "/" + Hips);
@@ -40,6 +46,8 @@ namespace JujutsuDuel.EditorTools
                 foreach (Transform bone in targetBones) writer.Write(bone.name);
                 writer.Write(paths.Length);
                 foreach (string path in paths) BakeClip(path, rig + "_MixamoIdle", targetBones, writer);
+                if (runOnly && !AssetDatabase.IsValidFolder(folder + "/Resources"))
+                    AssetDatabase.CreateFolder(folder, "Resources");
                 File.WriteAllBytes(keyframes, stream.ToArray());
                 AssetDatabase.ImportAsset(keyframes);
             }
@@ -70,7 +78,8 @@ namespace JujutsuDuel.EditorTools
             importer.materialImportMode = ModelImporterMaterialImportMode.None;
             ModelImporterClipAnimation take = importer.defaultClipAnimations.Single();
             take.name = name;
-            take.loopTime = name == idleName;
+            bool running = name == GojoRun;
+            take.loopTime = name == idleName || running;
             take.mirror = false;
             importer.clipAnimations = new[] { take };
             importer.SaveAndReimport();
@@ -90,12 +99,25 @@ namespace JujutsuDuel.EditorTools
                 Quaternion basis = Quaternion.Inverse(targetHips.parent.rotation) * sourceHips.parent.rotation;
                 float scale = sourceHips.parent.lossyScale.x / targetHips.parent.lossyScale.x;
                 int frameCount = Mathf.RoundToInt(source.length * source.frameRate) + 1;
+                Vector3 initialOffset = Vector3.zero, travel = Vector3.zero;
+                if (running)
+                {
+                    Vector3 up = targetHips.parent.InverseTransformDirection(Vector3.up);
+                    source.SampleAnimation(donor, 0);
+                    Vector3 first = basis * (sourceHips.localPosition * scale);
+                    source.SampleAnimation(donor, source.length);
+                    Vector3 last = basis * (sourceHips.localPosition * scale);
+                    initialOffset = Vector3.ProjectOnPlane(first - targetHips.localPosition, up);
+                    travel = Vector3.ProjectOnPlane(last - first, up);
+                    Debug.Log($"[Mixamo] {name} removed {travel.magnitude * targetHips.parent.lossyScale.x:F3}m of root travel");
+                }
                 writer.Write(name);
                 writer.Write(source.length);
                 writer.Write(frameCount);
                 for (int frame = 0; frame < frameCount; frame++)
                 {
-                    source.SampleAnimation(donor, source.length * frame / (frameCount - 1));
+                    float progress = frame / (float)(frameCount - 1);
+                    source.SampleAnimation(donor, source.length * progress);
                     for (int index = 0; index < sourceBones.Length; index++)
                     {
                         Transform bone = sourceBones[index];
@@ -103,7 +125,7 @@ namespace JujutsuDuel.EditorTools
                         Quaternion rotation = bone.localRotation;
                         if (index == 0)
                         {
-                            position = basis * position;
+                            position = basis * position - initialOffset - travel * progress;
                             rotation = basis * rotation;
                         }
                         writer.Write(position.x);

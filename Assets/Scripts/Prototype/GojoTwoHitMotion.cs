@@ -36,6 +36,7 @@ namespace JujutsuDuel.Prototype
         private SukunaEnmatenPose enmatenPose;
         private float domainProgress = -1f, domainWeight;
         private Transform chest, leftThigh, rightThigh, leftShin, rightShin;
+        private Transform leftFoot, rightFoot, leftToes, rightToes;
         private CombatMotion combatMotion;
         private bool isGojo;
         private Vector3 airVelocity;
@@ -44,7 +45,7 @@ namespace JujutsuDuel.Prototype
         private readonly AnimationClipPlayable[] duelStrikes = new AnimationClipPlayable[4];
         private SukunaHitMotion hitMotion;
         private GojoV10FingerMotion fingerMotion;
-        private MixamoRigMotion mixamoMotion;
+        private MixamoRigMotion mixamoMotion, runMotion;
         private AnimationClipPlayable movingLegPlayable;
         private AnimationLayerMixerPlayable legMixer;
         private AvatarMask movingLegMask;
@@ -154,6 +155,10 @@ namespace JujutsuDuel.Prototype
                 rightThigh = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
                 leftShin = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
                 rightShin = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+                leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                leftToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
+                rightToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
             }
             AerialPoseWeight = 0f;
             airVelocity = Vector3.zero;
@@ -224,6 +229,7 @@ namespace JujutsuDuel.Prototype
             fingerMotion?.Add(idle, 0f, 1f);
             fingerMotion?.Apply();
             mixamoMotion = MixamoRigMotion.Bind(animator.transform, idle);
+            runMotion = MixamoRigMotion.BindRun(animator.transform, walk);
             mixamoMotion?.Apply(idle, 0f, 1f);
         }
 
@@ -362,6 +368,9 @@ namespace JujutsuDuel.Prototype
                 else
                     mixamoMotion.Apply(idle, (float)idlePlayable.GetTime(), mixer.GetInputWeight(0) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
             }
+            if (!attacking || !originalStrike)
+                runMotion?.Apply(walk, (float)walkPlayable.GetTime(),
+                    mixer.GetInputWeight(1) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
             if (domainWeight > 0f)
                 domainPose?.Apply(domainProgress, domainWeight);
             enmatenPose?.Apply(domainProgress, domainWeight);
@@ -390,6 +399,20 @@ namespace JujutsuDuel.Prototype
             float forward = Mathf.Clamp(airVelocity.z / 8f, -1f, 1f);
             float sideways = Mathf.Clamp(airVelocity.x / 8f, -1f, 1f);
             float rising = Mathf.Clamp(airVelocity.y / 8f, -1f, 1f);
+            if (idle.name == "GojoV10_MixamoIdle")
+            {
+                weight *= 1f - (hitMotion?.ActiveWeight ?? 0f);
+                if (hips != null) hips.position -= actor.up * (.065f * weight);
+                Turn(chest, actor.right, (7f + 5f * Mathf.Max(0f, forward) - 2f * rising) * weight);
+                Turn(chest, actor.forward, -sideways * 5f * weight);
+                AimBone(leftThigh, leftShin, new Vector3(-.06f, -1f, .17f), weight);
+                AimBone(leftShin, leftFoot, new Vector3(-.06f, -1f, -.20f), weight);
+                AimBone(rightThigh, rightShin, new Vector3(.06f, -1f, .02f), weight);
+                AimBone(rightShin, rightFoot, new Vector3(.06f, -1f, -.04f), weight);
+                AimBone(leftFoot, leftToes, new Vector3(-.09f, -.30f, 1f), weight);
+                AimBone(rightFoot, rightToes, new Vector3(.09f, -.24f, 1f), weight);
+                return;
+            }
             float sway = Mathf.Sin(Time.time * 3.5f) * 3f;
             Turn(chest, actor.right, (forward * (isGojo ? 16f : 10f) - rising * 4f) * weight);
             Turn(chest, actor.forward, -sideways * 10f * weight);
@@ -397,6 +420,13 @@ namespace JujutsuDuel.Prototype
             Turn(rightThigh, actor.right, (isGojo ? 8f - sway : -12f + rising * 8f) * weight);
             Turn(leftShin, actor.right, (isGojo ? 18f : 32f) * weight);
             Turn(rightShin, actor.right, (isGojo ? 12f : 26f) * weight);
+        }
+
+        private void AimBone(Transform bone, Transform child, Vector3 direction, float weight)
+        {
+            if (bone == null || child == null) return;
+            Quaternion rotation = Quaternion.FromToRotation(child.position - bone.position, actor.TransformDirection(direction));
+            bone.rotation = Quaternion.Slerp(Quaternion.identity, rotation, weight) * bone.rotation;
         }
 
         private static void Turn(Transform bone, Vector3 axis, float degrees)
