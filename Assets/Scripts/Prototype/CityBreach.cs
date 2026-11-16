@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
@@ -10,20 +11,26 @@ namespace JujutsuDuel.Prototype
     internal sealed class CityBreach : MonoBehaviour
     {
         internal const float PurpleRange = 96f;
-        internal const string PilotBlock = "Block 8-8";
         internal const float BlastRadius = 60f;
         private const float TunnelRadius = 2.25f;
         private const float SectionSize = 1.6f;
         private const float PlaneTolerance = .00001f;
+        private const float PursuitRefreshInterval = .25f;
 
         private readonly List<Building> buildings = new List<Building>();
+        private readonly Dictionary<Transform, int> buildingIds = new Dictionary<Transform, int>();
+        private readonly SortedSet<int> changedEntries = new SortedSet<int>();
+        private readonly SortedDictionary<int, bool> pendingRebuilds = new SortedDictionary<int, bool>();
+        private bool pursuitRefreshPending;
+        private float nextPursuitRefresh;
         private Material cutSurface;
         private CityRoadDamage roads;
         private static Scene cachedScene;
         private static CityBreach cached;
 
         internal static int GeometryVersion { get; private set; }
-        internal event Action<int, byte[]> Changed;
+        internal event Action<int> Changed;
+        internal IEnumerable<int> ChangedEntries => changedEntries;
 
         internal static CityBreach ForScene(Scene scene)
         {
@@ -32,30 +39,32 @@ namespace JujutsuDuel.Prototype
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 if (root.name != "City Structures") continue;
-                Transform block = root.transform.Find("Buildings and plazas/" + PilotBlock);
-                if (block == null) return null;
+                Transform lots = root.transform.Find("Buildings and plazas");
+                if (lots == null) return null;
                 cachedScene = scene;
-                if (!block.TryGetComponent(out cached))
+                if (!root.TryGetComponent(out cached))
                 {
-                    cached = block.gameObject.AddComponent<CityBreach>();
-                    cached.Prepare(root.transform.Find("Roads and street fixtures"));
+                    cached = root.AddComponent<CityBreach>();
+                    cached.Prepare(lots, root.transform.Find("Roads and street fixtures"));
                 }
                 return cached;
             }
             return null;
         }
 
-        private void Prepare(Transform streets)
+        private void Prepare(Transform lots, Transform streets)
         {
-            foreach (Transform lot in transform)
+            foreach (Transform block in lots)
+            foreach (Transform lot in block)
             {
                 if (!lot.TryGetComponent(out BoxCollider box)) continue;
                 MeshFilter facade = lot.Find("Facade")?.GetComponent<MeshFilter>();
                 if (facade == null || facade.sharedMesh == null || !facade.sharedMesh.isReadable)
                 {
-                    Debug.LogError("The breach pilot needs a readable facade for " + lot.name, lot);
+                    Debug.LogError("City destruction needs a readable facade for " + lot.name, lot);
                     continue;
                 }
+                buildingIds.Add(lot, buildings.Count);
                 buildings.Add(new Building(box, facade));
             }
             if (buildings.Count == 0) return;
@@ -63,47 +72,34 @@ namespace JujutsuDuel.Prototype
             cutSurface.mainTexture = Texture2D.whiteTexture;
             cutSurface.color = new Color(.43f, .39f, .36f);
             cutSurface.SetFloat("_Smoothness", .04f);
-            if (streets != null) roads = new CityRoadDamage(streets, cutSurface);
+            if (streets != null)
+            {
+                roads = new CityRoadDamage(streets, cutSurface);
+                roads.Changed += id => RecordChange(buildings.Count + id);
+            }
         }
 
         internal bool TryCut(Collider target, Vector3 origin, Vector3 direction, float remaining)
         {
-            if (remaining < .001f || target.transform.parent != transform) return false;
-            for (int i = 0; i < buildings.Count; i++)
-            {
-                Building building = buildings[i];
-                if (target.transform != building.Root) continue;
-                if (!building.Cut(origin, origin + direction * remaining)) return false;
-                Rebuild(building);
-                Changed?.Invoke(i, building.Removed);
-                return true;
-            }
-            return false;
+            if (remaining < .001f || !buildingIds.TryGetValue(target.transform, out int id)) return false;
+            Building building = buildings[id];
+            bool cut = building.Cut(origin, origin + direction * remaining);
+            if (!pendingRebuilds.Remove(id) && !cut) return false;
+            Rebuild(building);
+            RecordChange(id);
+            return true;
         }
 
         internal void Blast(Vector3 origin)
-        {
-            DamageBuildings(building => building.Collapse(origin, BlastRadius));
-            if (roads != null && roads.Blast(origin, BlastRadius))
-                Changed?.Invoke(buildings.Count, roads.State);
-        }
-
-        internal void Erode(Vector3 origin, float radius, Func<Vector3, bool> suppressed)
-        {
-            DamageBuildings(building => building.Erode(origin, radius, suppressed));
-            if (roads != null && roads.Erode(origin, radius, suppressed))
-                Changed?.Invoke(buildings.Count, roads.State);
-        }
-
-        private void DamageBuildings(Func<Building, bool> damage)
         {
             bool changed = false;
             for (int i = 0; i < buildings.Count; i++)
             {
                 Building building = buildings[i];
-                if (!damage(building)) continue;
+                if (!building.Collapse(origin, BlastRadius, pendingRebuilds.ContainsKey(i))) continue;
+                pendingRebuilds.Remove(i);
                 building.Rebuild(cutSurface);
-                Changed?.Invoke(i, building.Removed);
+                RecordChange(i);
                 changed = true;
             }
             if (changed)
@@ -111,32 +107,75 @@ namespace JujutsuDuel.Prototype
                 GeometryVersion++;
                 Physics.SyncTransforms();
             }
+            roads?.Damage(origin, BlastRadius);
         }
 
-        internal int StateCount => buildings.Count + (roads == null ? 0 : 1);
-        internal byte[] State(int id)
+        internal void Erode(Vector3 origin, float radius, Func<Vector3, bool> suppressed)
         {
-            if (id == buildings.Count) return roads?.State;
-            return id >= 0 && id < buildings.Count ? buildings[id].Removed : null;
+            for (int i = 0; i < buildings.Count; i++)
+                if (buildings[i].Erode(origin, radius, suppressed)) pendingRebuilds[i] = true;
+            roads?.Damage(origin, radius, suppressed);
         }
 
-        internal bool ApplyState(int id, byte[] state)
+        private void Update()
         {
-            if (id == buildings.Count) return roads != null && roads.ApplyState(state);
-            byte[] destination = State(id);
-            if (destination == null || state == null || destination.Length != state.Length) return false;
-            bool changed = false;
-            for (int i = 0; i < state.Length; i++)
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
+
+            // Large Shrine ticks can cut dozens of facades. Remesh one per frame on each peer.
+            if (pendingRebuilds.Count != 0)
             {
-                if (state[i] != destination[i]) changed = true;
-                destination[i] = state[i];
+                KeyValuePair<int, bool> next = pendingRebuilds.First();
+                pendingRebuilds.Remove(next.Key);
+                buildings[next.Key].Rebuild(cutSurface);
+                Physics.SyncTransforms();
+                pursuitRefreshPending = true;
+                if (next.Value) RecordChange(next.Key);
+                else changedEntries.Add(next.Key);
             }
-            if (changed) Rebuild(buildings[id]);
-            return changed;
+            if (pursuitRefreshPending && (pendingRebuilds.Count == 0 || Time.unscaledTime >= nextPursuitRefresh))
+            {
+                GeometryVersion++;
+                pursuitRefreshPending = false;
+                nextPursuitRefresh = Time.unscaledTime + PursuitRefreshInterval;
+            }
+        }
+
+        private void RecordChange(int id)
+        {
+            changedEntries.Add(id);
+            Changed?.Invoke(id);
+        }
+
+        internal byte[] State(int id) => id < 0 ? null
+            : id < buildings.Count ? buildings[id].State : roads?.State(id - buildings.Count);
+
+        internal bool AcceptsState(int id, int length)
+        {
+            if (id < 0) return false;
+            if (id < buildings.Count) return length == 0 || length == buildings[id].MaskSize;
+            return length == roads?.State(id - buildings.Count)?.Length;
+        }
+
+        internal void ApplyState(int id, byte[] state)
+        {
+            if (!AcceptsState(id, state.Length)) return;
+            if (id >= buildings.Count)
+            {
+                if (roads.ApplyState(id - buildings.Count, state)) changedEntries.Add(id);
+                return;
+            }
+
+            Building building = buildings[id];
+            if (!building.ApplyState(state)) return;
+            pendingRebuilds[id] = false;
         }
 
         internal void Restore()
         {
+            changedEntries.Clear();
+            pendingRebuilds.Clear();
+            pursuitRefreshPending = false;
+            nextPursuitRefresh = 0f;
             roads?.Restore();
             bool changed = false;
             foreach (Building building in buildings)
@@ -182,20 +221,21 @@ namespace JujutsuDuel.Prototype
         {
             private readonly BoxCollider intact;
             private readonly MeshRenderer facade;
-            private readonly Vertex[] source;
-            private readonly int[] triangles;
+            private readonly MeshFilter facadeSource;
+            private readonly Bounds bounds;
+            private Vertex[] source;
+            private int[] triangles;
             private readonly Vector3 minimum, cell;
             private readonly int width, height, depth;
             private readonly List<BoxCollider> sections = new List<BoxCollider>();
             private readonly List<Bounds> solids = new List<Bounds>();
-            private readonly List<Vector3> vertices = new List<Vector3>();
-            private readonly List<Vector3> normals = new List<Vector3>();
-            private readonly List<Vector2> uv = new List<Vector2>();
-            private readonly List<int> facadeFaces = new List<int>();
-            private readonly List<int> interiorFaces = new List<int>();
-            private readonly bool[] used;
-            private readonly byte[] shrineExposure;
-            private readonly Vertex[] clipStart = new Vertex[12], clipEnd = new Vertex[12];
+            private List<Vector3> vertices, normals;
+            private List<Vector2> uv;
+            private List<int> facadeFaces, interiorFaces;
+            private bool[] used;
+            private byte[] shrineExposure, removed;
+            private Vertex[] clipStart, clipEnd;
+            private bool collapsed;
             private Mesh mesh;
             private MeshRenderer cut;
             private MeshFilter rubble;
@@ -203,41 +243,52 @@ namespace JujutsuDuel.Prototype
 
             internal Transform Root => intact.transform;
             internal Material OriginalMaterial => facade.sharedMaterial;
-            internal readonly byte[] Removed;
-            private bool Collapsed => Removed[0] == byte.MaxValue
-                && Array.TrueForAll(Removed, value => value == byte.MaxValue);
+            private int CellCount => width * height * depth;
+            internal int MaskSize => (CellCount + 7) / 8;
+            internal byte[] State => collapsed ? Array.Empty<byte>() : removed;
 
             internal Building(BoxCollider box, MeshFilter filter)
             {
                 intact = box;
+                bounds = box.bounds;
+                facadeSource = filter;
                 facade = filter.GetComponent<MeshRenderer>();
-                var original = filter.sharedMesh;
-                Vector3[] positions = original.vertices;
-                Vector3[] sourceNormals = original.normals;
-                Vector2[] sourceUV = original.uv;
-                triangles = original.triangles;
-                source = new Vertex[positions.Length];
-                Matrix4x4 toBuilding = Root.worldToLocalMatrix * filter.transform.localToWorldMatrix;
-                Matrix4x4 normalMatrix = toBuilding.inverse.transpose;
-                for (int i = 0; i < positions.Length; i++)
-                    source[i] = new Vertex(toBuilding.MultiplyPoint3x4(positions[i]),
-                        i < sourceNormals.Length ? normalMatrix.MultiplyVector(sourceNormals[i]).normalized : Vector3.up,
-                        i < sourceUV.Length ? sourceUV[i] : Vector2.zero);
-
                 minimum = box.center - box.size * .5f;
                 float scale = Root.lossyScale.x;
                 width = Mathf.Max(1, Mathf.CeilToInt(box.size.x * scale / SectionSize));
                 height = Mathf.Max(1, Mathf.CeilToInt(box.size.y * scale / SectionSize));
                 depth = Mathf.Max(1, Mathf.CeilToInt(box.size.z * scale / SectionSize));
                 cell = new Vector3(box.size.x / width, box.size.y / height, box.size.z / depth);
-                used = new bool[width * height * depth];
-                shrineExposure = new byte[used.Length];
-                Removed = new byte[(used.Length + 7) / 8];
+            }
+
+            private void PrepareFacade()
+            {
+                var original = facadeSource.sharedMesh;
+                Vector3[] positions = original.vertices;
+                Vector3[] sourceNormals = original.normals;
+                Vector2[] sourceUV = original.uv;
+                triangles = original.triangles;
+                source = new Vertex[positions.Length];
+                Matrix4x4 toBuilding = Root.worldToLocalMatrix * facadeSource.transform.localToWorldMatrix;
+                Matrix4x4 normalMatrix = toBuilding.inverse.transpose;
+                for (int i = 0; i < positions.Length; i++)
+                    source[i] = new Vertex(toBuilding.MultiplyPoint3x4(positions[i]),
+                        i < sourceNormals.Length ? normalMatrix.MultiplyVector(sourceNormals[i]).normalized : Vector3.up,
+                        i < sourceUV.Length ? sourceUV[i] : Vector2.zero);
+
+                clipStart = new Vertex[12];
+                clipEnd = new Vertex[12];
+                used = new bool[CellCount];
+                vertices = new List<Vector3>();
+                normals = new List<Vector3>();
+                uv = new List<Vector2>();
+                facadeFaces = new List<int>();
+                interiorFaces = new List<int>();
             }
 
             internal bool Cut(Vector3 worldStart, Vector3 worldEnd)
             {
-                if (Collapsed) return false;
+                if (collapsed) return false;
                 Vector3 start = Root.InverseTransformPoint(worldStart);
                 Vector3 end = Root.InverseTransformPoint(worldEnd);
                 Vector3 path = end - start;
@@ -257,30 +308,25 @@ namespace JujutsuDuel.Prototype
                     if ((center - start - path * t).sqrMagnitude > radius * radius) continue;
                     int index = Index(x, y, z);
                     if (Gone(index)) continue;
-                    Removed[index >> 3] |= (byte)(1 << (index & 7));
+                    Remove(index);
                     changed = true;
                 }
                 return changed;
             }
 
-            internal bool Collapse(Vector3 origin, float radius)
+            internal bool Collapse(Vector3 origin, float radius, bool rebuildPending)
             {
-                if (Collapsed || !Intersects(origin, radius * radius)) return false;
-                Array.Fill(Removed, byte.MaxValue);
+                if ((collapsed && !rebuildPending) || bounds.SqrDistance(origin) > radius * radius) return false;
+                collapsed = true;
+                removed = null;
                 return true;
-            }
-
-            private bool Intersects(Vector3 origin, float radiusSquared)
-            {
-                Vector3 local = Root.InverseTransformPoint(origin);
-                Vector3 nearest = Vector3.Max(minimum, Vector3.Min(minimum + intact.size, local));
-                return (Root.TransformPoint(nearest) - origin).sqrMagnitude <= radiusSquared;
             }
 
             internal bool Erode(Vector3 origin, float radius, Func<Vector3, bool> suppressed)
             {
                 float radiusSquared = radius * radius;
-                if (Collapsed || !Intersects(origin, radiusSquared)) return false;
+                if (collapsed || bounds.SqrDistance(origin) >= radiusSquared) return false;
+                shrineExposure ??= new byte[CellCount];
                 Matrix4x4 toWorld = Root.localToWorldMatrix;
                 bool changed = false;
                 int remaining = 0;
@@ -294,12 +340,16 @@ namespace JujutsuDuel.Prototype
                     if ((position - origin).sqrMagnitude < radiusSquared && !suppressed(position)
                         && ++shrineExposure[index] >= ShrineHits(x, y, z))
                     {
-                        Removed[index >> 3] |= (byte)(1 << (index & 7));
+                        Remove(index);
                         changed = true;
                     }
                     else remaining++;
                 }
-                if (changed && remaining == 0) Array.Fill(Removed, byte.MaxValue);
+                if (changed && remaining == 0)
+                {
+                    collapsed = true;
+                    removed = null;
+                }
                 return changed;
             }
 
@@ -317,13 +367,13 @@ namespace JujutsuDuel.Prototype
 
             internal void Rebuild(Material surface)
             {
-                if (Array.TrueForAll(Removed, value => value == 0))
+                if (!collapsed && (removed == null || Array.TrueForAll(removed, value => value == 0)))
                 {
                     RestoreShape();
                     return;
                 }
 
-                if (Collapsed)
+                if (collapsed)
                 {
                     solids.Clear();
                     UpdateColliders();
@@ -343,6 +393,7 @@ namespace JujutsuDuel.Prototype
                 }
 
                 if (rubble != null) rubble.gameObject.SetActive(false);
+                if (source == null) PrepareFacade();
                 BuildSolidBoxes();
                 UpdateColliders();
                 vertices.Clear();
@@ -409,7 +460,13 @@ namespace JujutsuDuel.Prototype
                 return !used[index] && !Gone(index);
             }
 
-            private bool Gone(int index) => (Removed[index >> 3] & (1 << (index & 7))) != 0;
+            private bool Gone(int index) => removed != null && (removed[index >> 3] & (1 << (index & 7))) != 0;
+
+            private void Remove(int index)
+            {
+                removed ??= new byte[MaskSize];
+                removed[index >> 3] |= (byte)(1 << (index & 7));
+            }
             private int Index(int x, int y, int z) => (y * depth + z) * width + x;
             private Vector3 Point(int x, int y, int z) => minimum + Vector3.Scale(cell, new Vector3(x, y, z));
 
@@ -529,12 +586,43 @@ namespace JujutsuDuel.Prototype
                 }
             }
 
+            internal bool ApplyState(byte[] state)
+            {
+                if (state.Length == 0)
+                {
+                    if (collapsed) return false;
+                    collapsed = true;
+                    removed = null;
+                    return true;
+                }
+                if (removed != null && removed.AsSpan().SequenceEqual(state)) return false;
+                collapsed = false;
+                removed = state;
+                return true;
+            }
+
             internal bool Restore()
             {
-                Array.Clear(shrineExposure, 0, shrineExposure.Length);
+                shrineExposure = null;
+                collapsed = false;
+                removed = null;
                 if (intact.enabled) return false;
-                Array.Clear(Removed, 0, Removed.Length);
                 RestoreShape();
+                foreach (BoxCollider part in sections) Destroy(part);
+                sections.Clear();
+                solids.Clear();
+                if (cut != null) Destroy(cut.gameObject);
+                if (rubble != null) Destroy(rubble.gameObject);
+                ReleaseMesh();
+                cut = null;
+                rubble = null;
+                mesh = rubbleMesh = null;
+                clipStart = clipEnd = source = null;
+                triangles = null;
+                used = null;
+                vertices = normals = null;
+                uv = null;
+                facadeFaces = interiorFaces = null;
                 return true;
             }
 

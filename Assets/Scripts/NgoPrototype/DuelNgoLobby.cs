@@ -92,7 +92,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 26;
+            manager.NetworkConfig.ProtocolVersion = 27;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -102,13 +102,17 @@ namespace JujutsuDuel.NgoPrototype
         }
 
         private const string CityStateMessage = "city-breach";
+        private const float CitySendInterval = .05f;
+        private const int CityMessagesPerSend = 4;
+        private readonly Dictionary<ulong, SortedSet<int>> pendingCity = new Dictionary<ulong, SortedSet<int>>();
+        private float nextCitySendAt;
         private CityBreach cityBreach;
 
         private void Start()
         {
             // NetworkManager persists outside the active arena scene.
             cityBreach = CityBreach.ForScene(SceneManager.GetActiveScene());
-            if (cityBreach != null) cityBreach.Changed += PublishCityState;
+            if (cityBreach != null) cityBreach.Changed += QueueCityState;
             string[] args = Environment.GetCommandLineArgs();
             bool host = Array.Exists(args, value => value == "--ngo-host");
             bool client = Array.Exists(args, value => value == "--ngo-client");
@@ -188,6 +192,8 @@ namespace JujutsuDuel.NgoPrototype
             activeJoinDelayMs = 0;
             slots.Clear();
             approvedChoices.Clear();
+            pendingCity.Clear();
+            nextCitySendAt = 0f;
             roundActive = false;
             roundNumber = 0;
             cityBreach?.Restore();
@@ -395,8 +401,7 @@ namespace JujutsuDuel.NgoPrototype
             slots.Add(clientId, player);
             SpawnPlayer(clientId, player);
             if (clientId != NetworkManager.ServerClientId && cityBreach != null)
-                for (int i = 0; i < cityBreach.StateCount; i++)
-                    SendCityState(clientId, i, cityBreach.State(i));
+                pendingCity.Add(clientId, new SortedSet<int>(cityBreach.ChangedEntries));
             status = "Connected players: " + slots.Count + "/" + maxPlayers;
             Debug.Log("[NGO LAN] JOIN id=" + clientId + " slot=" + slot + " " + player.Fighter.name +
                 " choice=" + choice + " spawn=" + player.Fighter.transform.position);
@@ -437,6 +442,7 @@ namespace JujutsuDuel.NgoPrototype
         {
             slots.Remove(clientId);
             approvedChoices.Remove(clientId);
+            pendingCity.Remove(clientId);
             if (manager.IsServer) status = "Connected players: " + slots.Count + "/" + maxPlayers;
             else if (joiningEndpoint != null)
             {
@@ -465,7 +471,7 @@ namespace JujutsuDuel.NgoPrototype
             }
 
             cityBreach?.Restore();
-            PublishCityState(-1, null);
+            QueueCityState(-1);
             roundActive = true;
             roundNumber++;
             foreach (var entry in slots)
@@ -505,7 +511,12 @@ namespace JujutsuDuel.NgoPrototype
 
         private void Update()
         {
-            if (!manager.IsConnectedClient || manager.IsServer || manager.ShutdownInProgress) return;
+            if (manager.IsServer)
+            {
+                SendPendingCityState();
+                return;
+            }
+            if (!manager.IsConnectedClient || manager.ShutdownInProgress) return;
             if (Keyboard.current?.f2Key.wasPressedThisFrame == true)
                 PredictLocalMovement = !PredictLocalMovement;
             if (Time.unscaledTime < nextRttSampleAt) return;
@@ -672,18 +683,41 @@ namespace JujutsuDuel.NgoPrototype
             inviteCopied = false;
         }
 
-        private void PublishCityState(int id, byte[] bits)
+        private void QueueCityState(int id)
         {
             if (manager == null || !manager.IsServer || !manager.IsListening || manager.ShutdownInProgress) return;
-            foreach (ulong client in manager.ConnectedClientsIds)
-                if (client != NetworkManager.ServerClientId) SendCityState(client, id, bits);
+            foreach (SortedSet<int> pending in pendingCity.Values)
+            {
+                if (id == -1) pending.Clear();
+                pending.Add(id);
+            }
+        }
+
+        private void SendPendingCityState()
+        {
+            if (cityBreach == null || !manager.IsListening || manager.ShutdownInProgress
+                || pendingCity.Count == 0 || Time.unscaledTime < nextCitySendAt) return;
+            nextCitySendAt = Time.unscaledTime + CitySendInterval;
+
+            // Coalesce multiple edits to a structure and bound each peer's reliable send burst.
+            foreach (var entry in pendingCity)
+            {
+                SortedSet<int> pending = entry.Value;
+                for (int sent = 0; sent < CityMessagesPerSend && pending.Count != 0; sent++)
+                {
+                    int id = pending.Min;
+                    pending.Remove(id);
+                    byte[] state = cityBreach.State(id);
+                    if (id == -1 || state != null) SendCityState(entry.Key, id, state);
+                }
+            }
         }
 
         private void SendCityState(ulong client, int id, byte[] bits)
         {
             using var writer = new FastBufferWriter(sizeof(int) + (bits?.Length ?? 0), Allocator.Temp);
             writer.WriteValueSafe(id);
-            if (bits != null) writer.WriteBytesSafe(bits);
+            if (bits != null && bits.Length != 0) writer.WriteBytesSafe(bits);
             manager.CustomMessagingManager.SendNamedMessage(
                 CityStateMessage, client, writer, NetworkDelivery.ReliableFragmentedSequenced);
         }
@@ -698,16 +732,16 @@ namespace JujutsuDuel.NgoPrototype
                 cityBreach.Restore();
                 return;
             }
-            byte[] known = cityBreach.State(id);
-            if (known == null || reader.Length - reader.Position != known.Length) return;
-            byte[] state = new byte[known.Length];
-            reader.ReadBytesSafe(ref state, state.Length);
+            int length = reader.Length - reader.Position;
+            if (!cityBreach.AcceptsState(id, length)) return;
+            byte[] state = length == 0 ? Array.Empty<byte>() : new byte[length];
+            if (length != 0) reader.ReadBytesSafe(ref state, length);
             cityBreach.ApplyState(id, state);
         }
 
         private void OnDestroy()
         {
-            if (cityBreach != null) cityBreach.Changed -= PublishCityState;
+            if (cityBreach != null) cityBreach.Changed -= QueueCityState;
             if (manager == null) return;
             manager.CustomMessagingManager?.UnregisterNamedMessageHandler(CityStateMessage);
             manager.ConnectionApprovalCallback -= ApproveClient;

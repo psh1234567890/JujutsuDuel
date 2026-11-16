@@ -18,8 +18,8 @@ namespace JujutsuDuel.EditorTools
         private const string Root = "Assets/Art/Environment/CityArena";
         private const string PrefabPath = Root + "/City Structures.prefab";
         private const string RoadMeshPath = Root + "/Street Meshes.asset";
-        private const float RoadTileSize = 25f;
-        private const int TilesPerBlock = 4;
+        private const float RoadTileSize = CityArena.RoadTileSize;
+        private const int TilesPerBlock = CityArena.RoadTilesPerBlock;
         private const int OuterTile = (int)(CityArena.HalfSize / RoadTileSize);
         private const int BlocksPerSide = (OuterTile / TilesPerBlock) * 2;
         private const float BlockSize = RoadTileSize * TilesPerBlock;
@@ -118,8 +118,8 @@ namespace JujutsuDuel.EditorTools
             Material plaza = MakeMaterial("Plaza Paving", new Color(.49f, .50f, .51f));
             MakeMaterial("City Ground", new Color(.35f, .36f, .38f));
 
-            Model[] lowRise = LowRiseModels.Select(suffix => new Model("Buildings/building-" + suffix, suffix == "k")).ToArray();
-            Model[] towers = TowerModels.Select(suffix => new Model("Buildings/building-skyscraper-" + suffix, suffix is "c" or "d")).ToArray();
+            Model[] lowRise = LowRiseModels.Select(suffix => new Model("Buildings/building-" + suffix, true)).ToArray();
+            Model[] towers = TowerModels.Select(suffix => new Model("Buildings/building-skyscraper-" + suffix, true)).ToArray();
 
             var root = new GameObject("City Structures");
             var lots = new GameObject("Buildings and plazas");
@@ -206,7 +206,8 @@ namespace JujutsuDuel.EditorTools
                 bool alongX = z % TilesPerBlock == 0;
                 if (!alongX && !alongZ) continue;
 
-                var key = ((x + OuterTile) / 10, (z + OuterTile) / 10);
+                var key = ((x + OuterTile) / CityArena.RoadTilesPerChunk,
+                    (z + OuterTile) / CityArena.RoadTilesPerChunk);
                 if (!chunks.TryGetValue(key, out var pieces))
                     chunks.Add(key, pieces = new List<CombineInstance>());
                 bool junction = alongX && alongZ;
@@ -235,8 +236,8 @@ namespace JujutsuDuel.EditorTools
             foreach (var chunk in chunks)
             {
                 string name = $"Streets {chunk.Key.Item1}-{chunk.Key.Item2}";
-                var pivot = new Vector3((chunk.Key.Item1 * 10 - OuterTile) * RoadTileSize, 0f,
-                    (chunk.Key.Item2 * 10 - OuterTile) * RoadTileSize);
+                var pivot = new Vector3((chunk.Key.Item1 * CityArena.RoadTilesPerChunk - OuterTile) * RoadTileSize, 0f,
+                    (chunk.Key.Item2 * CityArena.RoadTilesPerChunk - OuterTile) * RoadTileSize);
                 Matrix4x4 relative = Matrix4x4.Translate(-pivot);
                 var pieces = chunk.Value.ToArray();
                 for (int i = 0; i < pieces.Length; i++)

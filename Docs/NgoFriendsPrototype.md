@@ -136,6 +136,13 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 27 city-wide destruction
+
+- All 780 buildings can be pierced by normal Purple. Remote Purple and Malevolent Shrine damage city-wide structures and road sections within range.
+- The host queues changed buildings and road chunks for each peer. Rejoining after a result loads the changed entries, and starting the next round restores the city.
+- Each peer rebuilds one queued building per frame during large damage updates instead of remeshing all affected facades in the same frame.
+- Two Windows players on loopback with 85 ms of simulated delay per direction agreed on the state of 60 damaged buildings and 82 stripped road sections after attacks in two outer districts. The client rejoined with the same state and both peers recovered the intact map on round two. Use `Build/FullCity-20261116/Ngo` on both PCs for LAN play.
+
 ### Protocol 26 Malevolent Shrine city destruction
 
 - The host applies terrain cuts once per second during the active domain. Pilot roads are scored then stripped, and buildings lose facade sections before they collapse. Overlapping domains suspend the cuts at the affected road or building section.

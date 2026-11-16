@@ -7,6 +7,9 @@ namespace JujutsuDuel.Prototype
         public const float Size = 1500f;
         public const float HalfSize = Size / 2f;
         public const float FlightCeiling = 160f;
+        public const float RoadTileSize = 25f;
+        public const int RoadTilesPerBlock = 4;
+        public const int RoadTilesPerChunk = 10;
         public const string GeometryLayer = "CityGeometry";
         internal static readonly int GeometryMask = LayerMask.GetMask(GeometryLayer);
 
