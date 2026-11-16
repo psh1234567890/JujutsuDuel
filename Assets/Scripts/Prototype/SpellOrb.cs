@@ -243,6 +243,8 @@ namespace JujutsuDuel.Prototype
                 Vector3 displacement = offset / distance * Mathf.Min(step, distance);
                 if (target.TryGetComponent(out MahoragaCombat mahoraga))
                     displacement *= mahoraga.AttractionScale(attack);
+                else if (target.TryGetComponent(out MahoragaSummon summoner))
+                    summoner.ObserveBorrowedAttack(attack);
 
                 var motion = target.GetComponent<CombatMotion>();
                 if (motion != null)

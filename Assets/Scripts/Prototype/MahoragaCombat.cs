@@ -1,6 +1,7 @@
-using System.Collections.Generic;
+using System;
 using JujutsuDuel.Diagnostics;
 using UnityEngine;
+using Phenomenon = JujutsuDuel.Prototype.MahoragaAdaptation.Phenomenon;
 
 namespace JujutsuDuel.Prototype
 {
@@ -8,14 +9,6 @@ namespace JujutsuDuel.Prototype
     [RequireComponent(typeof(Health), typeof(CharacterController))]
     public sealed class MahoragaCombat : MonoBehaviour
     {
-        private enum Phenomenon { Impact, BlackFlash, Blue, Red, Purple, Slash, Infinity }
-
-        private sealed class Analysis
-        {
-            public int Stage;
-            public float CompleteAt;
-        }
-
         [SerializeField] private Animator animator;
         [SerializeField] private MahoragaWheelLevelFollow wheel;
         [SerializeField] private LineRenderer slamWarning;
@@ -48,14 +41,13 @@ namespace JujutsuDuel.Prototype
         private const float JumpCooldown = 2f;
         private const float JumpApproachRange = 6.5f;
         private const float VerticalStrikeRange = 1.8f;
-        private readonly Dictionary<Phenomenon, Analysis> analysis = new Dictionary<Phenomenon, Analysis>();
-        private readonly HashSet<long> blueExposures = new HashSet<long>();
+        private MahoragaAdaptation adaptation = new MahoragaAdaptation();
         private Health owner, target;
         private System.Func<Health> retarget;
         private DomainAmplification amplification;
         private CharacterController controller;
         private CityPursuit pursuit;
-        private float adaptationTime, firstAttackAt, impactAt, actionEndsAt, wheelAngle;
+        private float firstAttackAt, impactAt, actionEndsAt;
         private double nextRegenAt;
         private int currentPose, moveIndex, pendingDamage;
         private float pendingRange;
@@ -63,37 +55,18 @@ namespace JujutsuDuel.Prototype
         private Vector3 jumpVelocity;
         private float nextJumpAt;
         private bool jumping;
-        private Phenomenon latest;
         private bool started;
 
         public Health Health { get; private set; }
-        public int WheelTurns { get; private set; }
-        public float WheelAngle => wheelAngle;
+        public int WheelTurns => adaptation.WheelTurns;
+        public float WheelAngle => adaptation.WheelAngle;
         internal int PoseHash => currentPose;
         internal bool WarnsSlam => slamWarning.enabled;
-        public bool BypassesInfinity => StageOf(Phenomenon.Infinity) > 0;
+        public bool BypassesInfinity => adaptation.StageOf(Phenomenon.Infinity) > 0;
+        internal bool BypassesUnlimitedVoid => adaptation.StageOf(Phenomenon.UnlimitedVoid) > 0;
         private bool AdaptationPaused => amplification != null && amplification.IsActive;
 
-        public string AdaptationStatus
-        {
-            get
-            {
-                if (AdaptationPaused) return "적응 일시 정지";
-                if (analysis.Count == 0) return "적응 대기";
-                string name = latest switch
-                {
-                    Phenomenon.Impact => "물리 타격",
-                    Phenomenon.BlackFlash => "흑섬",
-                    Phenomenon.Blue => "아오",
-                    Phenomenon.Red => "아카",
-                    Phenomenon.Purple => "무라사키",
-                    Phenomenon.Slash => "참격",
-                    _ => "무하한"
-                };
-                int stage = StageOf(latest);
-                return stage == 0 ? name + " 분석 중" : name + " 적응 " + stage + "단계";
-            }
-        }
+        public string AdaptationStatus => adaptation.Status(AdaptationPaused);
 
         internal bool BelongsTo(Transform actor) => owner != null && actor.IsChildOf(owner.transform);
 
@@ -106,12 +79,14 @@ namespace JujutsuDuel.Prototype
         }
 
         internal void Initialize(Health summoner, Health opponent, DomainAmplification ownerAmplification,
-            System.Func<Health> findNextTarget = null)
+            Func<Health> findNextTarget = null, MahoragaAdaptation inherited = null)
         {
             owner = summoner;
             target = opponent;
             amplification = ownerAmplification;
             retarget = findNextTarget;
+            if (inherited != null) adaptation = inherited;
+            if (wheel != null) wheel.SetSpin(WheelAngle);
             firstAttackAt = Time.time + 0.4f;
             started = true;
             SetPose(Idle);
@@ -132,47 +107,22 @@ namespace JujutsuDuel.Prototype
                 _ => null
             };
             if (!phenomenon.HasValue) return attack.RequestedDamage;
-            int stage = phenomenon == Phenomenon.Blue ? ObserveBlue(attack) : Observe(phenomenon.Value);
+            int stage = phenomenon == Phenomenon.Blue ? adaptation.ObserveBlue(attack.AttackId, AdaptationPaused)
+                : adaptation.Observe(phenomenon.Value, AdaptationPaused);
             if (stage == 2) return 0;
             return stage == 1 ? (int)(((long)attack.RequestedDamage * 3 + 9) / 10) : attack.RequestedDamage;
         }
 
         internal float AttractionScale(AttackContext attack)
         {
-            return started && attack.Kind == AttackKind.Ao ? EffectScale(ObserveBlue(attack)) : 1f;
+            if (!started || attack.Kind != AttackKind.Ao) return 1f;
+            int stage = adaptation.ObserveBlue(attack.AttackId, AdaptationPaused);
+            return stage == 2 ? 0f : stage == 1 ? 0.3f : 1f;
         }
 
-        private int ObserveBlue(AttackContext attack)
+        internal void ObserveUnlimitedVoid()
         {
-            return !AdaptationPaused && blueExposures.Add(attack.AttackId)
-                ? Observe(Phenomenon.Blue) : StageOf(Phenomenon.Blue);
-        }
-
-        private static float EffectScale(int stage) => stage == 2 ? 0f : stage == 1 ? 0.3f : 1f;
-
-        private int StageOf(Phenomenon phenomenon)
-        {
-            return analysis.TryGetValue(phenomenon, out var entry) ? entry.Stage : 0;
-        }
-
-        private int Observe(Phenomenon phenomenon)
-        {
-            if (AdaptationPaused) return StageOf(phenomenon);
-            latest = phenomenon;
-            if (!analysis.TryGetValue(phenomenon, out var entry))
-            {
-                float duration = phenomenon switch
-                {
-                    Phenomenon.Impact => 3.5f,
-                    Phenomenon.Infinity or Phenomenon.Purple => 6f,
-                    _ => 4.5f
-                };
-                entry = new Analysis { CompleteAt = adaptationTime + duration };
-                analysis.Add(phenomenon, entry);
-            }
-            else entry.CompleteAt -= 1f;
-            // A repeated hit advances the next turn after this hit is resolved.
-            return entry.Stage;
+            if (started) adaptation.Observe(Phenomenon.UnlimitedVoid, AdaptationPaused);
         }
 
         private void Update()
@@ -199,7 +149,11 @@ namespace JujutsuDuel.Prototype
             }
             if (PracticeSessionControls.IsSimulationPaused(this)) return;
             float now = Time.time;
-            if (!AdaptationPaused) TickAdaptation(Time.deltaTime);
+            if (!AdaptationPaused)
+            {
+                if (adaptation.Tick(Time.deltaTime)) Health.Heal(Health.MaximumHealth);
+                if (wheel != null) wheel.SetSpin(WheelAngle);
+            }
             double regenTime = Time.timeAsDouble;
             if (regenTime >= nextRegenAt && Health.CurrentHealth < Health.MaximumHealth)
             {
@@ -217,25 +171,6 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             TickCombat(now);
-        }
-
-        private void TickAdaptation(float deltaTime)
-        {
-            adaptationTime += deltaTime;
-            foreach (var pair in analysis)
-            {
-                var entry = pair.Value;
-                int limit = pair.Key == Phenomenon.Infinity ? 1 : 2;
-                if (entry.Stage >= limit || adaptationTime < entry.CompleteAt) continue;
-                entry.Stage++;
-                entry.CompleteAt = adaptationTime + 5f;
-                latest = pair.Key;
-                WheelTurns++;
-                Health.Heal(Health.MaximumHealth);
-            }
-
-            wheelAngle = Mathf.MoveTowards(wheelAngle, WheelTurns * 45f, deltaTime * 150f);
-            wheel.SetSpin(wheelAngle);
         }
 
         private void TickCombat(float now)
@@ -307,8 +242,8 @@ namespace JujutsuDuel.Prototype
 
         private bool TryPursueSpell(float now)
         {
-            bool blue = StageOf(Phenomenon.Blue) == 2;
-            bool red = StageOf(Phenomenon.Red) == 2;
+            bool blue = adaptation.StageOf(Phenomenon.Blue) == 2;
+            bool red = adaptation.StageOf(Phenomenon.Red) == 2;
             if ((!blue && !red) || now < firstAttackAt) return false;
 
             Vector3 origin = transform.position + Vector3.up * 1.4f;
@@ -394,7 +329,7 @@ namespace JujutsuDuel.Prototype
                     && Vector3.Dot(transform.forward, offset.normalized) < 0.55f)
                 || !HasSight()) return;
             if (target.TryGetComponent(out InfinityDefense infinity) && infinity.IsActive && !BypassesInfinity)
-                Observe(Phenomenon.Infinity);
+                adaptation.Observe(Phenomenon.Infinity, AdaptationPaused);
             target.ApplyDamage(AttackContext.Create(transform, AttackKind.MahoragaStrike, damage, offset.normalized));
         }
 
@@ -438,6 +373,38 @@ namespace JujutsuDuel.Prototype
             if (pose != 0) SetPose(pose);
             wheel.SetSpin(spin);
             slamWarning.enabled = warning;
+        }
+
+        internal MahoragaWheelLevelFollow CreateBorrowedWheel(Transform character)
+        {
+            if (wheel == null) return null;
+            Transform head = FindHead(character);
+            var view = Instantiate(wheel, character, false);
+            view.name = "Borrowed Mahoraga Wheel";
+            view.character = character;
+            view.head = head != null ? head : character;
+            view.placementProfile = null;
+            view.placementScale = 1f;
+            view.heightAboveHeadBone = head != null ? .48f : 2.35f;
+            view.forwardOffset = 0f;
+            view.lateralOffset = 0f;
+            view.transform.localScale = Vector3.one * (wheel.transform.lossyScale.x * .72f);
+            view.ApplyNow();
+            return view;
+        }
+
+        private static Transform FindHead(Transform character)
+        {
+            foreach (Animator model in character.GetComponentsInChildren<Animator>())
+            {
+                if (!model.isHuman || model.avatar == null || !model.avatar.isValid) continue;
+                Transform head = model.GetBoneTransform(HumanBodyBones.Head);
+                if (head != null) return head;
+            }
+            foreach (Transform bone in character.GetComponentsInChildren<Transform>())
+                if (bone.name == "Head" || bone.name.EndsWith(":Head", StringComparison.Ordinal)
+                    || bone.name.EndsWith("_Head", StringComparison.Ordinal)) return bone;
+            return null;
         }
 
         private void OnDestroy()

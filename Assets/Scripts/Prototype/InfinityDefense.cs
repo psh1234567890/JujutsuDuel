@@ -82,6 +82,7 @@ namespace JujutsuDuel.Prototype
                 return false;
             }
 
+            if (attack.Attacker.TryGetComponent(out MahoragaSummon summoner)) summoner.ObserveInfinity();
             return true;
         }
 

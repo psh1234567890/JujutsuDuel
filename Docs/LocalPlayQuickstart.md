@@ -1,5 +1,11 @@
 # 지금 버전 바로 해 보기
 
+## 스쿠나의 법진
+
+- `N`을 누르면 마허라 소환 비용과 같은 주력 200을 써서 머리 위에 법진을 띄운다. `F`로 마허라를 소환하면 쌓인 단계와 남은 적응 시간을 이어받으며 추가 주력은 0이다. 곧바로 `F`로 소환하면 주력 200을 쓴다.
+- 스쿠나가 아오에 맞거나 끌려갈 때, 아카에 맞을 때, 공격이 무하한에 막힐 때, 무량공처의 필중효과에 걸릴 때 각각 적응이 시작된다. 영역전연 중에는 법진의 시간과 새 노출 기록이 멈춘다.
+- 소환 전 법진은 스쿠나의 적응 기록을 저장한다. 소환된 마허라가 해당 적응 단계에 도달하면 아오·아카의 효과를 줄이고, 무하한과 무량공처의 행동 봉쇄를 돌파할 수 있다.
+
 ## 도심 파괴 시험
 
 - 도심 건물 780채에서 일반 무라사키로 외벽을 뚫을 수 있다. 예를 들어 중앙 교차로에서 동쪽으로 70m 이동한 뒤 북쪽을 향해 지면 가까이 발사하면 두 건물이 같은 선상에 놓인다. 일반 무라사키는 33.75m/s로 날아가며, 도심 최대 사거리는 96m다.
@@ -26,8 +32,8 @@
 
 로컬과 Unity NGO LAN에 같은 1.5km × 1.5km 도심을 배치했다. 중앙 교차로와 광장에서 출발한다. 상가와 고층 건물 780채의 충돌은 파괴 상태에 맞춰 바뀌고, 3인칭 카메라는 건물 벽에 가까워지면 당겨진다.
 
-- 로컬은 `Build/FullCity-20261116/Local/JujutsuDuel.exe`를 실행하거나 Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
-- LAN은 `Build/FullCity-20261116/Ngo/JujutsuDuelNGO.exe`를 실행한다. 호스트와 참가자는 같은 프로토콜 27 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
+- 로컬은 `Build/BorrowedWheel-20261116/Local/JujutsuDuel.exe`를 실행하거나 Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
+- LAN은 `Build/BorrowedWheel-20261116/Ngo/JujutsuDuelNGO.exe`를 실행한다. 호스트와 참가자는 같은 프로토콜 28 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
 - 건물과 도로에 Kenney의 CC0 에셋을 사용했다. 원본 라이선스는 `Assets/Art/Environment/CityArena` 아래에 있다. [상업 건물](https://kenney.nl/assets/city-kit-commercial) · [도로](https://opengameart.org/content/city-kit-roads)
 
 ## 고죠 술식 영창

@@ -92,7 +92,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 27;
+            manager.NetworkConfig.ProtocolVersion = 28;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -636,13 +636,16 @@ namespace JujutsuDuel.NgoPrototype
                         (fighter.SimpleIntegrity > 0 ? "  간이영역 " + fighter.SimpleIntegrity + "%" : "") +
                         (fighter.SummonHealth > 0 ? "  마허라 HP " + fighter.SummonHealth : "") +
                         (fighter.BlackFlashCount > 0 ? "  흑섬 " + fighter.BlackFlashCount : ""));
+                    string wheelStatus = fighter.BorrowedWheelStatus;
+                    if (wheelStatus.Length != 0) GUILayout.Label("  법진  " + wheelStatus);
                 }
             }
 
             GUILayout.Label("WASD move | Mouse look | SPACE up | ALT down | V dash");
             GUILayout.Label("Wheel zoom / first person | Esc frees cursor");
             GUILayout.Label("Click outside the panel to resume mouse look");
-            GUILayout.Label("Q/E spells | F fusion / Mahoraga | C defense | G domain");
+            GUILayout.Label("Q/E spells | F fusion / Mahoraga | N Sukuna wheel");
+            GUILayout.Label("C defense | G domain");
             GUILayout.Label("Gojo: H simple domain | X chase Ao");
             GUILayout.Label("R heal | B repair burnout | Shift + wheel range");
             GUILayout.Label("LMB combo | RMB during strike: energy infusion / Black Flash");

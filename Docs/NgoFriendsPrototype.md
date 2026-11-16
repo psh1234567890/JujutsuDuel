@@ -136,6 +136,12 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 28 Sukuna's borrowed wheel
+
+- Sukuna presses N to pay the Mahoraga summon cost and equip the wheel. The host tracks exposure to Blue, Red, Infinity, and Unlimited Void. Domain Amplification pauses the adaptation clock and new exposures.
+- F consumes the prepaid summon and transfers the adaptation state. The host replicates the borrowed wheel and its rotation while Sukuna wears it.
+- Two Windows players on loopback verified N and F from a remote Sukuna, the 200-point payment, the replicated wheel, and the inherited adaptations. Use `Build/BorrowedWheel-20261116/Ngo` on both PCs for LAN play.
+
 ### Protocol 27 city-wide destruction
 
 - All 780 buildings can be pierced by normal Purple. Remote Purple and Malevolent Shrine damage city-wide structures and road sections within range.

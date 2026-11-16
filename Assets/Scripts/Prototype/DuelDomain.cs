@@ -457,7 +457,11 @@ namespace JujutsuDuel.Prototype
             {
                 if (!IsInRange(target) || (target.TryGetComponent(out SimpleDomain simple) && simple.IsActive))
                     continue;
+                target.TryGetComponent(out MahoragaCombat mahoraga);
+                if (mahoraga != null && mahoraga.BypassesUnlimitedVoid) continue;
                 if (!nextLocks.Add(target) || lockedTargets.Contains(target)) continue;
+                mahoraga?.ObserveUnlimitedVoid();
+                if (target.TryGetComponent(out MahoragaSummon summoner)) summoner.ObserveUnlimitedVoid();
                 target.SetDomainLock(this, true);
                 if (target.TryGetComponent(out PunchAttack punch) && punch.IsAttacking) punch.CancelAttack();
             }

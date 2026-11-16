@@ -1,6 +1,8 @@
 using System;
+using JujutsuDuel.Diagnostics;
 using TMPro;
 using UnityEngine;
+using Phenomenon = JujutsuDuel.Prototype.MahoragaAdaptation.Phenomenon;
 
 namespace JujutsuDuel.Prototype
 {
@@ -15,31 +17,78 @@ namespace JujutsuDuel.Prototype
         private Health owner;
         private CursedEnergy energy;
         private DomainAmplification amplification;
+        private MahoragaAdaptation borrowed;
+        private MahoragaWheelLevelFollow borrowedView;
         private bool used;
 
         public MahoragaCombat Active { get; private set; }
+        internal string BorrowedStatus => borrowed?.Status(AdaptationPaused) ?? string.Empty;
+        internal float BorrowedAngle => borrowed?.WheelAngle ?? 0f;
+        private bool AdaptationPaused => amplification != null && amplification.IsActive;
+        private bool CanObserve => borrowed != null && isActiveAndEnabled && !AdaptationPaused
+            && !owner.IsDefeated && !owner.IsDamageStopped;
 
         private void Awake()
         {
             owner = GetComponent<Health>();
             energy = GetComponent<CursedEnergy>();
             amplification = GetComponent<DomainAmplification>();
+            owner.Damaged += ObserveDamage;
+        }
+
+        private bool CanUseTechnique() => isActiveAndEnabled && !used && prefab != null
+            && !owner.IsDefeated && !owner.IsDamageStopped && !PracticeSessionControls.BlocksInput(this)
+            && !DuelTechniqueRecovery.BlocksInnate(this) && (amplification == null || !amplification.RestrictsTechniques);
+
+        internal bool TryBorrowWheel()
+        {
+            if (borrowed != null || !CanUseTechnique() || !energy.TrySpend(cost)) return false;
+            borrowed = new MahoragaAdaptation();
+            PresentBorrowedWheel(true, 0f);
+            return true;
+        }
+
+        private void ObserveDamage(DamageResult result) => ObserveBorrowedAttack(result.Attack);
+
+        internal void ObserveBorrowedAttack(AttackContext attack)
+        {
+            if (!CanObserve || attack.Attacker == null || attack.Attacker.root == transform.root) return;
+            if (attack.Kind == AttackKind.Ao) borrowed.ObserveBlue(attack.AttackId);
+            else if (attack.Kind == AttackKind.Aka) borrowed.Observe(Phenomenon.Red);
+        }
+
+        internal void ObserveInfinity()
+        {
+            if (CanObserve) borrowed.Observe(Phenomenon.Infinity);
+        }
+
+        internal void ObserveUnlimitedVoid()
+        {
+            if (CanObserve) borrowed.Observe(Phenomenon.UnlimitedVoid);
+        }
+
+        internal void PresentBorrowedWheel(bool visible, float angle)
+        {
+            if (visible && borrowedView == null && prefab != null)
+                borrowedView = prefab.CreateBorrowedWheel(transform);
+            if (borrowedView == null) return;
+            if (borrowedView.gameObject.activeSelf != visible) borrowedView.gameObject.SetActive(visible);
+            if (visible) borrowedView.SetSpin(angle);
         }
 
         public bool TrySummon() => TrySummon(opponent);
 
         internal bool TrySummon(Health target, Func<Health> retarget = null)
         {
-            if (DuelTechniqueRecovery.BlocksInnate(this)) return false;
-            if (!isActiveAndEnabled || used || prefab == null || target == null || target.IsDefeated
-                || target.IsDamageStopped || owner.IsDefeated || owner.IsDamageStopped
-                || PracticeSessionControls.BlocksInput(this) || (amplification != null && amplification.RestrictsTechniques))
+            if (!CanUseTechnique() || target == null || target.IsDefeated || target.IsDamageStopped)
                 return false;
             var body = prefab.GetComponent<CharacterController>();
-            if (!TryPosition(body, out Vector3 point) || !energy.TrySpend(cost)) return false;
+            if (!TryPosition(body, out Vector3 point) || (borrowed == null && !energy.TrySpend(cost))) return false;
             used = true;
             Active = Instantiate(prefab, point, transform.rotation);
-            Active.Initialize(owner, target, amplification, retarget);
+            Active.Initialize(owner, target, amplification, retarget, borrowed);
+            borrowed = null;
+            PresentBorrowedWheel(false, 0f);
             if (target.TryGetComponent(out PracticeOpponent ai)) ai.PrioritizeSummon(Active.Health);
             return true;
         }
@@ -78,17 +127,40 @@ namespace JujutsuDuel.Prototype
             return false;
         }
 
+        private void Update()
+        {
+            if (borrowed == null) return;
+            if (owner.IsDefeated || owner.IsDamageStopped)
+            {
+                borrowed = null;
+                PresentBorrowedWheel(false, 0f);
+                return;
+            }
+            if (PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (!AdaptationPaused) borrowed.Tick(Time.deltaTime);
+            PresentBorrowedWheel(true, BorrowedAngle);
+        }
+
         private void LateUpdate()
         {
             if (status == null) return;
             if (Active != null && Active.isActiveAndEnabled)
                 status.text = $"마허라  {Active.Health.CurrentHealth} / {Active.Health.MaximumHealth}\n{Active.AdaptationStatus}";
-            else status.text = used ? "마허라 소환 종료" : $"F  마허라 소환    주력 {cost}";
+            else if (borrowed != null)
+                status.text = $"법진  {BorrowedStatus}\nF  마허라 소환    주력 0";
+            else status.text = used ? "마허라 소환 종료" : $"F  마허라 소환  /  N  법진    주력 {cost}";
         }
 
         private void OnDisable()
         {
+            borrowed = null;
+            PresentBorrowedWheel(false, 0f);
             if (Active != null && Active.isActiveAndEnabled) Active.Dismiss();
+        }
+
+        private void OnDestroy()
+        {
+            if (owner != null) owner.Damaged -= ObserveDamage;
         }
     }
 }

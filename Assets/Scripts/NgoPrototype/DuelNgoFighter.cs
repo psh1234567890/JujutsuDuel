@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JujutsuDuel.Prototype;
+using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -39,6 +40,7 @@ namespace JujutsuDuel.NgoPrototype
             Range,
             AerialDash,
             RepairBrain,
+            BorrowWheel,
             Count
         }
 
@@ -93,6 +95,8 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<float> summonWheel = new NetworkVariable<float>();
         private readonly NetworkVariable<int> summonPose = new NetworkVariable<int>();
         private readonly NetworkVariable<bool> summonWarning = new NetworkVariable<bool>();
+        private readonly NetworkVariable<FixedString64Bytes> borrowedWheelStatus = new NetworkVariable<FixedString64Bytes>();
+        private readonly NetworkVariable<float> borrowedWheelAngle = new NetworkVariable<float>();
         private readonly NetworkVariable<double> punchContact = new NetworkVariable<double>();
         private readonly NetworkVariable<float> focusWindowSeconds = new NetworkVariable<float>(0.07f);
         private readonly NetworkVariable<int> blackFlashCount = new NetworkVariable<int>();
@@ -162,6 +166,7 @@ namespace JujutsuDuel.NgoPrototype
         internal bool Defending => defenseActive.Value;
         internal byte SimpleIntegrity => simpleIntegrity.Value;
         internal int SummonHealth => summonHealth.Value;
+        internal string BorrowedWheelStatus => borrowedWheelStatus.Value.ToString();
         internal int BlackFlashCount => blackFlashCount.Value;
         internal float HeldRange => heldRange.Value;
         internal bool HasMovementPrediction => movementPrediction != null;
@@ -470,6 +475,7 @@ namespace JujutsuDuel.NgoPrototype
             bool primary = keyboard.qKey.wasPressedThisFrame;
             bool secondary = keyboard.eKey.wasPressedThisFrame;
             bool special = keyboard.fKey.wasPressedThisFrame;
+            bool borrowWheel = !Gojo && keyboard.nKey.wasPressedThisFrame;
             bool firstPerson = false;
             Vector3 look = transform.forward;
             if (localCamera != null)
@@ -528,11 +534,12 @@ namespace JujutsuDuel.NgoPrototype
                 if (primary) SendAction(Technique.Primary);
                 if (secondary && (Gojo || !primary)) SendAction(Technique.Secondary);
                 if (!Gojo && special && !primary && !secondary) SendAction(Technique.Special);
+                if (borrowWheel && !primary && !secondary && !special) SendAction(Technique.BorrowWheel);
             }
 
             if (mouse == null || (localCamera != null && !localCamera.AcceptsCombatMouse)) return;
             bool ctrl = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
-            if (mouse.leftButton.wasPressedThisFrame && (Gojo || !(primary || secondary || special)))
+            if (mouse.leftButton.wasPressedThisFrame && (Gojo || !(primary || secondary || special || borrowWheel)))
             {
                 SuppressMovementPrediction();
                 SendAction(Technique.Punch, ctrl ? (sbyte)2 : shift ? (sbyte)1 : (sbyte)0);
@@ -639,6 +646,9 @@ namespace JujutsuDuel.NgoPrototype
                 case Technique.Special:
                     if (Gojo) Fusion?.TryToggle(aim, true);
                     else summon?.TrySummon(ClosestOpponent(), ClosestOpponent);
+                    break;
+                case Technique.BorrowWheel:
+                    if (!Gojo) summon?.TryBorrowWheel();
                     break;
                 case Technique.Defense:
                     if (Gojo) Infinity?.TryToggle();
@@ -978,6 +988,11 @@ namespace JujutsuDuel.NgoPrototype
             blackFlashCount.Value = blackFlash != null ? blackFlash.LandedCount : 0;
 
             MahoragaCombat active = summon != null ? summon.Active : null;
+            if (summon != null)
+            {
+                borrowedWheelStatus.Value = new FixedString64Bytes(summon.BorrowedStatus);
+                borrowedWheelAngle.Value = summon.BorrowedAngle;
+            }
             summonHealth.Value = active != null && active.isActiveAndEnabled ? active.Health.CurrentHealth : 0;
             if (summonHealth.Value > 0)
             {
@@ -1053,6 +1068,8 @@ namespace JujutsuDuel.NgoPrototype
                 }
             }
 
+            summon?.PresentBorrowedWheel(Round.Value == RoundState.Active && borrowedWheelStatus.Value.Length != 0,
+                borrowedWheelAngle.Value);
             if (summonHealth.Value <= 0)
             {
                 if (summonView != null) Destroy(summonView.gameObject);

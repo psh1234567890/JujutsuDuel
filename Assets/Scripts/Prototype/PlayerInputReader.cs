@@ -127,7 +127,8 @@ namespace JujutsuDuel.Prototype
                     || (keyboard != null && (keyboard.qKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame
                         || keyboard.fKey.wasPressedThisFrame || keyboard.cKey.wasPressedThisFrame
                         || keyboard.gKey.wasPressedThisFrame || keyboard.hKey.wasPressedThisFrame
-                        || keyboard.vKey.wasPressedThisFrame)))
+                        || keyboard.vKey.wasPressedThisFrame
+                        || (character == CombatCharacter.Sukuna && keyboard.nKey.wasPressedThisFrame))))
                     recovery.InterruptHealing();
             }
             bool firstPerson = IsFirstPerson;
@@ -208,7 +209,7 @@ namespace JujutsuDuel.Prototype
 
             bool sukunaTechniquePressed = character == CombatCharacter.Sukuna
                 && keyboard != null && (keyboard.qKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame
-                    || (mahoraga != null && keyboard.fKey.wasPressedThisFrame));
+                    || (mahoraga != null && (keyboard.fKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame)));
             if (character == CombatCharacter.Sukuna)
             {
                 // Q wins a simultaneous Q/E press; neither request falls back to a punch.
@@ -226,6 +227,10 @@ namespace JujutsuDuel.Prototype
                 else if (keyboard != null && keyboard.fKey.wasPressedThisFrame && mahoraga != null)
                 {
                     mahoraga.TrySummon();
+                }
+                else if (keyboard != null && keyboard.nKey.wasPressedThisFrame && mahoraga != null)
+                {
+                    mahoraga.TryBorrowWheel();
                 }
             }
             // A fusion press takes priority over ingredient inputs in the same frame.
