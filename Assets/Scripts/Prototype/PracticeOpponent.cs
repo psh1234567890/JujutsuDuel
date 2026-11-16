@@ -15,6 +15,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.01f)] private float attackInterval = 0.85f;
 
         private Health health;
+        private CityPursuit pursuit;
         private float readyAt;
         private float nextPunchAt;
         private Health summonTarget;
@@ -45,6 +46,7 @@ namespace JujutsuDuel.Prototype
         private void Awake()
         {
             health = GetComponent<Health>();
+            pursuit = new CityPursuit(GetComponent<CharacterController>());
             if (motor == null)
             {
                 motor = GetComponent<PlayerMotor>();
@@ -80,10 +82,12 @@ namespace JujutsuDuel.Prototype
             Vector3 targetPosition = targetHealth.transform.position;
             Vector3 offset = Vector3.ProjectOnPlane(targetPosition - transform.position, Vector3.up);
             float distance = offset.magnitude;
-            Vector3 movement = distance > stoppingDistance ? offset.normalized : Vector3.zero;
-            motor.Tick(movement, targetPosition, Time.deltaTime);
+            Vector3 movement = pursuit.Direction(targetPosition, stoppingDistance, motor.WalkSpeed * Time.deltaTime, out bool detouring);
+            Vector3 facingPoint = detouring && movement.sqrMagnitude > .001f
+                ? transform.position + movement * 10f : targetPosition;
+            motor.Tick(movement, facingPoint, Time.deltaTime);
 
-            if (distance <= attackDistance && distance > 0.01f && Time.time >= nextPunchAt
+            if (!detouring && distance <= attackDistance && distance > 0.01f && Time.time >= nextPunchAt
                 && Vector3.Dot(transform.forward, offset.normalized) >= 0.8f && punch.TryPunch())
             {
                 // Reuse normal windup, reach, wall checks and damage. No direct or guaranteed hit.

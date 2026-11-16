@@ -6,8 +6,9 @@ namespace JujutsuDuel.Prototype
     {
         public const float Size = 1500f;
         public const float HalfSize = Size / 2f;
+        public const float FlightCeiling = 160f;
         public const string GeometryLayer = "CityGeometry";
-        private static readonly int GeometryMask = LayerMask.GetMask(GeometryLayer);
+        internal static readonly int GeometryMask = LayerMask.GetMask(GeometryLayer);
 
         internal static Vector3 CameraPosition(Vector3 focus, Vector3 desired)
         {

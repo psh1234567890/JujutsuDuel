@@ -1,3 +1,4 @@
+using JujutsuDuel.Prototype;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -89,7 +90,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 22;
+            manager.NetworkConfig.ProtocolVersion = 23;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -578,6 +579,16 @@ namespace JujutsuDuel.NgoPrototype
                         GUILayout.Label("영역 충돌 · 겹친 구역 필중 상쇄");
                         break;
                     }
+                    Vector3 observer = localFighter.PresentationPosition + Vector3.up;
+                    int? shrineBoundary = null;
+                    foreach (NetworkObject player in players)
+                    {
+                        if (player == null) continue;
+                        int? offset = player.GetComponent<DuelNgoFighter>()?.ShrineBoundary(observer);
+                        if (offset.HasValue && (!shrineBoundary.HasValue || offset.Value > shrineBoundary.Value))
+                            shrineBoundary = offset;
+                    }
+                    if (shrineBoundary.HasValue) GUILayout.Label(DuelDomain.ShrineBoundaryLabel(shrineBoundary.Value));
                     if (localFighter.BurnoutSeconds > 0) GUILayout.Label($"술식 소진 {localFighter.BurnoutSeconds}초");
                     if (round == DuelNgoFighter.RoundState.Active)
                         GUILayout.Label($"반전술식 {localFighter.HealingOutput}% · 뇌 수복 {localFighter.BrainRepairs}/3");
@@ -600,11 +611,11 @@ namespace JujutsuDuel.NgoPrototype
                 }
             }
 
-            GUILayout.Label("WASD move | Mouse look | SPACE up | ALT down");
+            GUILayout.Label("WASD move | Mouse look | SPACE up | ALT down | V dash");
             GUILayout.Label("Wheel zoom / first person | Esc frees cursor");
             GUILayout.Label("Click outside the panel to resume mouse look");
             GUILayout.Label("Q/E spells | F fusion / Mahoraga | C defense | G domain");
-            GUILayout.Label("Gojo: H simple domain | X chase Ao | V Ao dash");
+            GUILayout.Label("Gojo: H simple domain | X chase Ao");
             GUILayout.Label("R heal | B repair burnout | Shift + wheel range");
             GUILayout.Label("LMB combo | RMB during strike: energy infusion / Black Flash");
             GUILayout.Label("LAN ONLY - prototype, not for public hosting");

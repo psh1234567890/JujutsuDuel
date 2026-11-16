@@ -26,6 +26,7 @@ namespace JujutsuDuel.Prototype
         private static readonly int AkaParry = Animator.StringToHash("JujutsuDuel.Mahoraga.AkaParry");
         private static readonly int Slam = Animator.StringToHash("Base Layer.02_TwoHandSlam");
         private static readonly int Left = Animator.StringToHash("Base Layer.03_LeftSwing");
+        private static readonly int Leap = Animator.StringToHash("Base Layer.CombatLeap");
         private static readonly int Head = Animator.StringToHash("Base Layer.05_HeadHit");
         private static readonly int Body = Animator.StringToHash("Base Layer.06_BodyHit");
         private const float SlamRadius = 2.6f;
@@ -53,6 +54,7 @@ namespace JujutsuDuel.Prototype
         private System.Func<Health> retarget;
         private DomainAmplification amplification;
         private CharacterController controller;
+        private CityPursuit pursuit;
         private float adaptationTime, firstAttackAt, impactAt, actionEndsAt, wheelAngle;
         private double nextRegenAt;
         private int currentPose, moveIndex, pendingDamage;
@@ -99,6 +101,7 @@ namespace JujutsuDuel.Prototype
         {
             Health = GetComponent<Health>();
             controller = GetComponent<CharacterController>();
+            pursuit = new CityPursuit(controller);
             Health.Damaged += React;
         }
 
@@ -259,7 +262,8 @@ namespace JujutsuDuel.Prototype
             float distance = offset.magnitude;
             if (distance > 0.01f) transform.rotation = Quaternion.LookRotation(offset);
             float targetHeight = target.transform.position.y - transform.position.y;
-            if (targetHeight > 0.85f && distance <= JumpApproachRange && controller.isGrounded
+            if (targetHeight > 0.85f && targetHeight <= JumpHeight + VerticalStrikeRange
+                && distance <= JumpApproachRange && controller.isGrounded
                 && now >= nextJumpAt && now >= firstAttackAt && HasSight())
             {
                 BeginJump(offset, now);
@@ -274,9 +278,9 @@ namespace JujutsuDuel.Prototype
                 moveIndex = (moveIndex + 1) % 3;
                 return;
             }
-            bool moving = distance > (moveIndex == 2 ? 1.55f : 1.85f);
-            SetPose(moving ? Walk : Idle);
-            controller.SimpleMove(moving ? offset.normalized * MoveSpeed : Vector3.zero);
+            Vector3 direction = pursuit.Direction(target.transform.position,
+                moveIndex == 2 ? 1.55f : 1.85f, MoveSpeed * Time.deltaTime, out bool detouring);
+            MoveOnGround(direction, detouring);
         }
 
         private void BeginJump(Vector3 offset, float now)
@@ -285,7 +289,7 @@ namespace JujutsuDuel.Prototype
             float timeToApex = initialSpeed / JumpGravity;
             jumpVelocity = Vector3.ClampMagnitude(offset / timeToApex, 8.5f) + Vector3.up * initialSpeed;
             jumping = true;
-            BeginStrike(Right, rightSlash, 10, 2.35f, SlashContactSeconds, now);
+            BeginStrike(Leap, rightSlash, 10, 2.35f, SlashContactSeconds, now);
         }
 
         private void TickJump()
@@ -341,10 +345,18 @@ namespace JujutsuDuel.Prototype
             }
             else
             {
-                SetPose(Walk);
-                controller.SimpleMove(approach.normalized * MoveSpeed);
+                Vector3 direction = pursuit.Direction(transform.position + approach,
+                    InterceptionReach * .65f, MoveSpeed * Time.deltaTime, out bool detouring);
+                MoveOnGround(direction, detouring);
             }
             return true;
+        }
+
+        private void MoveOnGround(Vector3 direction, bool facePath)
+        {
+            if (facePath && direction.sqrMagnitude > .001f) transform.rotation = Quaternion.LookRotation(direction);
+            SetPose(direction.sqrMagnitude > .001f ? Walk : Idle);
+            controller.SimpleMove(direction * MoveSpeed);
         }
 
         private void BeginStrike(int pose, AnimationClip clip, int damage, float reach, float contactSeconds, float now)

@@ -318,8 +318,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 2, z: 1}
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Size: {x: 1, y: 42, z: 1}
+  m_Center: {x: 0, y: 20.5, z: 0}
 --- !u!33 &802660907
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -527,8 +527,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 2, z: 1}
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Size: {x: 1, y: 42, z: 1}
+  m_Center: {x: 0, y: 20.5, z: 0}
 --- !u!33 &993216199
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -639,8 +639,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 2, z: 1}
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Size: {x: 1, y: 42, z: 1}
+  m_Center: {x: 0, y: 20.5, z: 0}
 --- !u!33 &1143328425
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -1216,8 +1216,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 2, z: 1}
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Size: {x: 1, y: 42, z: 1}
+  m_Center: {x: 0, y: 20.5, z: 0}
 --- !u!33 &1665315140
 MeshFilter:
   m_ObjectHideFlags: 0

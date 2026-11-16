@@ -80,11 +80,11 @@ namespace JujutsuDuel.Diagnostics
             Check("Murasaki damages Sukuna once", nav.opponent.CurrentHealth == 2800);
             var motor = nav.player.GetComponent<PlayerMotor>();
             Vector3 before = nav.player.transform.position;
-            Check("Ao dash starts without an orb", motor.TryAoDash(Vector3.right));
+            Check("Ao dash starts without an orb", motor.TryAerialDash(Vector3.right));
             for (int step = 0; step < 10; step++)
-                motor.TickAerial(Vector3.zero, before + Vector3.forward * 20f, 0.02f, false, false, false, null);
+                motor.TickAerial(Vector3.zero, before + Vector3.forward * 20f, 0.02f, false, false, null);
             Check("Ao dash travels seven metres and costs five", Mathf.Abs(nav.player.transform.position.x - before.x - 7f) < 0.2f
-                && Energy(nav.player).CurrentEnergy == 970 && !motor.TryAoDash(Vector3.right));
+                && Energy(nav.player).CurrentEnergy == 970 && !motor.TryAerialDash(Vector3.right));
             var localVoid = nav.GetComponent<DuelDomain>();
             var motion = nav.player.GetComponentInChildren<GojoTwoHitMotion>();
             Check("Gojo starts the imported domain cast", localVoid.TryExpand());

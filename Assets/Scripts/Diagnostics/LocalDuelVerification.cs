@@ -594,7 +594,7 @@ namespace JujutsuDuel.Diagnostics
                 prop != null && propSlash == AttackKind.Dismantle && prop.CurrentHealth == 6);
             field = FindAnyObjectByType<DomainField>();
             CheckThat("Malevolent Shrine creates no wall or model collider", field != null
-                && field.GetComponentsInChildren<Collider>().Length == 0 && Mathf.Approximately(domain.Radius, 32f)
+                && field.GetComponentsInChildren<Collider>().Length == 0 && Mathf.Approximately(domain.Radius, 200f)
                 && Mathf.Abs(field.transform.position.y - 3.2f) < 0.3f);
             if (field == null) yield break;
             yield return SnapshotDomain("sukuna-domain", 28);
@@ -755,20 +755,20 @@ namespace JujutsuDuel.Diagnostics
             motor = nav.player.GetComponent<PlayerMotor>();
             energy = nav.player.GetComponent<CursedEnergy>();
             StageAim(8f);
-            CheckThat("Sukuna has no common dash", !motor.TryDash(Vector3.forward) && energy.CurrentEnergy == 1000);
+            int startEnergy = energy.CurrentEnergy;
+            CheckThat("Sukuna can dash for 10 energy and shares the cooldown", motor.TryAerialDash(Vector3.forward)
+                && energy.CurrentEnergy == startEnergy - 10 && !motor.TryAerialDash(Vector3.forward));
             Input(new[] { Key.Space });
             yield return new WaitForSeconds(0.43f);
-            float firstStep = nav.player.transform.position.y;
+            float firstHeight = nav.player.transform.position.y;
             yield return new WaitForSeconds(0.22f);
-            CheckThat("Holding Space produces a single step and brief suspension",
-                firstStep > 1.3f && firstStep < 1.85f && Mathf.Abs(nav.player.transform.position.y - firstStep) < 0.06f);
+            CheckThat("Holding Space keeps raising Sukuna", firstHeight > 4f
+                && nav.player.transform.position.y > firstHeight + 1.5f);
             Input(); yield return null; yield return null;
-            Input(new[] { Key.Space });
-            yield return new WaitForSeconds(0.37f);
-            Input(); yield return null; yield return null;
-            CheckThat("A second air step gains height without a horizontal burst", motor.IsAirborne
-                && nav.player.transform.position.y > firstStep + 1.2f
-                && Mathf.Abs(nav.player.transform.position.z + 2f) < 0.06f);
+            float hoverHeight = nav.player.transform.position.y;
+            yield return new WaitForSeconds(0.35f);
+            CheckThat("Sukuna hovers when Space is released", motor.IsAirborne
+                && Mathf.Abs(nav.player.transform.position.y - hoverHeight) < 0.06f);
             float slashY = 0f;
             nav.opponent.Damaged += result =>
             {
@@ -790,8 +790,10 @@ namespace JujutsuDuel.Diagnostics
             yield return new WaitForSeconds(0.35f);
             CheckThat("Airborne Dismantle aims downward and hits a ground opponent",
                 slashY < -0.1f && nav.opponent.CurrentHealth == 70, $"Y {slashY}, HP {nav.opponent.CurrentHealth}");
-            yield return new WaitForSeconds(1.5f);
-            CheckThat("Sukuna falls and lands after the last air step expires", !motor.IsAirborne);
+            Input(new[] { Key.LeftAlt });
+            yield return new WaitForSeconds(1f);
+            Input(); yield return null;
+            CheckThat("Sukuna lands after holding Alt", !motor.IsAirborne);
             yield return VerifyFirstPerson();
         }
 

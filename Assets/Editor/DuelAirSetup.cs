@@ -16,7 +16,7 @@ namespace JujutsuDuel.EditorTools
         public const string Evidence = "Logs/DuelAir";
         internal const string SelectionControls = "WASD  이동     마우스  조준     왼쪽 클릭  펀치     Shift + 클릭  강화\nSpace  상승     Alt  하강     흑섬: 적중 직전 오른쪽 클릭\nEsc / F1  일시정지·조작 안내     R  결과 후 재대전";
         internal const string GojoAirControls = "누르고 상승·하강 / 아오로 끌려가기";
-        internal const string SukunaAirControls = "눌러 공중 딛기 / 누르고 하강";
+        internal const string SukunaAirControls = "상승·체공 / 하강 / 대시";
 
         [MenuItem("Tools/JujutsuDuel/Air Combat/Connect local duel scenes")]
         public static void Connect()
@@ -63,7 +63,7 @@ namespace JujutsuDuel.EditorTools
             if (nav.player.TryGetComponent(out DashAudioPresentation dashAudio)) Object.DestroyImmediate(dashAudio);
 
             var labels = nav.controls.PausePanel.GetComponentsInChildren<TMP_Text>(true);
-            labels.Single(text => text.name == "Key 2").text = gojo ? "Space / Alt / X" : "Space / Alt";
+            labels.Single(text => text.name == "Key 2").text = gojo ? "Space / Alt / X" : "Space / Alt / V";
             labels.Single(text => text.name == "Action 2").text = gojo ? GojoAirControls : SukunaAirControls;
 
             CityArenaSetup.ConnectLocal(scene);

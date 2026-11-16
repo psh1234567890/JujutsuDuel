@@ -136,6 +136,12 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 23 city combat
+
+- Both fighters hold Space to climb up to 160 m, hover on release and hold Alt to descend. V activates Gojo's 7 m dash or Sukuna's 6 m dash. Malevolent Shrine covers a 200 m radius.
+- The host runs Mahoraga's obstacle avoidance and leap physics. Both peers display the summon and the leap animation.
+- Use the `Build/CityCombat-20261116/Ngo` Windows build folder on both PCs.
+
 ### Protocol 22 rear follow camera
 
 - Mouse look works during the round, and right click is reserved for energy infusion. The third-person view follows the fighter's heading and keeps aim steady while moving sideways or backing up. `Esc` releases the cursor. Click outside the HUD to resume mouse look.

@@ -22,21 +22,27 @@ namespace JujutsuDuel.Prototype
         private float nextDashAllowed;
         private bool aerialCombat;
         private CombatCharacter aerialCharacter;
-        private float stepHeight, stepUntil;
+        private float aerialDashSpeed;
 
-        internal const float AirCeiling = 5f;
+        internal const float AirCeiling = CityArena.FlightCeiling;
         internal const float AirborneHeight = 0.12f;
         internal float WalkSpeed => moveSpeed;
-        internal const float VerticalSpeed = 5f;
-        internal const float AirStepHeight = 1.6f;
-        private const float AirStepSeconds = 1.2f;
+        internal const float VerticalSpeed = 14f;
         internal const float BlueTravelSpeed = 15f;
         private const float AoDashDuration = 0.2f;
         private const float AoDashSpeed = 7f / AoDashDuration;
         private const int AoDashCost = 5;
+        private const float SukunaDashSpeed = 30f;
 
-        public bool IsAirborne => aerialCombat && transform.position.y > AirborneHeight;
-        internal float ActiveStepTarget => Time.time < stepUntil ? stepHeight : -1f;
+        public bool IsAirborne => aerialCombat && IsAboveSurface(transform.position);
+
+        internal static bool IsAboveSurface(Vector3 feet)
+        {
+            if (feet.y <= AirborneHeight) return false;
+            // Match the landing tolerance to CharacterController skin width.
+            return !Physics.SphereCast(feet + Vector3.up * .35f, .22f, Vector3.down, out RaycastHit hit,
+                .33f, CityArena.GeometryMask, QueryTriggerInteraction.Ignore) || hit.normal.y < .6f;
+        }
 
         public bool IsDashing => dashTimeRemaining > 0f;
         // Presentation must recognize the final clamped dash step even though
@@ -83,9 +89,9 @@ namespace JujutsuDuel.Prototype
             return true;
         }
 
-        internal bool TryAoDash(Vector3 movement)
+        internal bool TryAerialDash(Vector3 movement)
         {
-            if (!aerialCombat || aerialCharacter != CombatCharacter.Gojo || !isActiveAndEnabled
+            if (!aerialCombat || !isActiveAndEnabled
                 || DuelTechniqueRecovery.BlocksInnate(this)
                 || !characterController.enabled || IsDashing || Time.time < nextDashAllowed || energy == null
                 || (TryGetComponent(out Health health) && (health.ActionsLocked || health.IsDefeated))
@@ -94,7 +100,9 @@ namespace JujutsuDuel.Prototype
 
             movement.y = 0f;
             if (movement.sqrMagnitude < 0.001f) movement = transform.forward;
-            if (!energy.TrySpend(AoDashCost)) return false;
+            bool gojo = aerialCharacter == CombatCharacter.Gojo;
+            if (!energy.TrySpend(gojo ? AoDashCost : AoDashCost * 2)) return false;
+            aerialDashSpeed = gojo ? AoDashSpeed : SukunaDashSpeed;
             dashDirection = movement.normalized;
             dashTimeRemaining = AoDashDuration;
             nextDashAllowed = Time.time + dashCooldown;
@@ -149,14 +157,14 @@ namespace JujutsuDuel.Prototype
         }
 
         internal void TickAerial(Vector3 movement, Vector3 aimPoint, float deltaTime,
-            bool ascend, bool step, bool descend, Vector3? blueTarget)
+            bool ascend, bool descend, Vector3? blueTarget)
         {
             DashedThisTick = false;
             if (!isActiveAndEnabled || !characterController.enabled || deltaTime <= 0f) return;
 
             movement.y = 0f;
             float height = transform.position.y;
-            float vertical = AerialVerticalDelta(height, ascend, step, descend, deltaTime);
+            float vertical = (descend ? -VerticalSpeed : ascend ? VerticalSpeed : IsAirborne ? 0f : -2f) * deltaTime;
             Vector3 displacement = Vector3.ClampMagnitude(movement, 1f) * (moveSpeed * deltaTime);
             displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
 
@@ -165,7 +173,7 @@ namespace JujutsuDuel.Prototype
             {
                 DashedThisTick = true;
                 float dashStep = Mathf.Min(deltaTime, dashTimeRemaining);
-                displacement = dashDirection * (AoDashSpeed * dashStep)
+                displacement = dashDirection * (aerialDashSpeed * dashStep)
                     + Vector3.ClampMagnitude(movement, 1f) * (moveSpeed * (deltaTime - dashStep));
                 displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
                 dashTimeRemaining -= dashStep;
@@ -176,11 +184,6 @@ namespace JujutsuDuel.Prototype
 
             CollisionFlags collisions = MoveAndFace(displacement, aimPoint, deltaTime);
             if ((collisions & CollisionFlags.Sides) != 0) CancelDash();
-            if ((collisions & CollisionFlags.Above) != 0)
-            {
-                stepHeight = transform.position.y;
-                verticalSpeed = 0f;
-            }
         }
 
         internal static Vector3? BlueChaseDisplacement(Vector3 position, Vector3 orbPosition, float deltaTime)
@@ -189,30 +192,6 @@ namespace JujutsuDuel.Prototype
             Vector3 pull = orbPosition - position;
             float distance = pull.magnitude;
             return distance > .5f ? pull / distance * Mathf.Min(BlueTravelSpeed * deltaTime, distance - .5f) : null;
-        }
-
-        private float AerialVerticalDelta(float height, bool ascend, bool step, bool descend, float dt)
-        {
-            if (descend)
-            {
-                stepUntil = 0f;
-                verticalSpeed = -VerticalSpeed;
-                return verticalSpeed * dt;
-            }
-
-            if (aerialCharacter == CombatCharacter.Gojo)
-                return (ascend ? VerticalSpeed : IsAirborne ? 0f : -2f) * dt;
-
-            if (step)
-            {
-                stepHeight = Mathf.Min(height + AirStepHeight, AirCeiling);
-                stepUntil = Time.time + AirStepSeconds;
-                verticalSpeed = 0f;
-            }
-            if (Time.time < stepUntil) return Mathf.Clamp(stepHeight - height, 0f, VerticalSpeed * dt);
-
-            ApplyGravity(dt);
-            return verticalSpeed * dt;
         }
 
         private void ApplyGravity(float dt)
@@ -240,7 +219,6 @@ namespace JujutsuDuel.Prototype
         {
             dashTimeRemaining = 0f;
             verticalSpeed = 0f;
-            stepUntil = 0f;
             DashedThisTick = false;
         }
     }

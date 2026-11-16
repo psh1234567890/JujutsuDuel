@@ -37,7 +37,7 @@ namespace JujutsuDuel.NgoPrototype
             SimpleDomain,
             Focus,
             Range,
-            AoDash,
+            AerialDash,
             RepairBrain,
             Count
         }
@@ -105,9 +105,6 @@ namespace JujutsuDuel.NgoPrototype
         private float lastMovementAt = -10f;
         // Per-ability throttle: simultaneous distinct Q/E/F/C input is legal locally.
         private readonly float[] lastActionAt = new float[(int)Technique.Count];
-        private float lastStepAt = -10f;
-        private bool pendingServerStep;
-        private uint localStepSequence, serverStepSequence, processedStepSequence;
         private float nextInputAt;
         private uint localMotionSequence, serverMotionSequence, simulatedMotionSequence;
         private float simulatedMotionSeconds;
@@ -153,6 +150,9 @@ namespace JujutsuDuel.NgoPrototype
         internal bool Locked => actionsLocked.Value;
         internal bool CastingDomain => domainCasting.Value;
         internal bool DomainActive => domainActive.Value;
+        internal int? ShrineBoundary(Vector3 bodyCenter) => DomainActive && domain != null && !domain.HasClosedBarrier
+            ? DuelDomain.BoundaryOffset(domainCenter.Value, domain.Radius, bodyCenter)
+            : null;
         internal bool ClashesWith(DuelNgoFighter other) => other != this && DomainActive && other.DomainActive
             && domain != null && other.domain != null
             && DuelDomain.AreasOverlap(domainCenter.Value, domain.Radius, other.domainCenter.Value, other.domain.Radius);
@@ -374,12 +374,10 @@ namespace JujutsuDuel.NgoPrototype
             {
                 return;
             }
-            processedStepSequence = serverStepSequence;
             if (Round.Value != RoundState.Active || Health == null || Health.IsDefeated ||
                 Health.ActionsLocked || Motor == null)
             {
                 serverAllowsPrediction = false;
-                pendingServerStep = false;
                 Motor?.CancelDash();
                 recovery?.InterruptHealing();
                 RefreshAuthoritativeState();
@@ -402,12 +400,8 @@ namespace JujutsuDuel.NgoPrototype
                     (!blue.IsPersistent || blue.PersistentSecondsRemaining > 0f))
                     orbTarget = blue.transform.position;
             }
-            // Consume a reliable Sukuna step exactly once on the authoritative tick.
-            bool step = pendingServerStep;
-            pendingServerStep = false;
             Motor.TickAerial(serverMove, aim, Time.fixedDeltaTime,
                 (serverFlags & Ascend) != 0,
-                step,
                 (serverFlags & Descend) != 0, orbTarget);
             if (simulatedMotionSequence != serverMotionSequence)
             {
@@ -435,7 +429,7 @@ namespace JujutsuDuel.NgoPrototype
             foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true))
                 if (collider.enabled) return;
             movementPrediction = new DuelNgoMovementPrediction(transform, visual,
-                GetComponent<CharacterController>(), Motor.WalkSpeed, Gojo);
+                GetComponent<CharacterController>(), Motor.WalkSpeed);
         }
 
         private void SuppressMovementPrediction() => suppressMovementUntil = Time.unscaledTimeAsDouble + .18;
@@ -444,20 +438,18 @@ namespace JujutsuDuel.NgoPrototype
         {
             if (simulatedMotionSequence != 0 && IsSpawned)
                 ReceiveMovementSnapshotRpc(NetworkManager.ServerTime.Tick, simulatedMotionSequence,
-                    transform.position, simulatedMotionSeconds, serverAllowsPrediction, processedStepSequence,
-                    Motor != null ? Motor.ActiveStepTarget : -1f);
+                    transform.position, simulatedMotionSeconds, serverAllowsPrediction);
         }
 
         [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
         private void ReceiveMovementSnapshotRpc(int tick, uint sequence, Vector3 position,
-            float appliedSeconds, bool allowed, uint processedStep, float stepTarget, RpcParams context = default)
+            float appliedSeconds, bool allowed, RpcParams context = default)
         {
             if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId ||
                 movementPrediction == null || (receivedMovementSnapshot && unchecked(tick - lastMovementSnapshotTick) <= 0)) return;
             receivedMovementSnapshot = true;
             lastMovementSnapshotTick = tick;
-            movementPrediction.Acknowledge(sequence, position, appliedSeconds, allowed, processedStep,
-                stepTarget, Time.unscaledTimeAsDouble);
+            movementPrediction.Acknowledge(sequence, position, appliedSeconds, allowed, Time.unscaledTimeAsDouble);
         }
 
         private void CollectLocalInput()
@@ -505,14 +497,9 @@ namespace JujutsuDuel.NgoPrototype
 
             byte flags = 0;
             if (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed) flags |= Descend;
-            else if (Gojo && keyboard.spaceKey.isPressed) flags |= Ascend;
+            else if (keyboard.spaceKey.isPressed) flags |= Ascend;
             if (Gojo && keyboard.xKey.isPressed) flags |= ChaseAo;
             if (keyboard.rKey.isPressed) flags |= Heal;
-
-            // Unlike 30 Hz replaceable movement, Sukuna's one-frame air step
-            // must use a reliable edge-triggered command, not a sampled flag.
-            if (!Gojo && keyboard.spaceKey.wasPressedThisFrame)
-                RequestAirStep();
 
             UpdateLocalMotion(worldMove, localCamera != null ? localCamera.FacingYaw : yaw, flags);
 
@@ -529,10 +516,10 @@ namespace JujutsuDuel.NgoPrototype
             }
             if (keyboard.cKey.wasPressedThisFrame) SendAction(Technique.Defense);
             if (keyboard.bKey.wasPressedThisFrame) SendAction(Technique.RepairBrain);
-            if (Gojo && keyboard.vKey.wasPressedThisFrame)
+            if (keyboard.vKey.wasPressedThisFrame)
             {
                 SuppressMovementPrediction();
-                SendAction(Technique.AoDash, (sbyte)((x + 1) + 3 * (z + 1)));
+                SendAction(Technique.AerialDash, (sbyte)((x + 1) + 3 * (z + 1)));
             }
             if (primary || secondary || special) SuppressMovementPrediction();
             if (Gojo && special) SendAction(Technique.Special);
@@ -560,7 +547,7 @@ namespace JujutsuDuel.NgoPrototype
         private void UpdateLocalMotion(Vector3 worldMove, float yaw, byte flags)
         {
             double now = Time.unscaledTimeAsDouble;
-            float vertical = (flags & Descend) != 0 ? -1f : Gojo && (flags & Ascend) != 0 ? 1f : 0f;
+            float vertical = (flags & Descend) != 0 ? -1f : (flags & Ascend) != 0 ? 1f : 0f;
             bool chase = vertical >= 0f && (flags & ChaseAo) != 0 && ConfirmedAoTarget.HasValue;
             movementPrediction?.RecordFrame(worldMove, vertical, chase, now, Time.unscaledDeltaTime);
             if (Time.unscaledTime < nextInputAt) return;
@@ -586,31 +573,9 @@ namespace JujutsuDuel.NgoPrototype
             serverMove = Vector3.ClampMagnitude(
                 new Vector3(horizontalMove.x, 0f, horizontalMove.y), 1f);
             serverYaw = Mathf.Repeat(yaw + 180f, 360f) - 180f;
-            serverFlags = (byte)(flags & (Gojo ? Ascend | Descend | ChaseAo | Heal : Descend | Heal));
+            serverFlags = (byte)(flags & (Gojo ? Ascend | Descend | ChaseAo | Heal : Ascend | Descend | Heal));
             serverMotionSequence = sequence;
             lastMovementAt = Time.unscaledTime;
-        }
-
-        private void RequestAirStep()
-        {
-            if (++localStepSequence == 0) localStepSequence = 1;
-            movementPrediction?.PredictStep(localStepSequence, Time.unscaledTimeAsDouble);
-            SubmitStepRpc(localStepSequence);
-        }
-
-        [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
-        private void SubmitStepRpc(uint sequence, RpcParams context = default)
-        {
-            if (!IsServer || Gojo || context.Receive.SenderClientId != OwnerClientId || sequence == 0 ||
-                (serverStepSequence != 0 && unchecked((int)(sequence - serverStepSequence)) <= 0)) return;
-            serverStepSequence = sequence;
-            if (Round.Value != RoundState.Active || Motor == null || Health == null || Health.IsDefeated || Health.ActionsLocked ||
-                Time.unscaledTime - lastStepAt < .10f)
-            {
-                return;
-            }
-            lastStepAt = Time.unscaledTime;
-            pendingServerStep = true;
         }
 
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable)]
@@ -638,11 +603,11 @@ namespace JujutsuDuel.NgoPrototype
                 case Technique.RepairBrain:
                     recovery?.TryRepair();
                     break;
-                case Technique.AoDash:
-                    if (Gojo && detail >= 0 && detail <= 8)
+                case Technique.AerialDash:
+                    if (detail >= 0 && detail <= 8)
                     {
                         Quaternion orientation = Quaternion.Euler(0f, Mathf.Repeat(yaw + 180f, 360f) - 180f, 0f);
-                        Motor?.TryAoDash(orientation * new Vector3(detail % 3 - 1, 0f, detail / 3 - 1));
+                        Motor?.TryAerialDash(orientation * new Vector3(detail % 3 - 1, 0f, detail / 3 - 1));
                     }
                     break;
                 case Technique.Domain:

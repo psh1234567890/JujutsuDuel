@@ -81,7 +81,7 @@ namespace JujutsuDuel.EditorTools
             floor.localScale = new Vector3(CityArena.Size, scale.y, CityArena.Size);
             floor.GetComponent<MeshRenderer>().sharedMaterial = Load<Material>(Root + "/City Ground.mat");
 
-            const float boundaryHeight = 8f;
+            const float boundaryHeight = CityArena.FlightCeiling + 8f;
             foreach (Transform wall in walls)
             {
                 Vector3 position = wall.localPosition;

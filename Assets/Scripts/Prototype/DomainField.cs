@@ -34,7 +34,12 @@ namespace JujutsuDuel.Prototype
             field.material = material;
             field.color = closed ? new Color(0.16f, 0.18f, 0.24f) : new Color(1f, 0.18f, 0.24f);
             field.AddRing(radius, 0.045f, radius * 0.012f);
-            if (!closed && !preview) field.AddShrine(shrinePrefab, physical);
+            if (!closed)
+            {
+                float height = radius * .24f;
+                field.AddRing(Mathf.Sqrt(radius * radius - height * height), height, radius * .004f);
+                if (!preview) field.AddShrine(shrinePrefab, physical);
+            }
             field.AddSphere(radius, closed, physical);
             return field;
         }

@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using JujutsuDuel.ChaseLab;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace JujutsuDuel.Prototype
+{
+    internal sealed class CityPursuit
+    {
+        private const float ReplanSeconds = .25f;
+        private const float WaypointTolerance = .18f;
+        private static GroundGrid city;
+        private static Scene loadedScene;
+        private readonly CharacterController body;
+        private readonly List<int> path = new List<int>();
+        private GroundGrid grid;
+        private ChasePathSearch search;
+        private int goal = -1, pathIndex;
+        private float nextPlanAt;
+        private bool loadedGrid;
+
+        internal CityPursuit(CharacterController body) => this.body = body;
+
+        internal Vector3 Direction(Vector3 target, float stopDistance, float stepDistance, out bool detouring)
+        {
+            Vector3 from = body.transform.position;
+            target.y = from.y;
+            Vector3 delta = target - from;
+            detouring = !CanPass(from, target);
+            if (!detouring)
+            {
+                path.Clear();
+                goal = -1;
+                return Advance(delta, stopDistance, stepDistance);
+            }
+
+            if (!loadedGrid)
+            {
+                grid = GridFor(body.gameObject.scene);
+                loadedGrid = true;
+                if (grid != null)
+                    search = new ChasePathSearch(GroundGrid.Count, grid.Neighbors, GroundGrid.Distance,
+                        ChaseAlgorithm.MovingTargetDStarLite);
+            }
+            if (grid == null) return Vector3.zero;
+
+            int nextGoal = grid.Anchor(target);
+            if (Time.time >= nextPlanAt && (nextGoal != goal || pathIndex >= path.Count))
+            {
+                nextPlanAt = Time.time + ReplanSeconds;
+                goal = nextGoal;
+                pathIndex = 0;
+                int start = grid.Anchor(from, point => CanPass(from, point));
+                if (start >= 0 && goal >= 0) search.Find(start, goal, path);
+                else path.Clear();
+            }
+
+            for (int i = Mathf.Min(pathIndex + 4, path.Count - 1); i >= pathIndex; i--)
+            {
+                Vector3 waypoint = GroundGrid.Position(path[i]);
+                waypoint.y = from.y;
+                if (!CanPass(from, waypoint)) continue;
+                pathIndex = i;
+                Vector3 toWaypoint = waypoint - from;
+                if (toWaypoint.sqrMagnitude <= WaypointTolerance * WaypointTolerance)
+                {
+                    pathIndex++;
+                    return Vector3.zero;
+                }
+                return Advance(toWaypoint, 0f, stepDistance);
+            }
+            // Replan if collision or knockback invalidated the segment we were following.
+            pathIndex = path.Count;
+            return Vector3.zero;
+        }
+
+        internal bool CanPass(Vector3 from, Vector3 to)
+        {
+            Vector3 delta = to - from;
+            float length = delta.magnitude;
+            if (length < .001f) return true;
+
+            float radius = Mathf.Max(.05f, body.radius - body.skinWidth);
+            float halfSegment = Mathf.Max(0f, body.height / 2f - body.radius);
+            Vector3 center = from + body.transform.rotation * body.center;
+            Vector3 ends = Vector3.up * halfSegment;
+            return !Physics.CapsuleCast(center - ends, center + ends, radius, delta / length, length,
+                CityArena.GeometryMask, QueryTriggerInteraction.Ignore);
+        }
+
+        private static Vector3 Advance(Vector3 delta, float stopDistance, float stepDistance)
+        {
+            float length = delta.magnitude;
+            if (length <= stopDistance) return Vector3.zero;
+            return delta * (Mathf.Min(1f, (length - stopDistance) / Mathf.Max(.001f, stepDistance)) / length);
+        }
+
+        private static GroundGrid GridFor(Scene scene)
+        {
+            if (loadedScene == scene) return city;
+            loadedScene = scene;
+            city = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root.name != "City Structures") continue;
+                city = new GroundGrid(root.GetComponentsInChildren<BoxCollider>());
+                break;
+            }
+            return city;
+        }
+
+        // One static ground graph per loaded city. Capsule casts use the real fighter
+        // dimensions while following the waypoints or leaving the route to go straight.
+        private sealed class GroundGrid
+        {
+            private const float Spacing = 5f;
+            private const float Clearance = 1.15f + Spacing * .5f;
+            private const float Origin = -CityArena.HalfSize + Spacing;
+            private const int Width = (int)(CityArena.Size / Spacing) - 1;
+            internal const int Count = Width * Width;
+            private readonly bool[] blocked = new bool[Count];
+            private readonly int[][] adjacency = new int[Count][];
+
+            internal GroundGrid(IEnumerable<BoxCollider> buildings)
+            {
+                foreach (BoxCollider building in buildings)
+                {
+                    Bounds box = building.bounds;
+                    int left = Mathf.Max(0, Mathf.CeilToInt((box.min.x - Clearance - Origin) / Spacing));
+                    int right = Mathf.Min(Width - 1, Mathf.FloorToInt((box.max.x + Clearance - Origin) / Spacing));
+                    int back = Mathf.Max(0, Mathf.CeilToInt((box.min.z - Clearance - Origin) / Spacing));
+                    int front = Mathf.Min(Width - 1, Mathf.FloorToInt((box.max.z + Clearance - Origin) / Spacing));
+                    for (int z = back; z <= front; z++)
+                        for (int x = left; x <= right; x++) blocked[z * Width + x] = true;
+                }
+            }
+
+            internal static Vector3 Position(int node) =>
+                new Vector3(Origin + (node % Width) * Spacing, 0f, Origin + (node / Width) * Spacing);
+
+            internal static int Distance(int a, int b) =>
+                Mathf.Abs(a % Width - b % Width) + Mathf.Abs(a / Width - b / Width);
+
+            internal int[] Neighbors(int node)
+            {
+                if (adjacency[node] != null) return adjacency[node];
+                int x = node % Width;
+                int z = node / Width;
+                var links = new List<int>(4);
+                if (x > 0 && !blocked[node - 1]) links.Add(node - 1);
+                if (x < Width - 1 && !blocked[node + 1]) links.Add(node + 1);
+                if (z > 0 && !blocked[node - Width]) links.Add(node - Width);
+                if (z < Width - 1 && !blocked[node + Width]) links.Add(node + Width);
+                return adjacency[node] = links.ToArray();
+            }
+
+            internal int Anchor(Vector3 point, Func<Vector3, bool> accessible = null)
+            {
+                int column = Mathf.Clamp(Mathf.RoundToInt((point.x - Origin) / Spacing), 0, Width - 1);
+                int row = Mathf.Clamp(Mathf.RoundToInt((point.z - Origin) / Spacing), 0, Width - 1);
+                for (int ring = 0; ring <= 8; ring++)
+                {
+                    int best = -1;
+                    float gap = float.PositiveInfinity;
+                    for (int z = Mathf.Max(0, row - ring); z <= Mathf.Min(Width - 1, row + ring); z++)
+                    for (int x = Mathf.Max(0, column - ring); x <= Mathf.Min(Width - 1, column + ring); x++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(x - column), Mathf.Abs(z - row)) != ring) continue;
+                        int node = z * Width + x;
+                        if (blocked[node]) continue;
+                        Vector3 candidate = Position(node);
+                        candidate.y = point.y;
+                        float distance = (candidate - point).sqrMagnitude;
+                        if (distance >= gap || (accessible != null && !accessible(candidate))) continue;
+                        gap = distance;
+                        best = node;
+                    }
+                    if (best >= 0) return best;
+                }
+                return -1;
+            }
+        }
+    }
+}

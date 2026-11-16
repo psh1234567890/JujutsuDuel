@@ -1053,7 +1053,7 @@ MonoBehaviour:
   scenery: []
   energyCost: 300
   voidRadius: 10
-  shrineRadius: 32
+  shrineRadius: 200
   voidDuration: 5
   shrineDuration: 6
   slashDamage: 6

@@ -6243,7 +6243,7 @@ MonoBehaviour:
   scenery: []
   energyCost: 300
   voidRadius: 10
-  shrineRadius: 32
+  shrineRadius: 200
   voidDuration: 5
   shrineDuration: 6
   slashDamage: 6
@@ -9851,8 +9851,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 6.6666665, z: 1}
-  m_Center: {x: 0, y: 2.8333333, z: 0}
+  m_Size: {x: 1, y: 140, z: 1}
+  m_Center: {x: 0, y: 69.5, z: 0}
 --- !u!33 &998229256
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -13598,8 +13598,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 6.6666665, z: 1}
-  m_Center: {x: 0, y: 2.8333333, z: 0}
+  m_Size: {x: 1, y: 140, z: 1}
+  m_Center: {x: 0, y: 69.5, z: 0}
 --- !u!33 &1418286600
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -16166,8 +16166,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 6.6666665, z: 1}
-  m_Center: {x: 0, y: 2.8333333, z: 0}
+  m_Size: {x: 1, y: 140, z: 1}
+  m_Center: {x: 0, y: 69.5, z: 0}
 --- !u!33 &1863024013
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -17481,8 +17481,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 6.6666665, z: 1}
-  m_Center: {x: 0, y: 2.8333333, z: 0}
+  m_Size: {x: 1, y: 140, z: 1}
+  m_Center: {x: 0, y: 69.5, z: 0}
 --- !u!33 &2045456495
 MeshFilter:
   m_ObjectHideFlags: 0

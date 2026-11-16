@@ -10,7 +10,7 @@ namespace JujutsuDuel.Prototype
     public sealed class DuelDomain : MonoBehaviour
     {
         public const float DefaultVoidRadius = 10f;
-        public const float DefaultShrineRadius = 32f;
+        public const float DefaultShrineRadius = 200f;
 
         [SerializeField] private TMP_Text status;
         [SerializeField] private Material lineMaterial;
@@ -73,6 +73,7 @@ namespace JujutsuDuel.Prototype
         private int clashDamage;
         private float endsAt, nextSlashAt;
         private int displayedSeconds = -1;
+        private int displayedBoundary;
         private bool displayedClash;
 
         public bool IsActive => field != null;
@@ -429,6 +430,12 @@ namespace JujutsuDuel.Prototype
             return Contains(point) && !IsSuppressed(point);
         }
 
+        internal static int BoundaryOffset(Vector3 center, float radius, Vector3 bodyCenter) =>
+            Mathf.RoundToInt(radius - Vector3.Distance(center, bodyCenter));
+
+        internal static string ShrineBoundaryLabel(int offset) =>
+            offset >= 0 ? $"복마어주자 경계까지 {offset}m" : $"복마어주자 범위 밖 {-offset}m";
+
         internal bool Threatens(Health actor) => IsActive && actor != caster && IsInRange(actor);
 
         private static bool IsAlive(Health actor) => actor != null && actor.isActiveAndEnabled
@@ -462,11 +469,14 @@ namespace JujutsuDuel.Prototype
                 clashing = true;
                 break;
             }
-            if (displayedSeconds == seconds && displayedClash == clashing) return;
+            int boundary = HasClosedBarrier ? 0 : BoundaryOffset(castCenter, Radius, caster.transform.position + Vector3.up);
+            if (displayedSeconds == seconds && displayedClash == clashing && displayedBoundary == boundary) return;
+            displayedBoundary = boundary;
             displayedSeconds = seconds;
             displayedClash = clashing;
             string effect = clashing ? "겹친 구역 필중 상쇄" : HasClosedBarrier ? "결계" : "범위 참격";
-            SetStatus($"{DomainName}  ·  {effect}  ·  {seconds}초");
+            string marker = HasClosedBarrier ? DomainName : ShrineBoundaryLabel(boundary);
+            SetStatus($"{marker}  ·  {effect}  ·  {seconds}초");
         }
 
         private void SetStatus(string value)

@@ -126,12 +126,13 @@ namespace JujutsuDuel.ChaseLab
 
     public sealed class ChasePathSearch
     {
-        private readonly ChaseGrid grid;
+        private readonly Func<int, int[]> neighbors;
+        private readonly Func<int, int, int> heuristic;
         private readonly ChaseAlgorithm algorithm;
-        private readonly int[] rhs = new int[ChaseGrid.Count];
-        private readonly int[] parent = new int[ChaseGrid.Count];
-        private readonly bool[] settled = new bool[ChaseGrid.Count];
-        private readonly bool[] retained = new bool[ChaseGrid.Count];
+        private readonly int[] rhs;
+        private readonly int[] parent;
+        private readonly bool[] settled;
+        private readonly bool[] retained;
         private readonly List<int> subtree = new List<int>();
         private readonly List<QueueEntry> heap = new List<QueueEntry>();
         private int goal;
@@ -140,8 +141,17 @@ namespace JujutsuDuel.ChaseLab
         public int Reused { get; private set; }
 
         public ChasePathSearch(ChaseGrid grid, ChaseAlgorithm algorithm)
+            : this(ChaseGrid.Count, node => grid.Neighbors[node], ChaseGrid.Distance, algorithm) { }
+
+        internal ChasePathSearch(int count, Func<int, int[]> neighbors, Func<int, int, int> heuristic,
+            ChaseAlgorithm algorithm)
         {
-            this.grid = grid;
+            this.neighbors = neighbors;
+            this.heuristic = heuristic;
+            rhs = new int[count];
+            parent = new int[count];
+            settled = new bool[count];
+            retained = new bool[count];
             this.algorithm = algorithm;
             Array.Fill(rhs, int.MaxValue);
             Array.Fill(parent, -1);
@@ -199,7 +209,7 @@ namespace JujutsuDuel.ChaseLab
             for (int i = 0; i < subtree.Count; i++)
             {
                 int node = subtree[i];
-                foreach (int next in grid.Neighbors[node])
+                foreach (int next in neighbors(node))
                 {
                     if (settled[next] && !retained[next] && parent[next] == node)
                     {
@@ -225,7 +235,7 @@ namespace JujutsuDuel.ChaseLab
         private void RelaxNeighbors(int node)
         {
             int cost = rhs[node] + 1;
-            foreach (int neighbor in grid.Neighbors[node])
+            foreach (int neighbor in neighbors(node))
             {
                 if (settled[neighbor] || cost >= rhs[neighbor]) continue;
                 rhs[neighbor] = cost;
@@ -236,7 +246,7 @@ namespace JujutsuDuel.ChaseLab
 
         private void Enqueue(int node)
         {
-            int heuristic = algorithm == ChaseAlgorithm.Dijkstra ? 0 : ChaseGrid.Distance(node, goal);
+            int heuristic = algorithm == ChaseAlgorithm.Dijkstra ? 0 : this.heuristic(node, goal);
             var item = new QueueEntry(node, rhs[node], rhs[node] + heuristic);
             int index = heap.Count;
             heap.Add(item);

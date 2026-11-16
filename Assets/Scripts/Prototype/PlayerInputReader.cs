@@ -166,7 +166,7 @@ namespace JujutsuDuel.Prototype
             if (aerialCombat)
             {
                 bool descend = keyboard != null && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
-                if (keyboard != null && keyboard.vKey.wasPressedThisFrame) motor.TryAoDash(movement);
+                if (keyboard != null && keyboard.vKey.wasPressedThisFrame) motor.TryAerialDash(movement);
                 var blue = aoSpell != null ? aoSpell.ActiveOrb : null;
                 Vector3? blueTarget = !descend && character == CombatCharacter.Gojo && keyboard != null && keyboard.xKey.isPressed
                     && blue != null && blue.Owner == transform && blue.IsLaunched
@@ -181,7 +181,7 @@ namespace JujutsuDuel.Prototype
                     facingPoint = transform.position + cameraForward * 100f;
                 }
                 motor.TickAerial(movement, facingPoint, Time.deltaTime, keyboard != null && keyboard.spaceKey.isPressed,
-                    keyboard != null && keyboard.spaceKey.wasPressedThisFrame, descend, blueTarget);
+                    descend, blueTarget);
             }
             else
             {
