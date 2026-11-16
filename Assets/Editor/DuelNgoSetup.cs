@@ -58,6 +58,7 @@ namespace JujutsuDuel.EditorTools
                 MakeArena();
                 MakeCamera();
                 MakeLight();
+                CityArenaSetup.ConnectNgo(scene);
 
                 var root = new GameObject("Friends NGO NetworkManager");
                 var manager = root.AddComponent<NetworkManager>();

@@ -56,7 +56,8 @@ namespace JujutsuDuel.Prototype
                 currentFocus = DesiredFocus();
                 currentDistance = requestedDistance = Mathf.Max(0.1f, offset.magnitude);
                 if (allowZoom) currentDistance = requestedDistance = ClampDistance(requestedDistance);
-                transform.position = currentFocus + OffsetAtDistance(currentDistance);
+                transform.position = CityArena.CameraPosition(target.position + Vector3.up * lookHeight,
+                    currentFocus + OffsetAtDistance(currentDistance));
                 LookAt(currentFocus);
             }
         }
@@ -85,7 +86,8 @@ namespace JujutsuDuel.Prototype
                     currentFocus = desired;
                 else currentFocus = Vector3.Lerp(currentFocus, desired, blend);
                 currentDistance = Mathf.Lerp(currentDistance, requestedDistance, blend);
-                transform.position = currentFocus + OffsetAtDistance(currentDistance);
+                transform.position = CityArena.CameraPosition(target.position + Vector3.up * lookHeight,
+                    currentFocus + OffsetAtDistance(currentDistance));
                 LookAt(currentFocus);
                 return;
             }
@@ -161,7 +163,8 @@ namespace JujutsuDuel.Prototype
             {
                 currentDistance = requestedDistance;
                 currentFocus = DesiredFocus();
-                transform.position = currentFocus + OffsetAtDistance(currentDistance);
+                transform.position = CityArena.CameraPosition(target.position + Vector3.up * lookHeight,
+                    currentFocus + OffsetAtDistance(currentDistance));
                 LookAt(currentFocus);
             }
             UpdateCursor();

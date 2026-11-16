@@ -1,4 +1,4 @@
-﻿# JujutsuDuel NGO Friends LAN prototype
+# JujutsuDuel NGO Friends LAN prototype
 
 Architecture test started 2026-11-08.
 Branch: feature/ngo-8p-host-poc.
@@ -135,6 +135,10 @@ is incompatible with the v8 updater, connection protocol and binary.
   must remain separately deployable.
 
 ## Verification checklist
+
+### Protocol 21 city arena
+
+- Use protocol 21 on both PCs. NGO and local duels share the 1.5 km × 1.5 km city with static building collision. Use the `Build/CityArena-20261116/Ngo` Windows build folder.
 
 ### Protocol 20 base movement speed
 

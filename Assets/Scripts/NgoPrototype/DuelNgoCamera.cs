@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using JujutsuDuel.Prototype;
+using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace JujutsuDuel.NgoPrototype
@@ -108,7 +109,10 @@ namespace JujutsuDuel.NgoPrototype
             if (IsFirstPerson)
                 position += Vector3.up * eyeHeight;
             else
-                position += Vector3.up * 1.5f - LookDirection * distance;
+            {
+                position += Vector3.up * 1.5f;
+                position = CityArena.CameraPosition(position, position - LookDirection * distance);
+            }
             transform.SetPositionAndRotation(position, Orientation);
         }
 

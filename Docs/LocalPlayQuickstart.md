@@ -1,5 +1,13 @@
 # 지금 버전 바로 해 보기
 
+## 도심 대전장
+
+로컬과 Unity NGO LAN에 같은 1.5km × 1.5km 도심을 배치했다. 중앙 교차로와 광장에서 출발한다. 상가와 고층 건물 780채에 고정 충돌을 적용했고, 3인칭 카메라는 건물 벽에 가까워지면 당겨진다.
+
+- 로컬 실행 파일은 `Build/CityArena-20261116/Local/JujutsuDuel.exe`다. Unity에서는 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
+- LAN 실행 파일은 `Build/CityArena-20261116/Ngo/JujutsuDuelNGO.exe`다. 호스트와 참가자 모두 같은 프로토콜 21 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
+- 건물과 도로에 Kenney의 CC0 에셋을 사용했다. 원본 라이선스는 `Assets/Art/Environment/CityArena` 아래에 있다. [상업 건물](https://kenney.nl/assets/city-kit-commercial) · [도로](https://opengameart.org/content/city-kit-roads)
+
 ## 고죠 술식 영창
 
 - Q·E는 아오·아카 준비, F는 손에 든 두 구체를 무라사키로 합성한다. 각 기술의 일본어 음성이 끝난 뒤 같은 키를 다시 눌러 발사한다. 아카는 두 번째 E를 누르면 바로 검지와 중지를 뻗어 그 지점을 겨눈다. 0.5초간 조준 자세를 유지한 뒤 발사한다. 영창은 한 번에 하나씩 진행한다.
@@ -26,7 +34,7 @@
 
 ## 2026-11-12 · 로컬 대전과 2인 LAN
 
-로컬은 `JujutsuDuel.exe`에서 캐릭터를 고르면 AI 대전이 시작된다. 두 PC LAN은 같은 공유기에서 같은 프로토콜 20 빌드의 `JujutsuDuelNGO.exe`를 실행한다. 한쪽에서 Host, 다른 쪽에서 호스트 주소로 Join, 입장 후 호스트에서 Start Round를 누른다. [LAN 실행 안내](NgoFriendsPrototype.md)
+로컬은 `JujutsuDuel.exe`에서 캐릭터를 고르면 AI 대전이 시작된다. 두 PC LAN은 같은 공유기에서 같은 프로토콜 21 빌드의 `JujutsuDuelNGO.exe`를 실행한다. 한쪽에서 Host, 다른 쪽에서 호스트 주소로 Join, 입장 후 호스트에서 Start Round를 누른다. [LAN 실행 안내](NgoFriendsPrototype.md)
 
 고죠와 스쿠나 플레이어의 기본 수평 이동 속도는 지상·공중 모두 8m/s다.
 
@@ -65,7 +73,7 @@ Unity 없이 실행하려면 `Build/DuelAir-20261105-185711/JujutsuDuel.exe`를 
 - 승패 뒤 `다시 대전` 또는 R: 같은 캐릭터로 새 라운드.
 - 승패 또는 Esc/F1 일시정지 화면의 `캐릭터 선택으로`: 선택 화면으로 복귀.
 - 새 라운드는 체력·주력·보유/비행 술식·예약타·상대 상태를 다시 만든다. 프레임/상대 모드 선택은 같은 실행 세션 동안 유지된다.
-- 로컬 대전장은 120m × 120m다. 두 캐릭터 모두 최대 5m 높이에서 공중 이동과 조준이 가능하다. Space는 캐릭터별 상승, Alt는 누르는 동안 하강이다.
+- 도심 대전장은 1.5km × 1.5km다. 두 캐릭터 모두 최대 5m 높이에서 공중 이동과 조준이 가능하다. Space는 캐릭터별 상승, Alt는 누르는 동안 하강이다.
 - 휠을 앞으로 돌려 끝까지 확대하면 1인칭으로 전환된다. 마우스로 시야를 돌리고 화면 중앙으로 조준한다. 휠을 뒤로 한 칸 돌리면 3인칭으로 돌아오며, Esc / F1로 일시정지하면 마우스 커서를 쓸 수 있다.
 - 고죠는 Space를 누르고 상승한 뒤 손을 떼면 높이를 유지한다. 발사한 아오가 남아 있을 때 X를 누르면 아오 쪽으로 빠르게 끌려간다.
 - 스쿠나는 Space를 한 번 누를 때마다 공중을 딛고 잠깐 체공한다. 추가 입력이 없으면 낙하한다. 수평 이동은 WASD를 사용한다.

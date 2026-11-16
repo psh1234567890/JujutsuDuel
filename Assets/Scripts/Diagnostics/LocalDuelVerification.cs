@@ -640,9 +640,9 @@ namespace JujutsuDuel.Diagnostics
             var nav = Nav();
             var motor = nav.player.GetComponent<PlayerMotor>();
             var energy = nav.player.GetComponent<CursedEnergy>();
-            CheckThat("The local arena floor is 120 metres wide and common dash is disabled",
-                Mathf.Abs(GameObject.Find("Floor").transform.localScale.x - 120f) < 0.01f
-                && Mathf.Abs(GameObject.Find("Floor").transform.localScale.z - 120f) < 0.01f
+            CheckThat("The local arena floor is 1500 metres wide and common dash is disabled",
+                Mathf.Abs(GameObject.Find("Floor").transform.localScale.x - CityArena.Size) < 0.01f
+                && Mathf.Abs(GameObject.Find("Floor").transform.localScale.z - CityArena.Size) < 0.01f
                 && !motor.TryDash(Vector3.forward) && energy.CurrentEnergy == 1000);
             StageAim(5f);
             Input(new[] { Key.Space });
@@ -652,11 +652,11 @@ namespace JujutsuDuel.Diagnostics
             yield return new WaitForSeconds(0.32f);
             CheckThat("Gojo rises and maintains altitude without an input",
                 motor.IsAirborne && hover > 2f && Mathf.Abs(nav.player.transform.position.y - hover) < 0.05f);
-            Place(nav.player.transform, new Vector3(58f, hover, 0f), Vector3.forward);
+            Place(nav.player.transform, new Vector3(CityArena.HalfSize - 2f, hover, 0f), Vector3.forward);
             Physics.SyncTransforms();
             nav.player.GetComponent<CharacterController>().Move(Vector3.right * 6f);
-            CheckThat("The enlarged wall contains airborne movement", nav.player.transform.position.x > 58f
-                && nav.player.transform.position.x < 60f);
+            CheckThat("The enlarged wall contains airborne movement", nav.player.transform.position.x > CityArena.HalfSize - 2f
+                && nav.player.transform.position.x < CityArena.HalfSize);
             Input(new[] { Key.LeftAlt });
             yield return new WaitForSeconds(0.65f);
             Input(); yield return null;
