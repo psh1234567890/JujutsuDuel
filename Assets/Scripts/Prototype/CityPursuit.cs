@@ -12,6 +12,7 @@ namespace JujutsuDuel.Prototype
         private const float WaypointTolerance = .18f;
         private static GroundGrid city;
         private static Scene loadedScene;
+        private static int loadedVersion;
         private readonly CharacterController body;
         private readonly List<int> path = new List<int>();
         private GroundGrid grid;
@@ -19,6 +20,7 @@ namespace JujutsuDuel.Prototype
         private int goal = -1, pathIndex;
         private float nextPlanAt;
         private bool loadedGrid;
+        private int gridVersion;
 
         internal CityPursuit(CharacterController body) => this.body = body;
 
@@ -35,10 +37,14 @@ namespace JujutsuDuel.Prototype
                 return Advance(delta, stopDistance, stepDistance);
             }
 
-            if (!loadedGrid)
+            if (!loadedGrid || gridVersion != CityBreach.GeometryVersion)
             {
                 grid = GridFor(body.gameObject.scene);
                 loadedGrid = true;
+                gridVersion = CityBreach.GeometryVersion;
+                path.Clear();
+                goal = -1;
+                nextPlanAt = 0f;
                 if (grid != null)
                     search = new ChasePathSearch(GroundGrid.Count, grid.Neighbors, GroundGrid.Distance,
                         ChaseAlgorithm.MovingTargetDStarLite);
@@ -98,8 +104,9 @@ namespace JujutsuDuel.Prototype
 
         private static GroundGrid GridFor(Scene scene)
         {
-            if (loadedScene == scene) return city;
+            if (loadedScene == scene && loadedVersion == CityBreach.GeometryVersion) return city;
             loadedScene = scene;
+            loadedVersion = CityBreach.GeometryVersion;
             city = null;
             foreach (GameObject root in scene.GetRootGameObjects())
             {
@@ -110,7 +117,7 @@ namespace JujutsuDuel.Prototype
             return city;
         }
 
-        // One static ground graph per loaded city. Capsule casts use the real fighter
+        // One ground graph per city geometry version. Capsule casts use the real fighter
         // dimensions while following the waypoints or leaving the route to go straight.
         private sealed class GroundGrid
         {
@@ -126,7 +133,9 @@ namespace JujutsuDuel.Prototype
             {
                 foreach (BoxCollider building in buildings)
                 {
+                    if (!building.enabled) continue;
                     Bounds box = building.bounds;
+                    if (box.min.y >= 3.25f) continue;
                     int left = Mathf.Max(0, Mathf.CeilToInt((box.min.x - Clearance - Origin) / Spacing));
                     int right = Mathf.Min(Width - 1, Mathf.FloorToInt((box.max.x + Clearance - Origin) / Spacing));
                     int back = Mathf.Max(0, Mathf.CeilToInt((box.min.z - Clearance - Origin) / Spacing));

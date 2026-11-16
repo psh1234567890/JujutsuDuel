@@ -30,6 +30,7 @@ namespace JujutsuDuel.Prototype
         private readonly HashSet<Health> pulledTargets = new HashSet<Health>();
         private readonly HashSet<Health> piercedTargets = new HashSet<Health>();
         private Transform owner;
+        private CityBreach cityBreach;
         private Vector3 direction;
         private float distanceRemaining;
         private bool finished;
@@ -46,7 +47,8 @@ namespace JujutsuDuel.Prototype
         internal RemoteMurasaki RemoteFusionSource => remoteFusionPrefab;
         internal AttackKind Kind => attackKind;
         internal event System.Action<Vector3> RemoteFusionCreated;
-        internal float MaximumDistance => maximumDistance;
+        internal float MaximumDistance => cityBreach != null
+            ? Mathf.Max(maximumDistance, CityBreach.PurpleRange) : maximumDistance;
 
         internal bool CanBeIntercepted => IsAvailable && IsLaunched
             && (attackKind == AttackKind.Ao ? IsPersistent && Time.time < persistentUntil
@@ -77,6 +79,8 @@ namespace JujutsuDuel.Prototype
         public void Initialize(Transform ownerTransform)
         {
             owner = ownerTransform;
+            if (owner != null && attackKind == AttackKind.Murasaki)
+                cityBreach = CityBreach.ForScene(owner.gameObject.scene);
         }
 
         internal static Vector3 DirectionTo(Vector3 origin, Vector3 target, bool spatialAim, Vector3 fallback)
@@ -107,8 +111,8 @@ namespace JujutsuDuel.Prototype
             // A negative range preserves the original full-range behavior for
             // spell types that do not expose an adjustable launch distance.
             distanceRemaining = selectedRange > 0f
-                ? Mathf.Clamp(selectedRange, Mathf.Min(4f, maximumDistance), maximumDistance)
-                : maximumDistance;
+                ? Mathf.Clamp(selectedRange, Mathf.Min(4f, MaximumDistance), MaximumDistance)
+                : MaximumDistance;
             IsLaunched = true;
             launchedFrame = Time.frameCount;
             transform.SetParent(null, true);
@@ -175,7 +179,7 @@ namespace JujutsuDuel.Prototype
             {
                 // Stop the sphere's center at contact, not at the beginning of this frame.
                 transform.position += direction * hitDistance;
-                Impact(hit);
+                Impact(hit, travelAfterContact: Mathf.Max(0f, distanceRemaining - hitDistance));
                 if (finished || !IsAvailable) return;
                 distanceRemaining -= hitDistance;
                 distance -= hitDistance;
@@ -471,15 +475,20 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        private void Impact(Collider collider, bool allowPersistence = true, Vector3? flightEndPoint = null)
+        private void Impact(Collider collider, bool allowPersistence = true, Vector3? flightEndPoint = null,
+            float travelAfterContact = -1f)
         {
             if (finished)
             {
                 return;
             }
 
-            finished = true;
+            if (allowPersistence && owner != null && cityBreach != null &&
+                cityBreach.TryCut(collider, transform.position, direction,
+                    travelAfterContact >= 0f ? travelAfterContact : distanceRemaining))
+                return;
 
+            finished = true;
             if (allowPersistence && persistenceDuration > 0f)
                 BeginPersistence();
 

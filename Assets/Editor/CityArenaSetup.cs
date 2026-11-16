@@ -118,8 +118,8 @@ namespace JujutsuDuel.EditorTools
             Material plaza = MakeMaterial("Plaza Paving", new Color(.49f, .50f, .51f));
             MakeMaterial("City Ground", new Color(.35f, .36f, .38f));
 
-            Model[] lowRise = LowRiseModels.Select(suffix => new Model("Buildings/building-" + suffix)).ToArray();
-            Model[] towers = TowerModels.Select(suffix => new Model("Buildings/building-skyscraper-" + suffix)).ToArray();
+            Model[] lowRise = LowRiseModels.Select(suffix => new Model("Buildings/building-" + suffix, suffix == "k")).ToArray();
+            Model[] towers = TowerModels.Select(suffix => new Model("Buildings/building-skyscraper-" + suffix, suffix is "c" or "d")).ToArray();
 
             var root = new GameObject("City Structures");
             var lots = new GameObject("Buildings and plazas");

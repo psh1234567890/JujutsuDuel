@@ -5,10 +5,12 @@ using System.Globalization;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace JujutsuDuel.NgoPrototype
 {
@@ -90,7 +92,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 23;
+            manager.NetworkConfig.ProtocolVersion = 24;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -99,8 +101,14 @@ namespace JujutsuDuel.NgoPrototype
             RegisterPrefabs();
         }
 
+        private const string CityStateMessage = "city-breach";
+        private CityBreach cityBreach;
+
         private void Start()
         {
+            // NetworkManager persists outside the active arena scene.
+            cityBreach = CityBreach.ForScene(SceneManager.GetActiveScene());
+            if (cityBreach != null) cityBreach.Changed += PublishCityState;
             string[] args = Environment.GetCommandLineArgs();
             bool host = Array.Exists(args, value => value == "--ngo-host");
             bool client = Array.Exists(args, value => value == "--ngo-client");
@@ -182,6 +190,7 @@ namespace JujutsuDuel.NgoPrototype
             approvedChoices.Clear();
             roundActive = false;
             roundNumber = 0;
+            cityBreach?.Restore();
             SetConnectionChoice();
             Time.fixedDeltaTime = 1f / 60f;
             transport.DisconnectTimeoutMS = 8000;
@@ -224,11 +233,13 @@ namespace JujutsuDuel.NgoPrototype
             lastRttMs = 0;
             nextRttSampleAt = 0f;
             status = "Connecting to " + joiningEndpoint;
+            cityBreach?.Restore();
             if (!DuelNgoClientDelayDriver.StartClient(manager, activeJoinDelayMs))
             {
                 status = "Could not start the connection to " + endpoint + ".";
                 joiningEndpoint = null;
             }
+            else manager.CustomMessagingManager.RegisterNamedMessageHandler(CityStateMessage, ReceiveCityState);
             Debug.Log("[NGO LAN] " + status);
             if (activeJoinDelayMs > 0) Debug.Log("[NGO LAN] JOIN_TEST_DELAY ms_each_way=" + activeJoinDelayMs);
         }
@@ -383,6 +394,9 @@ namespace JujutsuDuel.NgoPrototype
             var player = new PlayerSlot(slot, gojo);
             slots.Add(clientId, player);
             SpawnPlayer(clientId, player);
+            if (clientId != NetworkManager.ServerClientId && cityBreach != null)
+                for (int i = 0; i < cityBreach.BuildingCount; i++)
+                    SendCityState(clientId, i, cityBreach.State(i));
             status = "Connected players: " + slots.Count + "/" + maxPlayers;
             Debug.Log("[NGO LAN] JOIN id=" + clientId + " slot=" + slot + " " + player.Fighter.name +
                 " choice=" + choice + " spawn=" + player.Fighter.transform.position);
@@ -435,6 +449,7 @@ namespace JujutsuDuel.NgoPrototype
                 Debug.Log("[NGO LAN] " + status);
             }
             else status = string.IsNullOrEmpty(manager.DisconnectReason) ? "Disconnected" : manager.DisconnectReason;
+            if (clientId == manager.LocalClientId) cityBreach?.Restore();
             Debug.Log("[NGO LAN] LEAVE id=" + clientId);
         }
 
@@ -449,6 +464,8 @@ namespace JujutsuDuel.NgoPrototype
                     player.Fighter.NetworkObject.Despawn();
             }
 
+            cityBreach?.Restore();
+            PublishCityState(-1, null);
             roundActive = true;
             roundNumber++;
             foreach (var entry in slots)
@@ -655,9 +672,44 @@ namespace JujutsuDuel.NgoPrototype
             inviteCopied = false;
         }
 
+        private void PublishCityState(int id, byte[] bits)
+        {
+            if (manager == null || !manager.IsServer || !manager.IsListening || manager.ShutdownInProgress) return;
+            foreach (ulong client in manager.ConnectedClientsIds)
+                if (client != NetworkManager.ServerClientId) SendCityState(client, id, bits);
+        }
+
+        private void SendCityState(ulong client, int id, byte[] bits)
+        {
+            using var writer = new FastBufferWriter(sizeof(int) + (bits?.Length ?? 0), Allocator.Temp);
+            writer.WriteValueSafe(id);
+            if (bits != null) writer.WriteBytesSafe(bits);
+            manager.CustomMessagingManager.SendNamedMessage(
+                CityStateMessage, client, writer, NetworkDelivery.ReliableFragmentedSequenced);
+        }
+
+        private void ReceiveCityState(ulong sender, FastBufferReader reader)
+        {
+            if (sender != NetworkManager.ServerClientId || manager.IsServer || cityBreach == null
+                || !reader.TryBeginRead(sizeof(int))) return;
+            reader.ReadValue(out int id);
+            if (id == -1 && reader.Position == reader.Length)
+            {
+                cityBreach.Restore();
+                return;
+            }
+            byte[] known = cityBreach.State(id);
+            if (known == null || reader.Length - reader.Position != known.Length) return;
+            byte[] state = new byte[known.Length];
+            reader.ReadBytesSafe(ref state, state.Length);
+            cityBreach.ApplyState(id, state);
+        }
+
         private void OnDestroy()
         {
+            if (cityBreach != null) cityBreach.Changed -= PublishCityState;
             if (manager == null) return;
+            manager.CustomMessagingManager?.UnregisterNamedMessageHandler(CityStateMessage);
             manager.ConnectionApprovalCallback -= ApproveClient;
             manager.OnClientConnectedCallback -= Connected;
             manager.OnClientDisconnectCallback -= Disconnected;

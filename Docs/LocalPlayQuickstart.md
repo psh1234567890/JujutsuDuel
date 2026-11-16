@@ -1,5 +1,10 @@
 # 지금 버전 바로 해 보기
 
+## 무라사키 건물 관통 시험
+
+- 중앙 교차로 북동쪽 첫 블록의 건물 세 채에서 일반 무라사키로 외벽을 뚫을 수 있다. 동쪽으로 70m 이동한 뒤 북쪽을 향해 지면 가까이 발사하면 두 건물이 같은 선상에 놓인다. 도심에서 일반 무라사키의 최대 사거리는 96m다.
+- 같은 통로를 로컬과 LAN에서 실제로 통과할 수 있다. 새 라운드에서 건물은 원래 상태로 복구한다. 호스트와 참가자 모두 프로토콜 24 빌드를 사용한다.
+
 ## 도심 이동과 추격
 
 - 고죠와 스쿠나 모두 Space를 누르면 상승하고, 떼면 체공한다. Alt로 하강하고 옥상에 착지할 수 있다. 비행 상한은 160m, 수직 속도는 14m/s다.
@@ -18,8 +23,8 @@
 
 로컬과 Unity NGO LAN에 같은 1.5km × 1.5km 도심을 배치했다. 중앙 교차로와 광장에서 출발한다. 상가와 고층 건물 780채에 고정 충돌을 적용했고, 3인칭 카메라는 건물 벽에 가까워지면 당겨진다.
 
-- 로컬 실행 파일은 `Build/CityCombat-20261116/Local/JujutsuDuel.exe`다. Unity에서는 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
-- LAN 실행 파일은 `Build/CityCombat-20261116/Ngo/JujutsuDuelNGO.exe`다. 호스트와 참가자 모두 같은 프로토콜 23 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
+- 로컬 실행 파일은 `Build/CityBreach-20261116/Local/JujutsuDuel.exe`다. Unity에서는 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
+- LAN 실행 파일은 `Build/CityBreach-20261116/Ngo/JujutsuDuelNGO.exe`다. 호스트와 참가자 모두 같은 프로토콜 24 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
 - 건물과 도로에 Kenney의 CC0 에셋을 사용했다. 원본 라이선스는 `Assets/Art/Environment/CityArena` 아래에 있다. [상업 건물](https://kenney.nl/assets/city-kit-commercial) · [도로](https://opengameart.org/content/city-kit-roads)
 
 ## 고죠 술식 영창
@@ -48,7 +53,7 @@
 
 ## 2026-11-12 · 로컬 대전과 2인 LAN
 
-로컬은 `JujutsuDuel.exe`에서 캐릭터를 고르면 AI 대전이 시작된다. 두 PC LAN은 같은 공유기에서 같은 프로토콜 23 빌드의 `JujutsuDuelNGO.exe`를 실행한다. 한쪽에서 Host, 다른 쪽에서 호스트 주소로 Join, 입장 후 호스트에서 Start Round를 누른다. [LAN 실행 안내](NgoFriendsPrototype.md)
+로컬은 `JujutsuDuel.exe`에서 캐릭터를 고르면 AI 대전이 시작된다. 두 PC LAN은 같은 공유기에서 같은 프로토콜 24 빌드의 `JujutsuDuelNGO.exe`를 실행한다. 한쪽에서 Host, 다른 쪽에서 호스트 주소로 Join, 입장 후 호스트에서 Start Round를 누른다. [LAN 실행 안내](NgoFriendsPrototype.md)
 
 고죠와 스쿠나 플레이어의 기본 수평 이동 속도는 지상·공중 모두 8m/s다.
 

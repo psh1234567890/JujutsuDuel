@@ -136,6 +136,11 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 24 city breach pilot
+
+- The host sends the exact removed building sections, and both peers rebuild the same passage and collisions. The pilot covers the three buildings in the first block northeast of the central crossing. Starting the next round restores the structures.
+- Use the `Build/CityBreach-20261116/Ngo` Windows build folder on both PCs.
+
 ### Protocol 23 city combat
 
 - Both fighters hold Space to climb up to 160 m, hover on release and hold Alt to descend. V activates Gojo's 7 m dash or Sukuna's 6 m dash. Malevolent Shrine covers a 200 m radius.
