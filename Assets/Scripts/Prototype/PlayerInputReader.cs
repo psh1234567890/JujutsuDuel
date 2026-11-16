@@ -64,6 +64,11 @@ namespace JujutsuDuel.Prototype
         public CombatCharacter Character => character;
         internal Camera SpatialAimView => aerialCombat ? viewCamera : null;
         internal bool IsFirstPerson => cameraRig != null && cameraRig.IsFirstPerson;
+        private bool RearFollow => cameraRig != null && cameraRig.UsesRearFollow;
+        private bool AimingAttack => punchAttack != null && punchAttack.IsAttacking
+            || aoSpell != null && aoSpell.State == SpellState.Holding
+            || akaSpell != null && akaSpell.State == SpellState.Holding
+            || murasakiSpell != null && murasakiSpell.State == SpellState.Holding;
         internal bool ShowsAim => pointerOnPlayfield && !PracticeSessionControls.BlocksInput(this);
         internal Vector3 AimDirectionFrom(Vector3 origin) => SpellOrb.DirectionTo(origin, aimPoint, spatialAim, transform.forward);
 
@@ -95,9 +100,9 @@ namespace JujutsuDuel.Prototype
             if (viewCamera == null) return;
             if (PracticeSessionControls.BlocksInput(this))
             {
-                if (!PracticeSessionControls.IsSimulationPaused(this) && IsFirstPerson
+                if (!PracticeSessionControls.IsSimulationPaused(this) && (IsFirstPerson || RearFollow)
                     && TryGetComponent(out Health health) && health.CastingDomain)
-                    cameraRig.ReadFirstPersonLook(Mouse.current);
+                    cameraRig.ReadLook(Mouse.current, true);
                 return;
             }
 
@@ -126,7 +131,12 @@ namespace JujutsuDuel.Prototype
                     recovery.InterruptHealing();
             }
             bool firstPerson = IsFirstPerson;
-            if (firstPerson) cameraRig.ReadFirstPersonLook(mouse);
+            bool rearFollow = RearFollow;
+            bool centeredAim = firstPerson || rearFollow;
+            if (centeredAim)
+                cameraRig.ReadLook(mouse, AimingAttack || (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    || (keyboard != null && (keyboard.qKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame
+                        || keyboard.fKey.wasPressedThisFrame)));
             Vector3 cameraForward = Vector3.ProjectOnPlane(
                 viewCamera.transform.forward, Vector3.up).normalized;
             Vector3 cameraRight = Vector3.Cross(Vector3.up, cameraForward);
@@ -134,12 +144,13 @@ namespace JujutsuDuel.Prototype
 
             if (mouse != null)
             {
-                Vector2 position = firstPerson ? viewCamera.pixelRect.center : mouse.position.ReadValue();
+                Vector2 position = centeredAim ? viewCamera.pixelRect.center : mouse.position.ReadValue();
 
                 if (viewCamera.pixelRect.Contains(position))
                 {
-                    pointerOnPlayfield = !PracticeSessionControls.BlocksPointer(this, position);
-                    ReadAim(viewCamera.ScreenPointToRay(position), firstPerson);
+                    pointerOnPlayfield = centeredAim || !PracticeSessionControls.BlocksPointer(this, position);
+                    Ray aimRay = rearFollow && !firstPerson ? cameraRig.ShoulderAim : viewCamera.ScreenPointToRay(position);
+                    ReadAim(aimRay, firstPerson, rearFollow);
                 }
             }
 
@@ -162,7 +173,9 @@ namespace JujutsuDuel.Prototype
                     && (blue.IsPersistent ? blue.PersistentSecondsRemaining > 0f : true)
                     ? blue.transform.position : null;
                 Vector3 facingPoint = aimPoint;
-                if (firstPerson)
+                if (rearFollow)
+                    facingPoint = transform.position + Quaternion.Euler(0f, cameraRig.FacingYaw, 0f) * Vector3.forward * 100f;
+                else if (firstPerson)
                 {
                     transform.rotation = Quaternion.LookRotation(cameraForward);
                     facingPoint = transform.position + cameraForward * 100f;
@@ -260,9 +273,9 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        private void ReadAim(Ray ray, bool firstPerson)
+        private void ReadAim(Ray ray, bool firstPerson, bool rearFollow)
         {
-            spatialAim = firstPerson || (aerialCombat && motor.IsAirborne);
+            spatialAim = firstPerson || rearFollow || (aerialCombat && motor.IsAirborne);
             aimOnTarget = false;
             if (aerialCombat && TryAimAtCombatant(ray, out Vector3 targetPoint))
             {
@@ -271,6 +284,7 @@ namespace JujutsuDuel.Prototype
                 aimPoint = targetPoint;
             }
             else if (firstPerson) aimPoint = ray.GetPoint(26f);
+            else if (rearFollow) aimPoint = ray.GetPoint(DuelCameraOrbit.AimDistance);
             else if (groundPlane.Raycast(ray, out float distance)) aimPoint = ray.GetPoint(distance);
         }
 
@@ -307,7 +321,8 @@ namespace JujutsuDuel.Prototype
         private void LateUpdate()
         {
             if (aimVisuals != null && viewCamera != null)
-                aimVisuals.Draw(viewCamera, ShowsAim, IsFirstPerson, aimPoint, spatialAim, aimOnTarget, dismantleAttack);
+                aimVisuals.Draw(viewCamera, ShowsAim, IsFirstPerson, aimPoint, spatialAim, aimOnTarget,
+                    dismantleAttack, RearFollow);
         }
 
         private void OnDisable() => aimVisuals?.Hide();

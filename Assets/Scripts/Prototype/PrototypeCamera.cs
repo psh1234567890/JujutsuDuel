@@ -22,6 +22,10 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0f)] private float zoomStep = 1.1f;
         [SerializeField, Min(0.1f)] private float teleportSnapDistance = 8f;
 
+        [SerializeField] private bool rearFollow;
+
+        private readonly DuelCameraOrbit orbit = new DuelCameraOrbit();
+        private Health playerHealth;
         private Camera viewCamera;
         private PlayerInputReader playerInput;
         private SkinnedMeshRenderer[] bodyRenderers;
@@ -36,6 +40,9 @@ namespace JujutsuDuel.Prototype
         public Vector3 CurrentFocus => currentFocus;
         public float CurrentDistance => currentDistance;
         public bool IsFirstPerson { get; private set; }
+        internal bool UsesRearFollow => rearFollow && isActiveAndEnabled;
+        internal float FacingYaw => orbit.FacingYaw;
+        internal Ray ShoulderAim => new Ray(DuelCameraOrbit.AimOrigin(target.position, orbit.Orientation), orbit.Forward);
         // Opt-in for online Ao range selection. Local cameras retain their current zoom behavior.
         public bool SuppressZoom { get; set; }
 
@@ -45,6 +52,7 @@ namespace JujutsuDuel.Prototype
             {
                 viewCamera = GetComponent<Camera>();
                 playerInput = target.GetComponent<PlayerInputReader>();
+                playerHealth = target.GetComponent<Health>();
                 if (playerInput != null && playerInput.SpatialAimView == viewCamera && viewCamera != null)
                 {
                     var capsule = target.GetComponent<CharacterController>();
@@ -52,6 +60,13 @@ namespace JujutsuDuel.Prototype
                     thirdPersonNearClip = viewCamera.nearClipPlane;
                     bodyRenderers = target.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                     previousBodyVisibility = new bool[bodyRenderers.Length];
+                }
+                if (UsesRearFollow)
+                {
+                    orbit.Reset(target.eulerAngles.y);
+                    currentDistance = requestedDistance = ClampDistance(DuelCameraOrbit.DefaultDistance);
+                    ApplyRearPose(0f);
+                    return;
                 }
                 currentFocus = DesiredFocus();
                 currentDistance = requestedDistance = Mathf.Max(0.1f, offset.magnitude);
@@ -73,6 +88,17 @@ namespace JujutsuDuel.Prototype
             }
 
             float blend = 1f - Mathf.Exp(-followSharpness * Time.deltaTime);
+            if (UsesRearFollow)
+            {
+                ReadZoom();
+                if (IsFirstPerson) ApplyFirstPersonPose();
+                else
+                {
+                    currentDistance = Mathf.Lerp(currentDistance, requestedDistance, blend);
+                    ApplyRearPose(Time.deltaTime);
+                }
+                return;
+            }
             if (duelFraming || allowZoom)
             {
                 ReadZoom();
@@ -154,6 +180,12 @@ namespace JujutsuDuel.Prototype
                 if (active) previousBodyVisibility[i] = body.forceRenderingOff;
                 body.forceRenderingOff = active || previousBodyVisibility[i];
             }
+            if (UsesRearFollow)
+            {
+                if (!active) currentDistance = requestedDistance;
+                UpdateCursor();
+                return;
+            }
             if (active)
             {
                 yaw = target.eulerAngles.y;
@@ -170,7 +202,27 @@ namespace JujutsuDuel.Prototype
             UpdateCursor();
         }
 
-        internal void ReadFirstPersonLook(Mouse mouse)
+        internal void ReadLook(Mouse mouse, bool aiming)
+        {
+            if (!UsesRearFollow)
+            {
+                ReadFirstPersonLook(mouse);
+                return;
+            }
+            Vector2 delta = mouse != null && ownsCursor && Application.isFocused && Time.frameCount != capturedFrame
+                ? mouse.delta.ReadValue() : Vector2.zero;
+            orbit.Step(target.eulerAngles.y, delta, IsFirstPerson, aiming, Time.unscaledDeltaTime, Time.unscaledTime);
+            if (IsFirstPerson) ApplyFirstPersonPose();
+            else ApplyRearPose(0f);
+        }
+
+        private void ApplyRearPose(float dt)
+        {
+            currentFocus = target.position;
+            transform.SetPositionAndRotation(orbit.ViewPosition(currentFocus, currentDistance, dt), orbit.Orientation);
+        }
+
+        private void ReadFirstPersonLook(Mouse mouse)
         {
             if (!IsFirstPerson) return;
             if (mouse != null && ownsCursor && Application.isFocused && Time.frameCount != capturedFrame)
@@ -186,12 +238,15 @@ namespace JujutsuDuel.Prototype
         {
             currentFocus = target.position;
             currentDistance = 0f;
-            transform.SetPositionAndRotation(target.position + Vector3.up * eyeHeight, Quaternion.Euler(pitch, yaw, 0f));
+            transform.SetPositionAndRotation(target.position + Vector3.up * eyeHeight,
+                UsesRearFollow ? orbit.Orientation : Quaternion.Euler(pitch, yaw, 0f));
         }
 
         private void UpdateCursor()
         {
-            if (!IsFirstPerson || !Application.isFocused || PracticeSessionControls.BlocksInput(this))
+            bool followsLivePlayer = UsesRearFollow && playerInput != null && playerInput.isActiveAndEnabled
+                && playerHealth != null && !playerHealth.IsDefeated;
+            if (!(IsFirstPerson || followsLivePlayer) || !Application.isFocused || PracticeSessionControls.BlocksInput(this))
             {
                 ReleaseCursor();
                 return;
@@ -221,7 +276,11 @@ namespace JujutsuDuel.Prototype
             if (!focused) ReleaseCursor();
         }
 
-        private void OnDisable() => SetFirstPerson(false);
+        private void OnDisable()
+        {
+            SetFirstPerson(false);
+            ReleaseCursor();
+        }
 
         private void LookAt(Vector3 focus)
         {

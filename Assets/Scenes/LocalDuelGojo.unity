@@ -3725,10 +3725,11 @@ MonoBehaviour:
   secondaryWeight: 0.3
   maximumFramingOffset: 5
   allowZoom: 1
-  minimumDistance: 6
+  minimumDistance: 3
   maximumDistance: 78
   zoomStep: 0.8
   teleportSnapDistance: 8
+  rearFollow: 1
 --- !u!82 &330585549
 AudioSource:
   m_ObjectHideFlags: 0

@@ -89,7 +89,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 21;
+            manager.NetworkConfig.ProtocolVersion = 22;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -495,6 +495,11 @@ namespace JujutsuDuel.NgoPrototype
             lastRttMs = transport.GetCurrentRtt(Unity.Netcode.NetworkManager.ServerClientId);
         }
 
+        private static readonly Rect HudBounds = new Rect(15, 15, 420, 485);
+
+        internal static bool BlocksPointer(Vector2 pointer) =>
+            HudBounds.Contains(new Vector2(pointer.x, Screen.height - pointer.y));
+
         private void OnGUI()
         {
             if (manager == null) return;
@@ -502,7 +507,7 @@ namespace JujutsuDuel.NgoPrototype
             var style = new GUIStyle(GUI.skin.box);
             style.fontSize = 14;
             style.alignment = TextAnchor.UpperLeft;
-            GUILayout.BeginArea(new Rect(15, 15, 420, 485), style);
+            GUILayout.BeginArea(HudBounds, style);
             GUILayout.Label("JUJUTSU DUEL - LAN / Protocol " + manager.NetworkConfig.ProtocolVersion);
             GUILayout.Label("Status: " + status, new GUIStyle(GUI.skin.label) { wordWrap = true });
             GUILayout.Label("Clients: " + players.Count + " / " + maxPlayers);
@@ -595,8 +600,9 @@ namespace JujutsuDuel.NgoPrototype
                 }
             }
 
-            GUILayout.Label("WASD move | RMB camera | SPACE jump/step | ALT descend");
-            GUILayout.Label("Wheel zoom / first person | Esc returns to third person");
+            GUILayout.Label("WASD move | Mouse look | SPACE up | ALT down");
+            GUILayout.Label("Wheel zoom / first person | Esc frees cursor");
+            GUILayout.Label("Click outside the panel to resume mouse look");
             GUILayout.Label("Q/E spells | F fusion / Mahoraga | C defense | G domain");
             GUILayout.Label("Gojo: H simple domain | X chase Ao | V Ao dash");
             GUILayout.Label("R heal | B repair burnout | Shift + wheel range");

@@ -136,6 +136,11 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 22 rear follow camera
+
+- Mouse look works during the round, and right click is reserved for energy infusion. The third-person view follows the fighter's heading and keeps aim steady while moving sideways or backing up. `Esc` releases the cursor. Click outside the HUD to resume mouse look.
+- Use the `Build/RearFollow-20261116/Ngo` Windows build folder on both PCs.
+
 ### Protocol 21 city arena
 
 - Use protocol 21 on both PCs. NGO and local duels share the 1.5 km × 1.5 km city with static building collision. Use the `Build/CityArena-20261116/Ngo` Windows build folder.

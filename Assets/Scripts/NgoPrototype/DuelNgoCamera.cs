@@ -4,45 +4,45 @@ using UnityEngine.InputSystem;
 
 namespace JujutsuDuel.NgoPrototype
 {
-    /// <summary>One camera on each client. Never included on the network prefab.</summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(100)]
     public sealed class DuelNgoCamera : MonoBehaviour
     {
-        private const float DefaultDistance = 7f;
-        private const float MinimumDistance = 3f;
         private const float MaximumDistance = 18f;
         private const float ZoomStep = 1f;
+        private readonly DuelCameraOrbit orbit = new DuelCameraOrbit();
 
         private DuelNgoFighter owner;
         private Camera view;
         private SkinnedMeshRenderer[] body;
         private bool[] previousBodyVisibility;
-        private float yaw, elevation, requestedDistance, distance, thirdPersonNearClip, eyeHeight;
-        private bool ownsCursor, previousCursorVisible;
+        private float requestedDistance, thirdPersonNearClip, eyeHeight;
+        private bool mouseReleased, ownsCursor, previousCursorVisible;
         private CursorLockMode previousCursorLock;
-        private int capturedFrame;
+        private int capturedFrame = -1;
 
         internal bool IsFirstPerson { get; private set; }
-        internal Vector3 LookDirection => Orientation * Vector3.forward;
-        private Quaternion Orientation => Quaternion.Euler(elevation, yaw, 0f);
+        internal Vector3 LookDirection => orbit.Forward;
+        internal float FacingYaw => orbit.FacingYaw;
+        internal bool AcceptsCombatMouse => !mouseReleased && Time.frameCount != capturedFrame;
+        private bool HasActiveOwner => owner != null && owner.IsSpawned && owner.IsOwner
+            && owner.Round.Value == DuelNgoFighter.RoundState.Active && owner.HealthPoints.Value > 0;
 
         internal static DuelNgoCamera AttachTo(DuelNgoFighter fighter)
         {
             Camera camera = Camera.main;
-            if (camera == null) return null;
-            DuelNgoCamera follow = camera.GetComponent<DuelNgoCamera>();
-            if (follow == null) return null;
+            if (camera == null || !camera.TryGetComponent(out DuelNgoCamera follow)) return null;
             follow.SetFirstPerson(false);
+            follow.ReleaseCursor();
             follow.owner = fighter;
             follow.view = camera;
             follow.thirdPersonNearClip = camera.nearClipPlane;
             follow.eyeHeight = EyeHeight(fighter.GetComponent<CharacterController>());
             follow.body = fighter.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             follow.previousBodyVisibility = new bool[follow.body.Length];
-            follow.yaw = fighter.transform.eulerAngles.y;
-            follow.elevation = 16f;
-            follow.distance = follow.requestedDistance = DefaultDistance;
+            follow.mouseReleased = false;
+            follow.orbit.Reset(fighter.transform.eulerAngles.y);
+            follow.requestedDistance = DuelCameraOrbit.DefaultDistance;
             follow.UpdateView();
             return follow;
         }
@@ -51,69 +51,74 @@ namespace JujutsuDuel.NgoPrototype
         {
             if (owner != fighter) return;
             SetFirstPerson(false);
+            ReleaseCursor();
             owner = null;
             body = null;
             previousBodyVisibility = null;
         }
 
-        internal void ReadInput(Mouse mouse, float zoomNotches, bool leaveFirstPerson)
+        internal void ReadInput(Mouse mouse, float zoomNotches, bool releaseMouse, bool aiming)
         {
             if (!isActiveAndEnabled) return;
-            if (IsFirstPerson && leaveFirstPerson)
-                SetFirstPerson(false);
-            else if (mouse != null && (IsFirstPerson || view.pixelRect.Contains(mouse.position.ReadValue())))
-                ApplyZoom(zoomNotches);
-
-            if (mouse == null) return;
-            bool canLook = IsFirstPerson ? ownsCursor && Time.frameCount != capturedFrame : mouse.rightButton.isPressed;
-            if (canLook)
+            if (releaseMouse)
             {
-                Vector2 delta = mouse.delta.ReadValue() * (IsFirstPerson ? .12f : .16f);
-                yaw = Mathf.Repeat(yaw + delta.x, 360f);
-                elevation = Mathf.Clamp(elevation - delta.y, IsFirstPerson ? -80f : -35f, IsFirstPerson ? 80f : 65f);
+                SetFirstPerson(false);
+                mouseReleased = true;
+                ReleaseCursor();
             }
+            else if (mouseReleased && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                Vector2 pointer = mouse.position.ReadValue();
+                if (view.pixelRect.Contains(pointer) && !DuelNgoLobby.BlocksPointer(pointer))
+                {
+                    mouseReleased = false;
+                    capturedFrame = Time.frameCount;
+                }
+            }
+            UpdateCursor();
+
+            Vector2 delta = Vector2.zero;
+            if (mouse != null && AcceptsCombatMouse)
+            {
+                ApplyZoom(zoomNotches);
+                if (ownsCursor) delta = mouse.delta.ReadValue();
+            }
+            orbit.Step(owner.transform.eulerAngles.y, delta, IsFirstPerson, aiming,
+                Time.unscaledDeltaTime, Time.unscaledTime);
         }
 
         private void ApplyZoom(float scroll)
         {
+            const float minimum = DuelCameraOrbit.MinimumDistance;
             if (IsFirstPerson)
             {
                 if (scroll >= 0f) return;
-                requestedDistance = Mathf.Min(MaximumDistance, MinimumDistance + Mathf.Max(0f, -scroll - 1f) * ZoomStep);
+                requestedDistance = Mathf.Min(MaximumDistance, minimum + Mathf.Max(0f, -scroll - 1f) * ZoomStep);
                 SetFirstPerson(false);
                 return;
             }
 
-            requestedDistance = Mathf.Clamp(requestedDistance - scroll * ZoomStep, MinimumDistance, MaximumDistance);
-            if (scroll > 0f && requestedDistance <= MinimumDistance)
+            requestedDistance = Mathf.Clamp(requestedDistance - scroll * ZoomStep, minimum, MaximumDistance);
+            if (scroll > 0f && requestedDistance <= minimum)
                 SetFirstPerson(true);
         }
 
         private void LateUpdate()
         {
-            if (owner == null || !owner.IsSpawned || !owner.IsOwner)
+            if (!HasActiveOwner)
             {
                 SetFirstPerson(false);
-                return;
+                ReleaseCursor();
             }
-            if (owner.Round.Value != DuelNgoFighter.RoundState.Active || owner.HealthPoints.Value <= 0)
-                SetFirstPerson(false);
-            UpdateCursor();
-            distance = Mathf.Lerp(distance, requestedDistance, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
-            UpdateView();
+            if (owner != null) UpdateView();
         }
 
         private void UpdateView()
         {
-            Vector3 position = owner.PresentationPosition;
-            if (IsFirstPerson)
-                position += Vector3.up * eyeHeight;
-            else
-            {
-                position += Vector3.up * 1.5f;
-                position = CityArena.CameraPosition(position, position - LookDirection * distance);
-            }
-            transform.SetPositionAndRotation(position, Orientation);
+            Vector3 actor = owner.PresentationPosition;
+            Vector3 position = IsFirstPerson ? actor + Vector3.up * eyeHeight
+                : orbit.ViewPosition(actor, requestedDistance, Time.unscaledDeltaTime);
+            transform.SetPositionAndRotation(position, orbit.Orientation);
         }
 
         internal static float EyeHeight(CharacterController capsule)
@@ -132,29 +137,20 @@ namespace JujutsuDuel.NgoPrototype
                 if (active) previousBodyVisibility[i] = body[i].forceRenderingOff;
                 body[i].forceRenderingOff = active || previousBodyVisibility[i];
             }
-            if (active) elevation = Mathf.Clamp(elevation, -80f, 80f);
-            else
-            {
-                elevation = Mathf.Clamp(elevation, -35f, 65f);
-                distance = requestedDistance;
-            }
-            UpdateCursor();
         }
 
         private void UpdateCursor()
         {
-            if (!IsFirstPerson || !Application.isFocused)
+            if (!HasActiveOwner || mouseReleased || !Application.isFocused)
             {
                 ReleaseCursor();
                 return;
             }
-            if (ownsCursor && Cursor.lockState == CursorLockMode.Locked) return;
-            if (!ownsCursor)
-            {
-                previousCursorLock = Cursor.lockState;
-                previousCursorVisible = Cursor.visible;
-                ownsCursor = true;
-            }
+            if (ownsCursor) return;
+
+            previousCursorLock = Cursor.lockState;
+            previousCursorVisible = Cursor.visible;
+            ownsCursor = true;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
             capturedFrame = Time.frameCount;
@@ -173,11 +169,15 @@ namespace JujutsuDuel.NgoPrototype
             if (!focused) ReleaseCursor();
         }
 
-        private void OnDisable() => SetFirstPerson(false);
+        private void OnDisable()
+        {
+            SetFirstPerson(false);
+            ReleaseCursor();
+        }
 
         private void OnGUI()
         {
-            if (!IsFirstPerson || Event.current.type != EventType.Repaint) return;
+            if (!HasActiveOwner || mouseReleased || Event.current.type != EventType.Repaint) return;
             Vector2 center = view.pixelRect.center;
             center.y = Screen.height - center.y;
             GUI.DrawTexture(new Rect(center.x - 6f, center.y - 1f, 12f, 2f), Texture2D.whiteTexture);

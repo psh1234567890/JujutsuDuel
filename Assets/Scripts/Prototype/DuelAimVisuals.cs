@@ -30,9 +30,10 @@ namespace JujutsuDuel.Prototype
             slashMesh = CreateSlashMesh();
         }
 
-        internal void Draw(Camera view, bool showAim, bool firstPerson, Vector3 aimPoint, bool spatialAim, bool hasTarget, DismantleAttack dismantle)
+        internal void Draw(Camera view, bool showAim, bool firstPerson, Vector3 aimPoint,
+            bool spatialAim, bool hasTarget, DismantleAttack dismantle, bool rearFollow)
         {
-            Vector3 screen = firstPerson
+            Vector3 screen = firstPerson || rearFollow
                 ? view.ViewportToScreenPoint(new Vector3(0.5f, 0.5f, 1f)) : view.WorldToScreenPoint(aimPoint);
             reticle.enabled = showAim && screen.z > 0f && view.pixelRect.Contains(screen);
             if (reticle.enabled)

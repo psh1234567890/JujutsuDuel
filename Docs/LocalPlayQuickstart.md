@@ -1,11 +1,18 @@
 # 지금 버전 바로 해 보기
 
+## 카메라 조작
+
+로컬과 LAN 모두 캐릭터의 몸 방향을 기준으로 뒤에서 따라간다. 마우스를 움직이면 시점을 바로 돌릴 수 있다. 옆걸음과 후퇴는 시점을 유지한다. 술식을 준비하거나 공격하는 중에는 조준점을 유지하며, 벽 가까이에서는 카메라가 당겨진다.
+
+- 마우스 이동으로 조준하고 우클릭은 주력 주입에 쓴다. 휠을 앞으로 돌려 끝까지 확대하면 1인칭으로 전환된다.
+- 로컬은 `Esc`로 일시정지한다. LAN은 `Esc`로 커서를 풀고 HUD 바깥을 클릭해 조작을 재개한다.
+
 ## 도심 대전장
 
 로컬과 Unity NGO LAN에 같은 1.5km × 1.5km 도심을 배치했다. 중앙 교차로와 광장에서 출발한다. 상가와 고층 건물 780채에 고정 충돌을 적용했고, 3인칭 카메라는 건물 벽에 가까워지면 당겨진다.
 
-- 로컬 실행 파일은 `Build/CityArena-20261116/Local/JujutsuDuel.exe`다. Unity에서는 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
-- LAN 실행 파일은 `Build/CityArena-20261116/Ngo/JujutsuDuelNGO.exe`다. 호스트와 참가자 모두 같은 프로토콜 21 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
+- 로컬 실행 파일은 `Build/RearFollow-20261116/Local/JujutsuDuel.exe`다. Unity에서는 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
+- LAN 실행 파일은 `Build/RearFollow-20261116/Ngo/JujutsuDuelNGO.exe`다. 호스트와 참가자 모두 같은 프로토콜 22 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
 - 건물과 도로에 Kenney의 CC0 에셋을 사용했다. 원본 라이선스는 `Assets/Art/Environment/CityArena` 아래에 있다. [상업 건물](https://kenney.nl/assets/city-kit-commercial) · [도로](https://opengameart.org/content/city-kit-roads)
 
 ## 고죠 술식 영창
@@ -34,7 +41,7 @@
 
 ## 2026-11-12 · 로컬 대전과 2인 LAN
 
-로컬은 `JujutsuDuel.exe`에서 캐릭터를 고르면 AI 대전이 시작된다. 두 PC LAN은 같은 공유기에서 같은 프로토콜 21 빌드의 `JujutsuDuelNGO.exe`를 실행한다. 한쪽에서 Host, 다른 쪽에서 호스트 주소로 Join, 입장 후 호스트에서 Start Round를 누른다. [LAN 실행 안내](NgoFriendsPrototype.md)
+로컬은 `JujutsuDuel.exe`에서 캐릭터를 고르면 AI 대전이 시작된다. 두 PC LAN은 같은 공유기에서 같은 프로토콜 22 빌드의 `JujutsuDuelNGO.exe`를 실행한다. 한쪽에서 Host, 다른 쪽에서 호스트 주소로 Join, 입장 후 호스트에서 Start Round를 누른다. [LAN 실행 안내](NgoFriendsPrototype.md)
 
 고죠와 스쿠나 플레이어의 기본 수평 이동 속도는 지상·공중 모두 8m/s다.
 
