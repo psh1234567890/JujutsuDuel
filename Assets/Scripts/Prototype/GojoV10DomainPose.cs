@@ -10,6 +10,7 @@ namespace JujutsuDuel.Prototype
     internal sealed class GojoV10DomainPose
     {
         private static string[] boneNames;
+        private static bool[] rightArmBones;
         private static Vector3[] hipPositions;
         private static Quaternion[,] rotations;
 
@@ -45,7 +46,14 @@ namespace JujutsuDuel.Prototype
             int boneCount = reader.ReadInt32();
             int frameCount = reader.ReadInt32();
             boneNames = new string[boneCount];
-            for (int i = 0; i < boneCount; i++) boneNames[i] = reader.ReadString();
+            rightArmBones = new bool[boneCount];
+            for (int i = 0; i < boneCount; i++)
+            {
+                string name = reader.ReadString();
+                boneNames[i] = name;
+                rightArmBones[i] = name == "mixamorig:RightShoulder" || name == "mixamorig:RightArm"
+                    || name == "mixamorig:RightForeArm" || name.StartsWith("mixamorig:RightHand", StringComparison.Ordinal);
+            }
             hipPositions = new Vector3[frameCount];
             rotations = new Quaternion[frameCount, boneCount];
             for (int frame = 0; frame < frameCount; frame++)
@@ -57,7 +65,7 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        internal void Apply(float castProgress, float weight)
+        internal void Apply(float castProgress, float weight, bool rightArmOnly)
         {
             // During fade-out keep the last casting frame.
             if (castProgress >= 0f) progress = Mathf.Clamp01(castProgress);
@@ -66,10 +74,14 @@ namespace JujutsuDuel.Prototype
             int first = Mathf.FloorToInt(frame);
             int next = Mathf.Min(first + 1, lastFrame);
             float fraction = frame - first;
-            var hipPosition = Vector3.Lerp(hipPositions[first], hipPositions[next], fraction);
-            bones[0].localPosition = Vector3.Lerp(bones[0].localPosition, hipPosition, weight);
+            if (!rightArmOnly)
+            {
+                var hipPosition = Vector3.Lerp(hipPositions[first], hipPositions[next], fraction);
+                bones[0].localPosition = Vector3.Lerp(bones[0].localPosition, hipPosition, weight);
+            }
             for (int bone = 0; bone < bones.Length; bone++)
             {
+                if (rightArmOnly && !rightArmBones[bone]) continue;
                 var rotation = Quaternion.Slerp(rotations[first, bone], rotations[next, bone], fraction);
                 bones[bone].localRotation = Quaternion.Slerp(bones[bone].localRotation, rotation, weight);
             }

@@ -269,6 +269,7 @@ namespace JujutsuDuel.Prototype
             bool empowered = networkPresentation ? networkEmpowered : combo.Punch.IsEmpowered;
             DashPoseFrame = motor != null && (motor.IsDashing || (keepMovingLegs && motor.DashedThisTick));
             bool airborne = networkPresentation ? PlayerMotor.IsAboveSurface(position) : motor != null && motor.IsAirborne;
+            bool aerialDomain = airborne && domainPose != null;
             bool moving = speed > 0.05f && !airborne;
             bool walking = moving && !DashPoseFrame;
             float blend = dt / Mathf.Max(0.01f, blendSeconds);
@@ -343,7 +344,7 @@ namespace JujutsuDuel.Prototype
             }
             if ((!correctAttackFacing || ShowingDomainCast || extraStrike) && hasVisualBasis)
             {
-                AppliedFacingYaw = domainPose != null && domainWeight > 0f ? V10DomainFacingYaw * domainWeight
+                AppliedFacingYaw = domainPose != null && domainWeight > 0f && !aerialDomain ? V10DomainFacingYaw * domainWeight
                     : correctAttackFacing && extraStrike && displayStage == 5 ? EmpoweredFacingYaw * attackWeight : 0f;
                 animator.transform.localRotation = Quaternion.AngleAxis(AppliedFacingYaw, Vector3.up) * neutralVisualRotation;
             }
@@ -372,10 +373,10 @@ namespace JujutsuDuel.Prototype
                 runMotion?.Apply(walk, (float)walkPlayable.GetTime(),
                     mixer.GetInputWeight(1) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
             if (domainWeight > 0f)
-                domainPose?.Apply(domainProgress, domainWeight);
+                domainPose?.Apply(domainProgress, domainWeight, rightArmOnly: aerialDomain);
             enmatenPose?.Apply(domainProgress, domainWeight);
             if (combo.SixHitEnabled)
-                ApplyAerialPose(airborne, velocity, dt);
+                ApplyAerialPose(airborne, velocity, dt, aerialDomain);
             if (!originalStrike && !ShowingDomainCast && !extraStrike)
             {
                 ApplyCorrection();
@@ -386,10 +387,11 @@ namespace JujutsuDuel.Prototype
                 attacking && empowered && (VisibleEmpoweredPunch || stage == 1));
         }
 
-        private void ApplyAerialPose(bool airborne, Vector3 velocity, float dt)
+        private void ApplyAerialPose(bool airborne, Vector3 velocity, float dt, bool aerialDomain)
         {
             bool casting = domainProgress >= 0f || ShowingDomainCast || health != null && health.CastingDomain;
-            bool interrupted = casting || attackWeight > .01f || combatMotion != null && combatMotion.IsKnockedBack;
+            bool interrupted = (casting && !aerialDomain) || attackWeight > .01f
+                || combatMotion != null && combatMotion.IsKnockedBack;
             AerialPoseWeight = interrupted ? 0f :
                 Mathf.MoveTowards(AerialPoseWeight, airborne ? 1f : 0f, dt / .16f);
             airVelocity = Vector3.Lerp(airVelocity, actor.InverseTransformDirection(velocity), dt * 10f);
@@ -403,14 +405,17 @@ namespace JujutsuDuel.Prototype
             {
                 weight *= 1f - (hitMotion?.ActiveWeight ?? 0f);
                 if (hips != null) hips.position -= actor.up * (.065f * weight);
-                Turn(chest, actor.right, (7f + 5f * Mathf.Max(0f, forward) - 2f * rising) * weight);
+                Turn(chest, actor.right, (12f + 5f * Mathf.Max(0f, forward) - 2f * rising) * weight);
                 Turn(chest, actor.forward, -sideways * 5f * weight);
-                AimBone(leftThigh, leftShin, new Vector3(-.06f, -1f, .17f), weight);
-                AimBone(leftShin, leftFoot, new Vector3(-.06f, -1f, -.20f), weight);
+                const float leftShinBackSlope = 1.40f;
+                AimBone(leftThigh, leftShin, new Vector3(-.06f, -1f, .76f), weight);
+                AimBone(leftShin, leftFoot, new Vector3(-.06f, -1f, -leftShinBackSlope), weight);
                 AimBone(rightThigh, rightShin, new Vector3(.06f, -1f, .02f), weight);
                 AimBone(rightShin, rightFoot, new Vector3(.06f, -1f, -.04f), weight);
-                AimBone(leftFoot, leftToes, new Vector3(-.09f, -.30f, 1f), weight);
+                // Keep the foot perpendicular to the shin as seen from the side.
+                AimBone(leftFoot, leftToes, new Vector3(0f, -leftShinBackSlope, 1f), weight);
                 AimBone(rightFoot, rightToes, new Vector3(.09f, -.24f, 1f), weight);
+                Turn(hips, actor.right, 8f * weight);
                 return;
             }
             float sway = Mathf.Sin(Time.time * 3.5f) * 3f;
