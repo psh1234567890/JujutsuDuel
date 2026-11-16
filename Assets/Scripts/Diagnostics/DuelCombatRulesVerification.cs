@@ -75,9 +75,9 @@ namespace JujutsuDuel.Diagnostics
             Check("launch fused Murasaki", hands.murasaki.TryToggle(aim, true));
             float hitDeadline = Time.time + 0.85f;
             yield return new WaitUntil(() => nav.opponent.CurrentHealth < 3000 || Time.time > hitDeadline);
-            Check("Murasaki pierces Sukuna", nav.opponent.CurrentHealth == 2920 && purple != null && purple.IsAvailable);
+            Check("Murasaki pierces Sukuna for 200", nav.opponent.CurrentHealth == 2800 && purple != null && purple.IsAvailable);
             yield return new WaitForSeconds(0.12f);
-            Check("Murasaki damages Sukuna once", nav.opponent.CurrentHealth == 2920);
+            Check("Murasaki damages Sukuna once", nav.opponent.CurrentHealth == 2800);
             var motor = nav.player.GetComponent<PlayerMotor>();
             Vector3 before = nav.player.transform.position;
             Check("Ao dash starts without an orb", motor.TryAoDash(Vector3.right));

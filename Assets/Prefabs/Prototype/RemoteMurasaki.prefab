@@ -279,6 +279,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.RemoteMurasaki
   damage: 80
+  duelDamage: 500
   blastRadius: 12
   warningDuration: 0.35
   lingerDuration: 0.3

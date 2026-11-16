@@ -7,6 +7,8 @@ namespace JujutsuDuel.Prototype
     public sealed class RemoteMurasaki : MonoBehaviour
     {
         [SerializeField, Min(1)] private int damage = 80;
+        [Tooltip("Damage in the current local and LAN duels. Zero uses the base damage.")]
+        [SerializeField, Min(0)] private int duelDamage;
         [SerializeField, Min(0.01f)] private float blastRadius = 3f;
         [SerializeField, Min(0f)] private float warningDuration = 0.35f;
         [SerializeField, Min(0.01f)] private float lingerDuration = 0.3f;
@@ -38,7 +40,12 @@ namespace JujutsuDuel.Prototype
 
             owner = attacker;
             visualOnly = presentationOnly;
-            if (!visualOnly) attack = AttackContext.Create(owner, AttackKind.RemoteMurasaki, damage, Vector3.zero);
+            if (!visualOnly)
+            {
+                int castDamage = duelDamage > 0 && owner.TryGetComponent<DuelTechniqueRecovery>(out _)
+                    ? duelDamage : damage;
+                attack = AttackContext.Create(owner, AttackKind.RemoteMurasaki, castDamage, Vector3.zero);
+            }
             startedAt = Time.time;
             initialized = true;
             coreProperties = new MaterialPropertyBlock();

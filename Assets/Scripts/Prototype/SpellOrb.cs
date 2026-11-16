@@ -7,6 +7,8 @@ namespace JujutsuDuel.Prototype
     public sealed class SpellOrb : MonoBehaviour
     {
         [SerializeField, Min(1)] private int damage = 40;
+        [Tooltip("Damage in the current local and LAN duels. Zero uses the base damage.")]
+        [SerializeField, Min(0)] private int duelDamage;
         [SerializeField] private AttackKind attackKind;
         [SerializeField, Min(0.01f)] private float speed = 12f;
         [SerializeField, Min(0.01f)] private float maximumDistance = 20f;
@@ -99,7 +101,9 @@ namespace JujutsuDuel.Prototype
             }
 
             direction = launchDirection.normalized;
-            attack = AttackContext.Create(owner, attackKind, damage, direction);
+            int castDamage = duelDamage > 0 && owner.TryGetComponent<DuelTechniqueRecovery>(out _)
+                ? duelDamage : damage;
+            attack = AttackContext.Create(owner, attackKind, castDamage, direction);
             // A negative range preserves the original full-range behavior for
             // spell types that do not expose an adjustable launch distance.
             distanceRemaining = selectedRange > 0f
