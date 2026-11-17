@@ -45,8 +45,8 @@ namespace JujutsuDuel.Prototype
         {
             string path = kind switch
             {
-                AttackKind.Ao => "DuelCombat/GojoAoVoice",
-                AttackKind.Aka => "DuelCombat/GojoAkaVoice",
+                AttackKind.Ao => "TechniqueVoices/GojoAoVoice",
+                AttackKind.Aka => "TechniqueVoices/GojoAkaVoice",
                 AttackKind.Murasaki => "DuelCombat/GojoMurasakiVoice",
                 _ => null
             };

@@ -136,6 +136,11 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 31 shrine and technique voices
+
+- The host publishes the shrine's position and rotation. In a ground cast it stands behind Sukuna. In an aerial cast its roof supports his feet. Both peers have shrine collision.
+- The host relays accepted Dismantle and Cleave voice cues and synchronizes repeated Mahoraga attacks. Use the Windows builds under `Build/ShrineCombat-20261118/Ngo`.
+
 ### Protocol 30 combat cues
 
 - The host publishes Aka readiness and aim status. The aiming cue and Black Flash prompt share the local HUD presentation. Both peers use the Windows builds under `Build/CombatCues-20261117/Ngo`.

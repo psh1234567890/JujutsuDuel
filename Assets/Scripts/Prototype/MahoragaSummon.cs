@@ -105,11 +105,11 @@ namespace JujutsuDuel.Prototype
 
         private bool TryPosition(CharacterController body, out Vector3 point)
         {
-            float radius = body.radius;
+            float radius = body.radius * body.transform.lossyScale.x;
             float ownerRadius = TryGetComponent(out CharacterController ownerBody) ? ownerBody.radius : 0.45f;
             float clearance = Mathf.Max(1.65f, radius + ownerRadius + 0.25f);
             Vector3 lower = Vector3.up * (radius + 0.03f);
-            Vector3 upper = Vector3.up * (body.height - radius + 0.03f);
+            Vector3 upper = Vector3.up * (body.height * body.transform.lossyScale.y - radius + 0.03f);
             for (int i = 0; i < 4; i++)
             {
                 Vector3 side = Quaternion.AngleAxis(90f * i, Vector3.up) * transform.right;

@@ -71,6 +71,7 @@ namespace JujutsuDuel.Prototype
             shots.Add(slash);
             slash.Initialize(transform);
             slash.Launch(direction, spatialAim);
+            SukunaTechniqueVoice.Play(transform, AttackKind.Dismantle);
             return true;
         }
 

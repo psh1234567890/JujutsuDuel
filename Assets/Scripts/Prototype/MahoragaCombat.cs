@@ -23,6 +23,8 @@ namespace JujutsuDuel.Prototype
         private static readonly int Head = Animator.StringToHash("Base Layer.05_HeadHit");
         private static readonly int Body = Animator.StringToHash("Base Layer.06_BodyHit");
         private const float SlamRadius = 2.6f;
+        internal const float AttackSpeed = 1.25f;
+        private const float RecoveryCutSeconds = .12f;
         private const float SlamContactSeconds = 35f / 30f;
         // Use the source clips' original impact times after trimming their recovery tails.
         private const float SlashContactSeconds = 40f / 30f * 0.56f;
@@ -50,6 +52,7 @@ namespace JujutsuDuel.Prototype
         private float firstAttackAt, impactAt, actionEndsAt;
         private double nextRegenAt;
         private int currentPose, moveIndex, pendingDamage;
+        private int poseRevision;
         private float pendingRange;
         private SpellOrb pendingInterception;
         private Vector3 jumpVelocity;
@@ -61,6 +64,8 @@ namespace JujutsuDuel.Prototype
         public int WheelTurns => adaptation.WheelTurns;
         public float WheelAngle => adaptation.WheelAngle;
         internal int PoseHash => currentPose;
+        internal int PoseRevision => poseRevision;
+        private float BodyScale => transform.lossyScale.y;
         internal bool WarnsSlam => slamWarning.enabled;
         public bool BypassesInfinity => adaptation.StageOf(Phenomenon.Infinity) > 0;
         internal bool BypassesUnlimitedVoid => adaptation.StageOf(Phenomenon.UnlimitedVoid) > 0;
@@ -197,15 +202,15 @@ namespace JujutsuDuel.Prototype
             float distance = offset.magnitude;
             if (distance > 0.01f) transform.rotation = Quaternion.LookRotation(offset);
             float targetHeight = target.transform.position.y - transform.position.y;
-            if (targetHeight > 0.85f && targetHeight <= JumpHeight + VerticalStrikeRange
+            if (targetHeight > 0.85f && targetHeight <= JumpHeight + VerticalStrikeRange * BodyScale
                 && distance <= JumpApproachRange && controller.isGrounded
                 && now >= nextJumpAt && now >= firstAttackAt && HasSight())
             {
                 BeginJump(offset, now);
                 return;
             }
-            if (Mathf.Abs(targetHeight) <= VerticalStrikeRange
-                && distance <= (moveIndex == 2 ? 1.65f : 2.05f) && now >= firstAttackAt && HasSight())
+            if (Mathf.Abs(targetHeight) <= VerticalStrikeRange * BodyScale
+                && distance <= (moveIndex == 2 ? 1.65f : 2.05f) * BodyScale && now >= firstAttackAt && HasSight())
             {
                 if (moveIndex == 1) BeginStrike(Slam, slam, SlamDamage, SlamRadius, SlamContactSeconds, now);
                 else if (moveIndex == 2) BeginStrike(Left, leftSwing, SwingDamage, 1.8f, SwingContactSeconds, now);
@@ -214,7 +219,7 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             Vector3 direction = pursuit.Direction(target.transform.position,
-                moveIndex == 2 ? 1.55f : 1.85f, MoveSpeed * Time.deltaTime, out bool detouring);
+                (moveIndex == 2 ? 1.55f : 1.85f) * BodyScale, MoveSpeed * Time.deltaTime, out bool detouring);
             MoveOnGround(direction, detouring);
         }
 
@@ -246,22 +251,23 @@ namespace JujutsuDuel.Prototype
             bool red = adaptation.StageOf(Phenomenon.Red) == 2;
             if ((!blue && !red) || now < firstAttackAt) return false;
 
-            Vector3 origin = transform.position + Vector3.up * 1.4f;
+            Vector3 origin = transform.position + Vector3.up * (1.4f * BodyScale);
+            float reach = InterceptionReach * BodyScale;
             SpellOrb best = null;
             Vector3 approach = default;
             float bestDistance = 12f * 12f;
             foreach (var orb in FindObjectsByType<SpellOrb>())
             {
                 bool isBlue = orb.Kind == AttackKind.Ao;
-                float windup = isBlue ? SlashContactSeconds : ParryContactSeconds;
+                float windup = (isBlue ? SlashContactSeconds : ParryContactSeconds) / AttackSpeed;
                 if (orb.Owner != target.transform || (isBlue ? !blue : !red)
                     || !orb.TryPredictInterception(windup, out Vector3 point)) continue;
                 Vector3 offset = point - origin;
                 float distance = offset.sqrMagnitude;
                 // A fast projectile must enter sword reach during the parry.
                 // Only a standing Ao field can be pursued on foot.
-                if (!isBlue && distance > InterceptionReach * InterceptionReach) continue;
-                if (Mathf.Abs(offset.y) > 2.25f || distance >= bestDistance || !HasSight(point, origin)) continue;
+                if (!isBlue && distance > reach * reach) continue;
+                if (Mathf.Abs(offset.y) > 2.25f * BodyScale || distance >= bestDistance || !HasSight(point, origin)) continue;
                 bestDistance = distance;
                 best = orb;
                 approach = offset;
@@ -270,18 +276,17 @@ namespace JujutsuDuel.Prototype
 
             approach.y = 0f;
             if (approach.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(approach);
-            if (bestDistance <= InterceptionReach * InterceptionReach)
+            if (bestDistance <= reach * reach)
             {
                 bool parry = best.Kind == AttackKind.Aka;
                 BeginStrike(parry ? AkaParry : Right, rightSlash, 10, InterceptionReach,
                     parry ? ParryContactSeconds : SlashContactSeconds, now);
-                if (parry) actionEndsAt -= ParryClipOffset;
                 pendingInterception = best;
             }
             else
             {
                 Vector3 direction = pursuit.Direction(transform.position + approach,
-                    InterceptionReach * .65f, MoveSpeed * Time.deltaTime, out bool detouring);
+                    reach * .65f, MoveSpeed * Time.deltaTime, out bool detouring);
                 MoveOnGround(direction, detouring);
             }
             return true;
@@ -298,10 +303,11 @@ namespace JujutsuDuel.Prototype
         {
             pendingInterception = null;
             pendingDamage = damage;
-            pendingRange = reach;
-            impactAt = now + contactSeconds;
-            actionEndsAt = now + clip.length;
-            SetPose(pose);
+            pendingRange = reach * BodyScale;
+            impactAt = now + contactSeconds / AttackSpeed;
+            float sourceStart = pose == AkaParry ? ParryClipOffset : 0f;
+            actionEndsAt = Mathf.Max(impactAt + .10f, now + (clip.length - sourceStart) / AttackSpeed - RecoveryCutSeconds);
+            SetPose(pose, true);
             slamWarning.enabled = pose == Slam;
         }
 
@@ -316,7 +322,7 @@ namespace JujutsuDuel.Prototype
                 pendingInterception = null;
                 if (orb != null)
                 {
-                    Vector3 origin = transform.position + Vector3.up * 1.4f;
+                    Vector3 origin = transform.position + Vector3.up * (1.4f * BodyScale);
                     Vector3 point = orb.transform.position;
                     if ((point - origin).sqrMagnitude <= pendingRange * pendingRange && HasSight(point, origin))
                         orb.TryIntercept();
@@ -324,7 +330,7 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             if (offset.sqrMagnitude > pendingRange * pendingRange
-                || Mathf.Abs(target.transform.position.y - transform.position.y) > VerticalStrikeRange
+                || Mathf.Abs(target.transform.position.y - transform.position.y) > VerticalStrikeRange * BodyScale
                 || (currentPose != Slam && offset.sqrMagnitude > 0.01f
                     && Vector3.Dot(transform.forward, offset.normalized) < 0.55f)
                 || !HasSight()) return;
@@ -357,7 +363,9 @@ namespace JujutsuDuel.Prototype
         {
             if (!restart && pose == currentPose) return;
             currentPose = pose;
+            poseRevision++;
             bool parry = pose == AkaParry;
+            animator.speed = pose == Right || pose == Slam || pose == Left || pose == Leap || parry ? AttackSpeed : 1f;
             animator.CrossFadeInFixedTime(parry ? Right : pose, 0.08f, 0, parry ? ParryClipOffset : 0f);
         }
 
@@ -368,9 +376,13 @@ namespace JujutsuDuel.Prototype
             Destroy(gameObject);
         }
 
-        internal void Present(int pose, float spin, bool warning)
+        internal void Present(int pose, int revision, float spin, bool warning)
         {
-            if (pose != 0) SetPose(pose);
+            if (pose != 0 && (pose != currentPose || revision != poseRevision))
+            {
+                SetPose(pose, true);
+                poseRevision = revision;
+            }
             wheel.SetSpin(spin);
             slamWarning.enabled = warning;
         }

@@ -4,12 +4,14 @@ using UnityEngine.SceneManagement;
 
 namespace JujutsuDuel.Prototype
 {
-    // The closed shell owns its colliders. The open field has visual guides only.
+    // The closed shell and the open field's shrine have independent collision.
     internal sealed class DomainField : MonoBehaviour
     {
         internal const int MaxVisibleSlashes = 16;
         private const int Segments = 64;
         private const int LatitudeBands = 32;
+        private const float ShrineClearance = 1.5f;
+        private const float RoofThickness = .1f;
         private Material material;
         private Material surfaceMaterial;
         private Mesh surfaceMesh;
@@ -23,9 +25,11 @@ namespace JujutsuDuel.Prototype
 
         private Slash[] slashes;
         private int nextSlash;
+        internal Vector3 ShrinePosition { get; private set; }
 
         internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed,
-            Material material, GameObject shrinePrefab, bool physical = true, bool preview = false)
+            Material material, GameObject shrinePrefab, bool physical = true, bool preview = false,
+            float shrineYaw = 0f, bool shrineUnderCaster = false, Vector3? shrinePosition = null)
         {
             var root = new GameObject(closed ? "Unlimited Void barrier" : "Malevolent Shrine");
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -38,7 +42,7 @@ namespace JujutsuDuel.Prototype
             {
                 float height = radius * .24f;
                 field.AddRing(Mathf.Sqrt(radius * radius - height * height), height, radius * .004f);
-                if (!preview) field.AddShrine(shrinePrefab, physical);
+                if (!preview) field.AddShrine(shrinePrefab, shrineYaw, shrineUnderCaster, shrinePosition);
             }
             field.AddSphere(radius, closed, physical);
             return field;
@@ -123,12 +127,61 @@ namespace JujutsuDuel.Prototype
             renderer.receiveShadows = false;
         }
 
-        private void AddShrine(GameObject shrinePrefab, bool physical)
+        private void AddShrine(GameObject shrinePrefab, float yaw, bool underCaster, Vector3? position)
         {
             var shrine = Instantiate(shrinePrefab, transform, false);
-            if (!physical)
-                foreach (var collider in shrine.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+            var renderers = shrine.GetComponentsInChildren<MeshRenderer>();
+            Bounds bounds = renderers[0].bounds;
+            foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+            bounds.center -= shrine.transform.position;
+
+            var colliders = shrine.GetComponentsInChildren<MeshCollider>();
+            float roofHeight = FindRoofHeight(colliders, shrine.transform.position, bounds);
+            var facing = Quaternion.Euler(0f, yaw, 0f);
+            ShrinePosition = position ?? PlaceShrine(bounds, roofHeight, facing, underCaster);
+            shrine.transform.SetPositionAndRotation(ShrinePosition, facing);
+
+            int geometryLayer = LayerMask.NameToLayer(CityArena.GeometryLayer);
+            foreach (var collider in colliders)
+                collider.gameObject.layer = geometryLayer;
+
+            // A flat area on the central roof supports a fighter after an aerial cast.
+            var roof = new GameObject("Shrine roof support", typeof(BoxCollider));
+            roof.layer = geometryLayer;
+            roof.transform.SetParent(shrine.transform, false);
+            var support = roof.GetComponent<BoxCollider>();
+            support.center = new Vector3(bounds.center.x, roofHeight - RoofThickness / 2f, bounds.center.z);
+            support.size = new Vector3(1.4f, RoofThickness, 1.4f);
             slashes = new Slash[MaxVisibleSlashes];
+        }
+
+        private static float FindRoofHeight(MeshCollider[] colliders, Vector3 origin, Bounds bounds)
+        {
+            // The horns are higher than the central roof where the caster stands.
+            float rayHeight = bounds.max.y + .5f;
+            var ray = new Ray(origin + new Vector3(bounds.center.x, rayHeight, bounds.center.z), Vector3.down);
+            float maxDistance = rayHeight - bounds.min.y;
+            float limit = maxDistance;
+            Physics.SyncTransforms();
+            foreach (var collider in colliders)
+                if (collider.Raycast(ray, out RaycastHit hit, limit)) limit = hit.distance;
+            return limit < maxDistance ? rayHeight - limit : bounds.max.y;
+        }
+
+        private Vector3 PlaceShrine(Bounds bounds, float roofHeight, Quaternion facing, bool underCaster)
+        {
+            Vector3 contact = transform.position;
+            float contactHeight = roofHeight + .02f;
+            if (!underCaster)
+            {
+                contact -= facing * Vector3.forward * (bounds.extents.z + ShrineClearance);
+                if (Physics.Raycast(contact + Vector3.up * ShrineClearance, Vector3.down,
+                    out RaycastHit ground, ShrineClearance * 2f, CityArena.GeometryMask, QueryTriggerInteraction.Ignore))
+                    contact.y = ground.point.y;
+                contactHeight = bounds.min.y;
+            }
+            var modelContact = new Vector3(bounds.center.x, contactHeight, bounds.center.z);
+            return contact - facing * modelContact;
         }
 
         private void AddRing(float radius, float height, float width)

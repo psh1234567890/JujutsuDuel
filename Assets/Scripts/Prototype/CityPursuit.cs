@@ -87,9 +87,11 @@ namespace JujutsuDuel.Prototype
             float length = delta.magnitude;
             if (length < .001f) return true;
 
-            float radius = Mathf.Max(.05f, body.radius - body.skinWidth);
-            float halfSegment = Mathf.Max(0f, body.height / 2f - body.radius);
-            Vector3 center = from + body.transform.rotation * body.center;
+            Vector3 scale = body.transform.lossyScale;
+            float lateralScale = Mathf.Max(scale.x, scale.z);
+            float radius = Mathf.Max(.05f, (body.radius - body.skinWidth) * lateralScale);
+            float halfSegment = Mathf.Max(0f, body.height * scale.y / 2f - body.radius * lateralScale);
+            Vector3 center = from + body.transform.rotation * Vector3.Scale(body.center, scale);
             Vector3 ends = Vector3.up * halfSegment;
             return !Physics.CapsuleCast(center - ends, center + ends, radius, delta / length, length,
                 CityArena.GeometryMask, QueryTriggerInteraction.Ignore);

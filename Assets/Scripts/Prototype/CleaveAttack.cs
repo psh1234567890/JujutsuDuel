@@ -53,6 +53,7 @@ namespace JujutsuDuel.Prototype
             resolved = false;
             attack = AttackContext.Create(transform, AttackKind.Cleave, damage, transform.forward);
             IsAttacking = true;
+            SukunaTechniqueVoice.Play(transform, AttackKind.Cleave);
             return true;
         }
 

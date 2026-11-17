@@ -70,6 +70,7 @@ namespace JujutsuDuel.Prototype
         private AudioSource shrineMusic;
         private bool presentingCastVoice;
         private Vector3 castCenter;
+        private bool shrineUnderCaster;
         private float completesAt, barrierHealth;
         private int clashDamage;
         private float endsAt, nextSlashAt, nextTerrainSlashAt;
@@ -100,6 +101,8 @@ namespace JujutsuDuel.Prototype
         public float Radius => HasClosedBarrier ? voidRadius : shrineRadius;
         public string DomainName => HasClosedBarrier ? "무량공처" : "복마어주자";
         internal Vector3 Center => IsActive || IsCasting ? castCenter : Vector3.zero;
+        internal float ShrineYaw { get; private set; }
+        internal Vector3 ShrinePosition => field != null ? field.ShrinePosition : Vector3.zero;
         internal Material LineMaterial => lineMaterial;
         internal event Action<Vector3> SlashLanded;
 
@@ -127,8 +130,9 @@ namespace JujutsuDuel.Prototype
             ConfigureRules(simulate);
         }
 
-        internal DomainField CreatePresentation(Vector3 center) => DomainField.Create(
-            gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, shrinePrefab, false);
+        internal DomainField CreatePresentation(Vector3 center, Vector3 shrinePosition, float shrineYaw) => DomainField.Create(
+            gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, shrinePrefab, physical: false,
+            shrineYaw: shrineYaw, shrinePosition: shrinePosition);
 
         internal DomainField CreatePreview(Vector3 center) => DomainField.Create(
             gameObject.scene, center, Radius, HasClosedBarrier, lineMaterial, null, false, true);
@@ -156,6 +160,11 @@ namespace JujutsuDuel.Prototype
 
             castCenter = caster.transform.position;
             castCenter.y = Mathf.Max(0f, castCenter.y);
+            if (!HasClosedBarrier)
+            {
+                ShrineYaw = caster.transform.eulerAngles.y;
+                shrineUnderCaster = PlayerMotor.IsAboveSurface(castCenter);
+            }
             caster.CastingDomain = true;
             caster.GetComponent<PlayerMotor>()?.CancelDash();
             recovery?.InterruptHealing();
@@ -171,7 +180,8 @@ namespace JujutsuDuel.Prototype
             bool paid = energy.TrySpend(energyCost);
             CancelCast(paid && !HasClosedBarrier);
             if (!paid) return;
-            field = DomainField.Create(gameObject.scene, castCenter, Radius, HasClosedBarrier, lineMaterial, shrinePrefab);
+            field = DomainField.Create(gameObject.scene, castCenter, Radius, HasClosedBarrier, lineMaterial, shrinePrefab,
+                shrineYaw: ShrineYaw, shrineUnderCaster: shrineUnderCaster);
             activeDomains.Add(this);
             barrierHealth = BarrierMaximum;
             clashDamage = 0;

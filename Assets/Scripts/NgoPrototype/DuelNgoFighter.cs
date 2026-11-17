@@ -85,6 +85,8 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<byte> healingOutput = new NetworkVariable<byte>(100);
         private readonly NetworkVariable<byte> brainRepairs = new NetworkVariable<byte>();
         private readonly NetworkVariable<Vector3> domainCenter = new NetworkVariable<Vector3>();
+        private readonly NetworkVariable<Vector3> shrinePosition = new NetworkVariable<Vector3>();
+        private readonly NetworkVariable<float> shrineYaw = new NetworkVariable<float>();
         private readonly NetworkVariable<byte> simpleIntegrity = new NetworkVariable<byte>();
         private readonly NetworkVariable<bool> simplePressure = new NetworkVariable<bool>();
         private readonly NetworkVariable<bool> actionsLocked = new NetworkVariable<bool>();
@@ -94,6 +96,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<float> summonYaw = new NetworkVariable<float>();
         private readonly NetworkVariable<float> summonWheel = new NetworkVariable<float>();
         private readonly NetworkVariable<int> summonPose = new NetworkVariable<int>();
+        private readonly NetworkVariable<int> summonPoseRevision = new NetworkVariable<int>();
         private readonly NetworkVariable<bool> summonWarning = new NetworkVariable<bool>();
         private readonly NetworkVariable<FixedString64Bytes> borrowedWheelStatus = new NetworkVariable<FixedString64Bytes>();
         private readonly NetworkVariable<float> borrowedWheelAngle = new NetworkVariable<float>();
@@ -647,11 +650,11 @@ namespace JujutsuDuel.NgoPrototype
                     break;
                 case Technique.Primary:
                     if (Gojo) ToggleHeldSpell(Ao, aim);
-                    else Dismantle?.TryFire(aim, true);
+                    else if (Dismantle?.TryFire(aim, true) == true) PresentSukunaVoiceRpc(AttackKind.Dismantle);
                     break;
                 case Technique.Secondary:
                     if (Gojo) ToggleHeldSpell(Aka, aim);
-                    else Cleave?.TryCleave();
+                    else if (Cleave?.TryCleave() == true) PresentSukunaVoiceRpc(AttackKind.Cleave);
                     break;
                 case Technique.Special:
                     if (Gojo) Fusion?.TryToggle(aim, true);
@@ -879,6 +882,13 @@ namespace JujutsuDuel.NgoPrototype
         }
 
         [Rpc(SendTo.NotServer)]
+        private void PresentSukunaVoiceRpc(AttackKind kind, RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+            SukunaTechniqueVoice.Play(transform, kind);
+        }
+
+        [Rpc(SendTo.NotServer)]
         private void PresentAkaAimRpc(Vector3 aimPoint, bool spatialAim, RpcParams context = default)
         {
             if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
@@ -985,7 +995,14 @@ namespace JujutsuDuel.NgoPrototype
             RefreshDismantlePositions();
             heldRange.Value = SelectedHeldSpell()?.SelectedRange ?? 0f;
             if (domain != null && (domain.IsActive || domain.IsCasting))
+            {
                 domainCenter.Value = domain.Center;
+                if (domain.IsActive && !domain.HasClosedBarrier)
+                {
+                    shrinePosition.Value = domain.ShrinePosition;
+                    shrineYaw.Value = domain.ShrineYaw;
+                }
+            }
             domainActive.Value = domain != null && domain.IsActive;
             domainCasting.Value = domain != null && domain.IsCasting;
             domainProgress.Value = domain != null ? (byte)Mathf.RoundToInt(domain.CastProgress * 100f) : (byte)0;
@@ -1013,6 +1030,7 @@ namespace JujutsuDuel.NgoPrototype
                 summonPosition.Value = active.transform.position;
                 summonYaw.Value = active.transform.eulerAngles.y;
                 summonPose.Value = active.PoseHash;
+                summonPoseRevision.Value = active.PoseRevision;
                 summonWheel.Value = active.WheelAngle;
                 summonWarning.Value = active.WarnsSlam;
             }
@@ -1058,9 +1076,10 @@ namespace JujutsuDuel.NgoPrototype
             Infinity?.ShowIndicator(Defending);
             Amplification?.ShowIndicator(Defending);
             if (DomainActive && domainView == null && domain != null)
-                domainView = domain.CreatePresentation(domainCenter.Value);
+                domainView = domain.CreatePresentation(domainCenter.Value, shrinePosition.Value, shrineYaw.Value);
             if (!DomainActive && domainView != null)
             {
+                domainView.gameObject.SetActive(false);
                 Destroy(domainView.gameObject);
                 domainView = null;
                 pendingDomainSlashes.Clear();
@@ -1095,7 +1114,7 @@ namespace JujutsuDuel.NgoPrototype
             float blend = 1f - Mathf.Exp(-20f * Time.deltaTime);
             summonView.transform.SetPositionAndRotation(Vector3.Lerp(summonView.transform.position,
                 summonPosition.Value, blend), Quaternion.Slerp(summonView.transform.rotation, facing, blend));
-            summonView.Present(summonPose.Value, summonWheel.Value, summonWarning.Value);
+            summonView.Present(summonPose.Value, summonPoseRevision.Value, summonWheel.Value, summonWarning.Value);
         }
 
         private static void ReadFusion(MurasakiSpell fusion, NetworkVariable<byte> phase,

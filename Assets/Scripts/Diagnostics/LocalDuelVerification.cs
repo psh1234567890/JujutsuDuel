@@ -284,7 +284,7 @@ namespace JujutsuDuel.Diagnostics
             var wheel = mahoraga.GetComponentInChildren<MahoragaWheelLevelFollow>();
             var capsule = mahoraga.GetComponent<CharacterController>();
             CheckThat("Enlarged summon has fitted capsule and wheel placement",
-                Mathf.Abs(capsule.height - 3.2f) < 0.01f && capsule.radius > 0.8f
+                Mathf.Abs(capsule.bounds.size.y - 4f) < 0.01f && capsule.bounds.extents.x > 1.2f
                 && wheel != null && wheel.placementScale > 1.3f);
             yield return Snapshot("mahoraga-summoned");
             yield return KeyPress(Key.F);
@@ -403,7 +403,8 @@ namespace JujutsuDuel.Diagnostics
             yield return Snapshot("mahoraga-slam-warning");
             yield return new WaitUntil(() => !warning.enabled || Time.time - slamStarted > 1.35f);
             CheckThat("Slam clears its warning at the descending hands and Infinity blocks the hit",
-                !damages.Contains(64) && !warning.enabled && Mathf.Abs(Time.time - slamStarted - 35f / 30f) < 0.11f,
+                !damages.Contains(64) && !warning.enabled
+                && Mathf.Abs(Time.time - slamStarted - 35f / 30f / MahoragaCombat.AttackSpeed) < 0.11f,
                 Time.time - slamStarted);
             var mahoragaAnimator = next.GetComponentInChildren<Animator>();
             var strikeClips = mahoragaAnimator.runtimeAnimatorController.animationClips;
@@ -593,19 +594,21 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Shrine uses Dismantle on scenery without cursed energy",
                 prop != null && propSlash == AttackKind.Dismantle && prop.CurrentHealth == 6);
             field = FindAnyObjectByType<DomainField>();
-            CheckThat("Malevolent Shrine creates no wall or model collider", field != null
-                && field.GetComponentsInChildren<Collider>().Length == 0 && Mathf.Approximately(domain.Radius, 200f)
+            CheckThat("Open domain keeps its radius and has collision only on the shrine", field != null
+                && field.transform.Find("Domain surface").GetComponent<Collider>() == null
+                && field.GetComponentInChildren<MeshCollider>() != null && Mathf.Approximately(domain.Radius, 200f)
                 && Mathf.Abs(field.transform.position.y - 3.2f) < 0.3f);
             if (field == null) yield break;
             yield return SnapshotDomain("sukuna-domain", 28);
             var shrine = field.transform.Find("MalevolentShrine(Clone)")?.GetComponentInChildren<MeshRenderer>();
-            CheckThat("The enlarged shrine stands at the airborne domain center with its source textures", shrine != null
+            var roof = field.GetComponentInChildren<BoxCollider>();
+            CheckThat("Airborne Sukuna casts with the shrine roof underfoot", shrine != null && roof != null
                 && shrine.GetComponent<MeshFilter>().sharedMesh != null
                 && shrine.sharedMaterial.GetTexture("_BaseMap") != null
                 && shrine.sharedMaterial.GetTexture("_BumpMap") != null
                 && shrine.sharedMaterial.GetTexture("_EmissionMap") != null
                 && Vector3.ProjectOnPlane(shrine.bounds.center - field.transform.position, Vector3.up).magnitude < 0.04f
-                && Mathf.Abs(shrine.bounds.min.y - field.transform.position.y) < 0.04f
+                && Mathf.Abs(roof.bounds.max.y - field.transform.position.y) < 0.04f
                 && Mathf.Abs(shrine.bounds.size.y - 7.5f) < 0.04f);
             if (shrine == null) yield break;
             Vector3 shrineCenter = shrine.bounds.center;
