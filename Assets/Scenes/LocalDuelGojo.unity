@@ -3097,7 +3097,7 @@ MonoBehaviour:
   fifthStrikeContact: 0.425
   jabContact: 0.516129
   straightContact: 0.42307693
-  followupGrace: 0.2
+  followupGrace: 0.3
 --- !u!114 &255463448
 MonoBehaviour:
   m_ObjectHideFlags: 0

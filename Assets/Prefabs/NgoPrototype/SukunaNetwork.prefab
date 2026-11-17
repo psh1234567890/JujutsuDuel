@@ -4428,7 +4428,7 @@ MonoBehaviour:
   straightRecoveryMultiplier: 1.25
   jabContact: 0.5483871
   straightContact: 0.42307693
-  followupGrace: 0.2
+  followupGrace: 0.3
 --- !u!114 &1845543781964392462
 MonoBehaviour:
   m_ObjectHideFlags: 0

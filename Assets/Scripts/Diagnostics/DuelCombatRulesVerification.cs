@@ -291,7 +291,7 @@ namespace JujutsuDuel.Diagnostics
         {
             var punch = combo.Punch;
             int[] firstFrames = { 5, 3, 8, 8, 4, 11 };
-            int[] removedEndFrames = { 5, 4, 20, 20, 6, 10 };
+            int[] removedEndFrames = { 5, 4, 25, 25, 6, 10 };
             for (int stage = 0; stage < clipNames.Length; stage++)
             {
                 int expectedStage = stage;
@@ -312,7 +312,7 @@ namespace JujutsuDuel.Diagnostics
                     && Mathf.Abs(combo.SourceTime - Mathf.Min(end, start + punch.AttackElapsed * 1.5f)) < .001f);
                 if (stage == clipNames.Length - 1) break;
                 yield return new WaitUntil(() => !punch.IsAttacking
-                    || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= 0.16f);
+                    || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= 0.27f);
                 Check("queues the next strike after " + clip.name, combo.RequestPunch());
             }
             yield return new WaitUntil(() => !punch.IsAttacking);

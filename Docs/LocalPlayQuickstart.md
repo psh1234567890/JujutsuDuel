@@ -33,8 +33,8 @@
 
 로컬과 Unity NGO LAN에 같은 1.5km × 1.5km 도심을 배치했다. 중앙 교차로와 광장에서 출발한다. 상가와 고층 건물 780채의 충돌은 파괴 상태에 맞춰 바뀌고, 3인칭 카메라는 건물 벽에 가까워지면 당겨진다.
 
-- 로컬은 `Build/GroundDashHover-20261117/Local/JujutsuDuel.exe`를 실행하거나 Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
-- LAN은 `Build/GroundDashHover-20261117/Ngo/JujutsuDuelNGO.exe`를 실행한다. 호스트와 참가자는 같은 프로토콜 29 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
+- 로컬은 `Build/ComboTempo-20261117/Local/JujutsuDuel.exe`를 실행하거나 Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
+- LAN은 `Build/ComboTempo-20261117/Ngo/JujutsuDuelNGO.exe`를 실행한다. 호스트와 참가자는 같은 프로토콜 29 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
 - 건물과 도로에 Kenney의 CC0 에셋을 사용했다. 원본 라이선스는 `Assets/Art/Environment/CityArena` 아래에 있다. [상업 건물](https://kenney.nl/assets/city-kit-commercial) · [도로](https://opengameart.org/content/city-kit-roads)
 
 ## 고죠 술식 영창
@@ -47,7 +47,7 @@
 
 ## 2026-11-16 · 6타 콤보 속도
 
-고죠·스쿠나의 콤보는 원본 타격 자세를 유지하고 앞뒤 프레임을 줄여 1.5배속으로 재생한다. 양쪽 돌려차기의 명중 뒤 후딜은 약 0.60초다. 타격 판정과 흑섬의 기준 시점도 짧아진 준비 구간에 맞춘다. 로컬 AI는 동일한 속도로 잽을 쓴다.
+고죠·스쿠나의 콤보는 원본 타격 자세를 유지하고 앞뒤 프레임을 줄여 1.5배속으로 재생한다. 공격 종료 0.30초 전부터 다음 공격을 예약할 수 있고, 공격이 끝난 뒤 0.30초 안에 눌러도 콤보가 이어진다. 양쪽 돌려차기의 후딜은 약 0.49초다. 타격 판정과 흑섬의 기준 시점도 짧아진 준비 구간에 맞춘다. 로컬 AI는 동일한 속도로 잽을 쓴다.
 
 ## 2026-11-15 · 스쿠나 V22
 
