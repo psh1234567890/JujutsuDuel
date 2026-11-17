@@ -13,6 +13,15 @@ namespace JujutsuDuel.Prototype
             internal float Duration;
             internal Vector3[,] Positions;
             internal Quaternion[,] Rotations;
+
+            internal void LocateFrame(float time, out int first, out int next, out float fraction)
+            {
+                int lastFrame = Rotations.GetLength(0) - 1;
+                float frame = Mathf.Clamp01(time / Duration) * lastFrame;
+                first = Mathf.FloorToInt(frame);
+                next = Mathf.Min(first + 1, lastFrame);
+                fraction = frame - first;
+            }
         }
 
         private sealed class RigPoses
@@ -87,11 +96,7 @@ namespace JujutsuDuel.Prototype
         {
             if (weight <= 0f || clip == null || !clips.TryGetValue(clip.name, out Clip source)) return;
 
-            int lastFrame = source.Rotations.GetLength(0) - 1;
-            float frame = Mathf.Clamp01(time / source.Duration) * lastFrame;
-            int first = Mathf.FloorToInt(frame);
-            int next = Mathf.Min(first + 1, lastFrame);
-            float fraction = frame - first;
+            source.LocateFrame(time, out int first, out int next, out float fraction);
             for (int index = 0; index < bones.Length; index++)
             {
                 Transform bone = bones[index];
@@ -100,6 +105,33 @@ namespace JujutsuDuel.Prototype
                 bone.SetLocalPositionAndRotation(Vector3.Lerp(bone.localPosition, position, weight),
                     Quaternion.Slerp(bone.localRotation, rotation, weight));
             }
+        }
+
+        internal bool TrySampleFoot(AnimationClip clip, float time, Transform ankle, Transform toes,
+            out Vector3 heel, out Vector3 tip)
+        {
+            heel = tip = default;
+            if (clip == null || ankle == null || !clips.TryGetValue(clip.name, out Clip source)) return false;
+            source.LocateFrame(time, out int first, out int next, out float fraction);
+            heel = SamplePosition(ankle, source, first, next, fraction);
+            tip = toes != null ? SamplePosition(toes, source, first, next, fraction) : heel;
+            return true;
+        }
+
+        private Vector3 SamplePosition(Transform bone, Clip source, int first, int next, float fraction)
+        {
+            // Rebuild the sampled chain without changing the live animator or its clock.
+            Vector3 point = Vector3.zero;
+            while (bone != null)
+            {
+                int index = Array.IndexOf(bones, bone);
+                if (index < 0) return bone.TransformPoint(point);
+                var position = Vector3.Lerp(source.Positions[first, index], source.Positions[next, index], fraction);
+                var rotation = Quaternion.Slerp(source.Rotations[first, index], source.Rotations[next, index], fraction);
+                point = position + rotation * Vector3.Scale(bone.localScale, point);
+                bone = bone.parent;
+            }
+            return point;
         }
 
         private static RigPoses Load(byte[] bytes)

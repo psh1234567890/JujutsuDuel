@@ -28,6 +28,8 @@ namespace JujutsuDuel.Prototype
         private Health playerHealth;
         private Camera viewCamera;
         private PlayerInputReader playerInput;
+        private BlackFlashPunch blackFlash;
+        private HeldSpell aka;
         private SkinnedMeshRenderer[] bodyRenderers;
         private bool[] previousBodyVisibility;
         private Vector3 currentFocus;
@@ -53,6 +55,12 @@ namespace JujutsuDuel.Prototype
                 viewCamera = GetComponent<Camera>();
                 playerInput = target.GetComponent<PlayerInputReader>();
                 playerHealth = target.GetComponent<Health>();
+                if (UsesRearFollow)
+                {
+                    blackFlash = target.GetComponent<BlackFlashPunch>();
+                    foreach (var spell in target.GetComponents<HeldSpell>())
+                        if (spell.Kind == AttackKind.Aka) aka = spell;
+                }
                 if (playerInput != null && playerInput.SpatialAimView == viewCamera && viewCamera != null)
                 {
                     var capsule = target.GetComponent<CharacterController>();
@@ -274,6 +282,14 @@ namespace JujutsuDuel.Prototype
         private void OnApplicationFocus(bool focused)
         {
             if (!focused) ReleaseCursor();
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || viewCamera == null || !UsesRearFollow
+                || playerHealth == null || playerHealth.IsDefeated || playerHealth.IsDamageStopped
+                || PracticeSessionControls.BlocksInput(this)) return;
+            CombatAimCue.Draw(viewCamera, blackFlash != null && blackFlash.FocusWindow, aka?.AkaStatus ?? AkaAimStatus.None);
         }
 
         private void OnDisable()

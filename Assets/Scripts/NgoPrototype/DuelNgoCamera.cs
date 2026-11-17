@@ -182,6 +182,7 @@ namespace JujutsuDuel.NgoPrototype
             center.y = Screen.height - center.y;
             GUI.DrawTexture(new Rect(center.x - 6f, center.y - 1f, 12f, 2f), Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(center.x - 1f, center.y - 6f, 2f, 12f), Texture2D.whiteTexture);
+            CombatAimCue.Draw(view, owner.FocusWindow, owner.AkaStatus);
         }
     }
 }

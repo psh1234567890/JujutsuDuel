@@ -74,6 +74,7 @@ namespace JujutsuDuel.Prototype
             }
         }
         public AnimationClip CurrentClip => Stage >= 0 && activeClip != null ? activeClip : Stage == 1 ? straight : jab;
+        internal float ImpactSourceTime => activeSourceWindow.y;
         internal bool SixHitEnabled => DuelClip(2) != null && DuelClip(3) != null && DuelClip(4) != null && empoweredPunch != null;
         private int LastStage => SixHitEnabled ? DuelStrikeDamage.Length - 1 : 1;
         private bool CanAct => isActiveAndEnabled && punch != null && punch.isActiveAndEnabled

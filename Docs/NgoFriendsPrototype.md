@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 30 combat cues
+
+- The host publishes Aka readiness and aim status. The aiming cue and Black Flash prompt share the local HUD presentation. Both peers use the Windows builds under `Build/CombatCues-20261117/Ngo`.
+
 ### Protocol 29 ground dash animation
 
 - The host synchronizes accepted dash state so both players see the hover pose during ground dashes. Host and joining players use the Windows builds under `Build/GroundDashHover-20261117/Ngo`.

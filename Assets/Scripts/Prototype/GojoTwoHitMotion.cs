@@ -102,6 +102,16 @@ namespace JujutsuDuel.Prototype
         internal bool NetworkDashActive { get; set; }
         internal float AerialPoseWeight { get; private set; }
 
+        internal bool TrySampleKickContact(out Vector3 heel, out Vector3 toe)
+        {
+            heel = toe = default;
+            if (!isActiveAndEnabled || mixamoMotion == null || !combo.useOriginalStrikePlayback
+                || combo.Stage is not (2 or 3)) return false;
+            bool left = combo.Stage == 2;
+            return mixamoMotion.TrySampleFoot(combo.CurrentClip, combo.ImpactSourceTime, left ? leftFoot : rightFoot,
+                left ? leftToes : rightToes, out heel, out toe);
+        }
+
         public bool GraphReady => graph.IsValid();
         public float SourceTime { get; private set; }
         public float AttackBlendWeight => attackWeight;

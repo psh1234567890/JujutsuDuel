@@ -92,7 +92,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 29;
+            manager.NetworkConfig.ProtocolVersion = 30;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -620,7 +620,6 @@ namespace JujutsuDuel.NgoPrototype
                     if (localFighter.BurnoutSeconds > 0) GUILayout.Label($"술식 소진 {localFighter.BurnoutSeconds}초");
                     if (round == DuelNgoFighter.RoundState.Active)
                         GUILayout.Label($"반전술식 {localFighter.HealingOutput}% · 뇌 수복 {localFighter.BrainRepairs}/3");
-                    if (localFighter.FocusWindow) GUILayout.Label("흑섬 · 지금 우클릭");
                     if (localFighter.HeldRange > 0f) GUILayout.Label($"Ao / Aka range: {localFighter.HeldRange:0} m");
                 }
                 // All peers should see the same authoritative health and energy,

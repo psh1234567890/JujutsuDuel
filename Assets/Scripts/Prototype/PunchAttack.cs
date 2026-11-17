@@ -25,7 +25,8 @@ namespace JujutsuDuel.Prototype
         private float startedAt;
         private bool hitResolved;
         private float activeWindup, activeRecovery;
-        private Vector3 activeHitCenter;
+        private bool activeKick;
+        private const float KickFootRadius = .20f;
         private AttackContext attack;
         private BlackFlashPunch blackFlash;
         private Renderer fistRenderer;
@@ -100,7 +101,7 @@ namespace JujutsuDuel.Prototype
             LastAttackCompleted = false;
             activeWindup = preparation;
             activeRecovery = returnTime;
-            activeHitCenter = hitCenter + (kick ? Vector3.forward * 0.30f : Vector3.zero);
+            activeKick = kick;
             attack = AttackContext.Create(transform,
                 empowered ? AttackKind.EmpoweredPunch : AttackKind.BasicPunch,
                 strikeDamage, transform.forward);
@@ -161,9 +162,7 @@ namespace JujutsuDuel.Prototype
             attack = attack.WithDirection(transform.forward);
             if (blackFlash != null) attack = blackFlash.EnhanceImpact(attack);
             Vector3 origin = transform.position + Vector3.up * hitCenter.y;
-            Vector3 center = transform.TransformPoint(activeHitCenter);
-            Collider[] colliders = Physics.OverlapSphere(center, hitRadius,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Collider[] colliders = FindHitColliders();
             struckTargets.Clear();
             bool applied = false;
 
@@ -199,6 +198,18 @@ namespace JujutsuDuel.Prototype
                 if (blackFlash != null) blackFlash.ConfirmImpact(result);
             }
             if (applied) ImpactApplied?.Invoke(attack.Kind);
+        }
+
+        private Collider[] FindHitColliders()
+        {
+            if (activeKick)
+                foreach (var motion in GetComponentsInChildren<GojoTwoHitMotion>())
+                    if (motion.TrySampleKickContact(out Vector3 heel, out Vector3 toe))
+                        return Physics.OverlapCapsule(heel, toe, KickFootRadius,
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+            Vector3 center = transform.TransformPoint(hitCenter + (activeKick ? Vector3.forward * .30f : Vector3.zero));
+            return Physics.OverlapSphere(center, hitRadius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         }
 
         private void OnDisable()

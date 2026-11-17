@@ -102,6 +102,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<int> blackFlashCount = new NetworkVariable<int>();
         private readonly NetworkVariable<float> heldRange = new NetworkVariable<float>();
         private readonly NetworkVariable<bool> dashActive = new NetworkVariable<bool>();
+        private readonly NetworkVariable<AkaAimStatus> akaStatus = new NetworkVariable<AkaAimStatus>();
         private NetworkList<Vector3> dismantlePositions;
 
         private Vector3 serverMove;
@@ -170,15 +171,16 @@ namespace JujutsuDuel.NgoPrototype
         internal string BorrowedWheelStatus => borrowedWheelStatus.Value.ToString();
         internal int BlackFlashCount => blackFlashCount.Value;
         internal float HeldRange => heldRange.Value;
+        internal AkaAimStatus AkaStatus => akaStatus.Value;
         internal bool HasMovementPrediction => movementPrediction != null;
         internal Vector3 PresentationPosition => movementPrediction != null ? movementPrediction.Position : transform.position;
         internal bool FocusWindow
         {
             get
             {
-                if (punchContact.Value <= 0 || blackFlash == null) return false;
-                double now = IsServer ? NetworkManager.ServerTime.Time :
-                    NetworkManager.LocalTime.Time - NetworkManager.NetworkTimeSystem.LocalBufferSec;
+                if (punchContact.Value <= 0 || Locked || blackFlash == null) return false;
+                if (IsServer) return blackFlash.FocusWindow;
+                double now = NetworkManager.LocalTime.Time - NetworkManager.NetworkTimeSystem.LocalBufferSec;
                 double untilContact = punchContact.Value - now;
                 return untilContact >= 0 && untilContact <= focusWindowSeconds.Value;
             }
@@ -720,13 +722,14 @@ namespace JujutsuDuel.NgoPrototype
                 Punch.ImpactGrace = OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId ? 0f :
                     Mathf.Min(MaxFocusTransit, NetworkManager.NetworkConfig.NetworkTransport
                         .GetCurrentRtt(OwnerClientId) * .0005f);
-                punchContact.Value = NetworkManager.ServerTime.Time + Punch.WindupDuration - Punch.AttackElapsed;
+                double startedAt = NetworkManager.ServerTime.Time - Punch.AttackElapsed;
+                punchContact.Value = blackFlash?.CanPromptFocus == true ? startedAt + Punch.WindupDuration : 0;
                 focusWindowSeconds.Value = blackFlash != null ? blackFlash.WindowSeconds : 0.07f;
                 PresentPunchRpc(combo != null ? combo.Stage : -1, Punch.IsEmpowered,
                     combo != null && combo.UsesEmpoweredClip, combo != null && combo.UsesHookClip,
-                    punchContact.Value - Punch.WindupDuration, Punch.WindupDuration, Punch.RecoveryDuration);
+                    startedAt, Punch.WindupDuration, Punch.RecoveryDuration);
             }
-            else if ((!active || Punch.HasResolvedImpact) && punchContact.Value != 0)
+            else if ((!active || blackFlash?.CanPromptFocus != true) && punchContact.Value != 0)
                 punchContact.Value = 0;
             punchWasActive = active;
             lastComboStrike = strike;
@@ -977,6 +980,7 @@ namespace JujutsuDuel.NgoPrototype
 
             ReadOrb(Ao, AoPhase, AoPosition);
             ReadOrb(Aka, AkaPhase, AkaPosition);
+            akaStatus.Value = Aka?.AkaStatus ?? AkaAimStatus.None;
             ReadFusion(Fusion, PurplePhase, PurplePosition);
             RefreshDismantlePositions();
             heldRange.Value = SelectedHeldSpell()?.SelectedRange ?? 0f;

@@ -24,6 +24,9 @@ namespace JujutsuDuel.Prototype
         public float WindowSeconds => timingWindow * (currentTimingBonus ? 1.3f : 1f);
         public int FocusCost => focusCost;
         public float DamageMultiplier => damageMultiplier;
+        internal bool CanPromptFocus => isActiveAndEnabled && punch != null && punch.IsAttacking
+            && !punch.HasResolvedImpact && !Attempted && energy != null && energy.CurrentEnergy >= focusCost;
+        internal bool FocusWindow => CanPromptFocus && Mathf.Abs(punch.WindupDuration - punch.AttackElapsed) <= WindowSeconds;
         public event Action<DamageResult> Landed;
 
         private void Awake()

@@ -35,6 +35,9 @@ namespace JujutsuDuel.Prototype
         internal bool ReleasePending => releasesAt > 0d;
         internal bool ReadyToRelease => State == SpellState.Holding && !ReleasePending
             && (Chant == null || Chant.CanRelease(Kind));
+        internal AkaAimStatus AkaStatus => Kind != AttackKind.Aka || State != SpellState.Holding
+            || DuelTechniqueRecovery.BlocksInnate(this) ? AkaAimStatus.None
+            : ReleasePending ? AkaAimStatus.Aiming : ReadyToRelease ? AkaAimStatus.Ready : AkaAimStatus.Chanting;
 
         internal void SetDuelCost()
         {
