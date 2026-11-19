@@ -13,7 +13,7 @@ namespace JujutsuDuel.Prototype
         private enum Bone
         {
             Hips, Spine, Neck, LeftUpLeg, LeftLeg, LeftFoot, RightUpLeg, RightLeg, RightFoot,
-            LeftArm, LeftForeArm, RightArm, RightForeArm
+            LeftArm, LeftForeArm, LeftHand, RightArm, RightForeArm, RightHand
         }
 
         private Transform[] bones;
@@ -93,30 +93,41 @@ namespace JujutsuDuel.Prototype
         private void ApplyFlight(float weight)
         {
             float speed = new Vector2(localVelocity.x, localVelocity.z).magnitude;
-            float drive = Mathf.SmoothStep(0f, 1f, speed / 16f);
+            float drive = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2f, 15f, speed));
             float rising = Mathf.Clamp01(localVelocity.y / 18f);
             float dropping = Mathf.Clamp01(-localVelocity.y / 12f);
             float breath = Mathf.Sin(Time.time * 5.6f) * (1f - .5f * drive);
-            float lean = 4f + 16f * drive + 4f * rising - 10f * dropping;
+            float hipLean = 35f * drive;
+            float spineLean = Mathf.Lerp(4f + 4f * rising - 10f * dropping,
+                39f - 20f * rising + 11f * dropping, drive);
 
             var hips = Joint(Bone.Hips);
             hips.position += transform.up * (.024f * breath * weight);
-            Rotate(Bone.Hips, 3f * drive, bank * .52f, weight);
-            Rotate(Bone.Spine, lean + breath * 1.7f, bank * .48f, weight);
-            Rotate(Bone.Neck, -lean * .45f, -bank * .26f, weight);
+            Rotate(Bone.Hips, hipLean, bank * .52f, weight);
+            Rotate(Bone.Spine, spineLean + breath * 1.7f, bank * .48f, weight);
+            Rotate(Bone.Neck, -(hipLean + spineLean) * Mathf.Lerp(.45f, .18f, drive), -bank * .26f, weight);
 
-            // A leading knee tucks into the rush. Both legs extend on descent.
-            Rotate(Bone.LeftUpLeg, -13f - 27f * drive - 9f * rising + 19f * dropping, -2f, weight);
-            Rotate(Bone.LeftLeg, 25f + 35f * drive + 10f * rising - 31f * dropping + breath * 2f, 0f, weight);
-            Rotate(Bone.LeftFoot, -13f - 9f * drive + 10f * dropping, 0f, weight);
-            Rotate(Bone.RightUpLeg, 4f - 9f * drive - 9f * rising + 9f * dropping, 3f, weight);
-            Rotate(Bone.RightLeg, 16f + 17f * drive + 7f * rising - 19f * dropping - breath * 2f, 0f, weight);
-            Rotate(Bone.RightFoot, -8f - 10f * drive + 8f * dropping, 0f, weight);
+            // The legs trail during a rush, with the right knee tucked higher.
+            Rotate(Bone.LeftUpLeg, Mathf.Lerp(-13f - 9f * rising + 19f * dropping, 17f, drive), -2f, weight);
+            Rotate(Bone.LeftLeg, Mathf.Lerp(25f + 10f * rising - 31f * dropping, 21f, drive) + breath * 2f, 0f, weight);
+            Rotate(Bone.LeftFoot, Mathf.Lerp(-13f + 10f * dropping, -12f, drive), 0f, weight);
+            Rotate(Bone.RightUpLeg, Mathf.Lerp(4f - 9f * rising + 9f * dropping, 28f, drive), 3f, weight);
+            Rotate(Bone.RightLeg, Mathf.Lerp(16f + 7f * rising - 19f * dropping, 45f, drive) - breath * 2f, 0f, weight);
+            Rotate(Bone.RightFoot, Mathf.Lerp(-8f + 8f * dropping, -16f, drive), 0f, weight);
 
-            Rotate(Bone.LeftArm, -4f - 13f * drive + 9f * dropping, -4f, weight);
-            Rotate(Bone.RightArm, 6f - 11f * drive + 5f * dropping, 5f, weight);
-            Rotate(Bone.LeftForeArm, 5f + 12f * drive, 0f, weight);
-            Rotate(Bone.RightForeArm, 6f + 12f * drive, 0f, weight);
+            Rotate(Bone.LeftArm, -4f + 9f * dropping, -4f, weight);
+            Rotate(Bone.RightArm, 6f + 5f * dropping, 5f, weight);
+            Rotate(Bone.LeftForeArm, 5f, 0f, weight);
+            Rotate(Bone.RightForeArm, 6f, 0f, weight);
+
+            float spread = drive * weight;
+            if (spread <= 0f) return;
+
+            Quaternion armFrame = transform.rotation * Quaternion.AngleAxis(bank, Vector3.forward);
+            ReachSideways(Bone.LeftArm, Bone.LeftForeArm, armFrame * new Vector3(-1f, -.12f, -.3f), spread);
+            ReachSideways(Bone.LeftForeArm, Bone.LeftHand, armFrame * new Vector3(-1f, -.32f, .05f), spread);
+            ReachSideways(Bone.RightArm, Bone.RightForeArm, armFrame * new Vector3(1f, .06f, -.07f), spread);
+            ReachSideways(Bone.RightForeArm, Bone.RightHand, armFrame * new Vector3(1f, -.12f, .03f), spread);
         }
 
         private void ApplyLanding(float weight)
@@ -147,6 +158,13 @@ namespace JujutsuDuel.Prototype
         }
 
         private Transform Joint(Bone bone) => bones[(int)bone];
+
+        private void ReachSideways(Bone bone, Bone end, Vector3 direction, float weight)
+        {
+            Transform joint = Joint(bone);
+            Quaternion turn = Quaternion.FromToRotation(Joint(end).position - joint.position, direction);
+            joint.rotation = Quaternion.Slerp(Quaternion.identity, turn, weight) * joint.rotation;
+        }
 
         private void Rotate(Bone bone, float pitch, float roll, float weight)
         {
