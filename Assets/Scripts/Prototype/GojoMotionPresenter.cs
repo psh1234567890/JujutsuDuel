@@ -64,7 +64,7 @@ namespace JujutsuDuel.Prototype
             {
                 gojoSeal = GojoV10DomainPose.Bind(animator.transform);
                 simple = actor.GetComponent<SimpleDomain>();
-                if (simple != null) simplePose = new SimpleDomainPose(actor, animator);
+                if (simple != null) simplePose = new SimpleDomainPose(actor, animator, simple.PoseSettings);
             }
             else sukunaSeal = SukunaEnmatenPose.Bind(actor, animator);
             leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);

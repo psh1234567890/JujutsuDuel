@@ -64,9 +64,11 @@ namespace JujutsuDuel.Prototype
             SetFinger(fingers[2], 2, new Vector3(8, 16, 24), new Vector3(1, 1, 1), open);
             SetFinger(fingers[3], 3, new Vector3(11, 21, 32), new Vector3(-8, -7, -5), open);
             SetFinger(fingers[4], 4, new Vector3(15, 27, 40), new Vector3(-17, -13, -10), open);
-            SetFinger(fingers[0], 0, new Vector3(22, 36, 49), new Vector3(19, 10, 4), seal);
+            Vector3 sealThumb = right ? new Vector3(31, 55, 75) : new Vector3(19, 38, 56);
+            Vector3 sealCurl = right ? new Vector3(67, 154, 213) : new Vector3(26, 59, 90);
+            SetFinger(fingers[0], 0, sealThumb, new Vector3(22, 10, -8), seal);
             for (int finger = 1; finger < fingers.Length; finger++)
-                SetFinger(fingers[finger], finger, new Vector3(2, 5, 9), Vector3.zero, seal);
+                SetFinger(fingers[finger], finger, sealCurl, Vector3.zero, seal);
 
             void SetFinger(Transform[] chain, int finger, Vector3 flexion, Vector3 spread, Quaternion[] pose)
             {

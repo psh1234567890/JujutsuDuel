@@ -225,7 +225,7 @@ namespace JujutsuDuel.Prototype
                 akaReleaseOffset = new Vector3(.19f, .08f, .51f);
             }
             simple = actor.GetComponent<SimpleDomain>();
-            if (simple != null) simplePose = new SimpleDomainPose(actor, animator);
+            if (simple != null) simplePose = new SimpleDomainPose(actor, animator, simple.PoseSettings);
             UpdateSockets();
             HideAim();
             var middle = animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);

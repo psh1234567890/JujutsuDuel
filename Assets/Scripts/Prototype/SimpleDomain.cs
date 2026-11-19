@@ -18,6 +18,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.1f)] private float duration = 8f;
         [SerializeField, Min(1f)] private float domainPressure = 4f;
         [SerializeField, Min(0f)] private float cooldown = 1f;
+        [SerializeField] private SimpleDomainPoseSettings activationPose = new SimpleDomainPoseSettings();
 
         private Health health;
         private CursedEnergy energy;
@@ -30,6 +31,7 @@ namespace JujutsuDuel.Prototype
         public bool IsActive => field != null && CanAct();
         public float Remaining => IsActive ? remaining : 0f;
         internal byte Integrity => IsActive ? (byte)Mathf.CeilToInt(remaining / duration * 100f) : (byte)0;
+        internal SimpleDomainPoseSettings PoseSettings => activationPose;
         internal bool UnderPressure { get; private set; }
         internal float ActivationPoseWeight
         {
