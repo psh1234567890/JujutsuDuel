@@ -10,6 +10,7 @@ namespace JujutsuDuel.Prototype
     {
         private const float ReplanSeconds = .25f;
         private const float WaypointTolerance = .18f;
+        private const float FlightClearance = .55f;
         private static GroundGrid city;
         private static Scene loadedScene;
         private static int loadedVersion;
@@ -81,11 +82,58 @@ namespace JujutsuDuel.Prototype
             return Vector3.zero;
         }
 
-        internal bool CanPass(Vector3 from, Vector3 to)
+        internal bool TryFlightDetour(Vector3 target, out Vector3 waypoint)
+        {
+            Vector3 from = body.transform.position;
+            waypoint = target;
+            if (!Sweep(from, target, out RaycastHit obstruction)) return false;
+
+            Bounds bounds = obstruction.collider.bounds;
+            Vector3 scale = body.transform.lossyScale;
+            float margin = body.radius * Mathf.Max(scale.x, scale.z) + FlightClearance;
+            float edge = CityArena.HalfSize - margin;
+            float bestDistance = float.PositiveInfinity;
+            ConsiderFlightLane(from, target, 1, bounds.max.y + FlightClearance, CityArena.FlightCeiling,
+                ref bestDistance, ref waypoint);
+            ConsiderFlightLane(from, target, 0, bounds.min.x - margin, edge, ref bestDistance, ref waypoint);
+            ConsiderFlightLane(from, target, 0, bounds.max.x + margin, edge, ref bestDistance, ref waypoint);
+            ConsiderFlightLane(from, target, 2, bounds.min.z - margin, edge, ref bestDistance, ref waypoint);
+            ConsiderFlightLane(from, target, 2, bounds.max.z + margin, edge, ref bestDistance, ref waypoint);
+            if (float.IsPositiveInfinity(bestDistance))
+            {
+                // The horizontal city route can pass more than one obstruction.
+                const float lookAhead = 2.5f;
+                waypoint = from + Direction(target, 0f, lookAhead, out _) * lookAhead;
+            }
+            return true;
+        }
+
+        private void ConsiderFlightLane(Vector3 from, Vector3 target, int axis, float lane, float limit,
+            ref float bestDistance, ref Vector3 waypoint)
+        {
+            if (Mathf.Abs(lane) > limit) return;
+            Vector3 entry = from, exit = target;
+            entry[axis] = exit[axis] = lane;
+            float distanceToEntry = Vector3.Distance(from, entry);
+            float distance = distanceToEntry + Vector3.Distance(entry, exit) + Vector3.Distance(exit, target);
+            if (distance >= bestDistance || !CanPass(from, entry) || !CanPass(entry, exit) || !CanPass(exit, target))
+                return;
+
+            bestDistance = distance;
+            waypoint = distanceToEntry <= WaypointTolerance && CanPass(from, exit) ? exit : entry;
+        }
+
+        internal bool CanPass(Vector3 from, Vector3 to) => !Sweep(from, to, out _);
+
+        private bool Sweep(Vector3 from, Vector3 to, out RaycastHit hit)
         {
             Vector3 delta = to - from;
             float length = delta.magnitude;
-            if (length < .001f) return true;
+            if (length < .001f)
+            {
+                hit = default;
+                return false;
+            }
 
             Vector3 scale = body.transform.lossyScale;
             float lateralScale = Mathf.Max(scale.x, scale.z);
@@ -93,8 +141,8 @@ namespace JujutsuDuel.Prototype
             float halfSegment = Mathf.Max(0f, body.height * scale.y / 2f - body.radius * lateralScale);
             Vector3 center = from + body.transform.rotation * Vector3.Scale(body.center, scale);
             Vector3 ends = Vector3.up * halfSegment;
-            return !Physics.CapsuleCast(center - ends, center + ends, radius, delta / length, length,
-                CityArena.GeometryMask, QueryTriggerInteraction.Ignore);
+            return Physics.CapsuleCast(center - ends, center + ends, radius, delta / length,
+                out hit, length, CityArena.GeometryMask, QueryTriggerInteraction.Ignore);
         }
 
         private static Vector3 Advance(Vector3 delta, float stopDistance, float stepDistance)

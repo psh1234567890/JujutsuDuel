@@ -246,13 +246,19 @@ namespace JujutsuDuel.Prototype
         {
             float dt = Time.deltaTime;
             float distance = offset.magnitude;
-            if (offset.sqrMagnitude > .04f) transform.rotation = Quaternion.LookRotation(offset);
             bool targetInAir = PlayerMotor.IsAboveSurface(target.transform.position);
             bool closeSwing = pendingDamage > 0 ? currentPose == Left : NextStrike == 2;
-            float stopDistance = (closeSwing ? 1.55f : 1.85f) * BodyScale;
-            Vector3 toward = distance > .05f ? offset / distance : transform.forward;
-            Vector3 desired = Vector3.ClampMagnitude(toward * ((distance - stopDistance) * 7f), MoveSpeed);
-            desired.y = Mathf.Clamp((height - (targetInAir ? 0f : .16f)) * 8f, -DescendSpeed, AscendSpeed);
+            bool detouring = pursuit.TryFlightDetour(target.transform.position, out Vector3 waypoint);
+            Vector3 course = waypoint - transform.position;
+            float climb = course.y - (!detouring && !targetInAir ? .16f : 0f);
+            course.y = 0f;
+            Vector3 facing = detouring && pendingDamage == 0 ? course : offset;
+            if (facing.sqrMagnitude > .04f) transform.rotation = Quaternion.LookRotation(facing);
+            float stopDistance = detouring ? 0f : (closeSwing ? 1.55f : 1.85f) * BodyScale;
+            float remaining = course.magnitude;
+            Vector3 heading = remaining > .05f ? course / remaining : detouring ? Vector3.zero : transform.forward;
+            Vector3 desired = Vector3.ClampMagnitude(heading * ((remaining - stopDistance) * 7f), MoveSpeed);
+            desired.y = Mathf.Clamp(climb * 8f, -DescendSpeed, AscendSpeed);
             airVelocity = Vector3.MoveTowards(airVelocity, desired, AirAcceleration * dt);
             Vector3 displacement = airVelocity * dt;
             displacement.y = Mathf.Min(displacement.y, Mathf.Max(0f, CityArena.FlightCeiling - transform.position.y));
