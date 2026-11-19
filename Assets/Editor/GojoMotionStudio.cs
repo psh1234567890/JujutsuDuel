@@ -11,7 +11,7 @@ namespace JujutsuDuel.EditorTools
     internal static class GojoMotionStudio
     {
         private const string ScenePath = "Assets/Scenes/GojoMotionStudio.unity";
-        private const string GojoFolder = "Assets/Art/Characters/GojoV10/";
+        internal const string GojoFolder = "Assets/Art/Characters/GojoV10/";
         private const string RigName = "Gojo Motion Rig";
         private static readonly Color JointColor = new Color(.31f, .84f, 1f);
         private static readonly Color FingerColor = new Color(.72f, .69f, 1f);
@@ -19,8 +19,8 @@ namespace JujutsuDuel.EditorTools
 
         static GojoMotionStudio() => SceneView.duringSceneGui += DrawStudio;
 
-        [MenuItem("Tools/JujutsuDuel/Gojo/Motion Studio", priority = 18)]
-        internal static void Open()
+        [MenuItem("Tools/JujutsuDuel/Gojo/Motion Studio (Scene View)", priority = 19)]
+        private static void OpenSceneView()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             if (SceneManager.GetActiveScene().path != ScenePath)
@@ -120,7 +120,7 @@ namespace JujutsuDuel.EditorTools
             Handles.zTest = previousDepth;
 
             Handles.BeginGUI();
-            GUILayout.BeginArea(new Rect(54f, 28f, 246f, 98f), EditorStyles.helpBox);
+            GUILayout.BeginArea(new Rect(54f, 28f, 246f, 121f), EditorStyles.helpBox);
             GUILayout.Label("고죠 모션 제작", EditorStyles.boldLabel);
             GUILayout.Label(selectedName ?? "관절점을 눌러 회전할 관절 선택", EditorStyles.miniLabel);
             using (new EditorGUILayout.HorizontalScope())
@@ -128,6 +128,7 @@ namespace JujutsuDuel.EditorTools
                 if (GUILayout.Button("기본 자세")) ResetStandingPose(rig);
                 if (GUILayout.Button("포즈 클립 저장")) SavePose(rig);
             }
+            if (GUILayout.Button("슬라이더 편집 창 열기")) GojoMotionStudioWindow.Open();
             if (GUILayout.Button("애니메이션 창 열기"))
             {
                 Selection.activeGameObject = rig.gameObject;
@@ -137,7 +138,7 @@ namespace JujutsuDuel.EditorTools
             Handles.EndGUI();
         }
 
-        private static Animator FindRig()
+        internal static Animator FindRig()
         {
             var scene = SceneManager.GetActiveScene();
             if (scene.path != ScenePath) return null;
@@ -162,7 +163,7 @@ namespace JujutsuDuel.EditorTools
             EditorSceneManager.MarkSceneDirty(rig.gameObject.scene);
         }
 
-        private static void ApplyStandingPose(Animator rig)
+        internal static void ApplyStandingPose(Animator rig)
         {
             RelaxArm(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
             RelaxArm(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
@@ -182,7 +183,8 @@ namespace JujutsuDuel.EditorTools
                 {
                     bone.rotation = Quaternion.FromToRotation(child.position - bone.position,
                         reference.TransformDirection(direction)) * bone.rotation;
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(bone);
+                    if (PrefabUtility.IsPartOfPrefabInstance(bone))
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(bone);
                 }
             }
         }
@@ -195,7 +197,7 @@ namespace JujutsuDuel.EditorTools
             light.transform.rotation = Quaternion.Euler(rotation);
         }
 
-        private static void SavePose(Animator rig)
+        internal static void SavePose(Animator rig)
         {
             string path = EditorUtility.SaveFilePanelInProject("고죠 포즈 클립 저장", "GojoPose", "anim",
                 "현재 자세를 Unity 애니메이션 클립으로 저장합니다.");
