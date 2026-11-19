@@ -67,6 +67,10 @@ namespace JujutsuDuel.Prototype
         internal int PoseHash => currentPose;
         internal int PoseRevision => poseRevision;
         private float BodyScale => transform.lossyScale.y;
+        private bool CanSlam => !airPursuit && Physics.SphereCast(transform.position + Vector3.up * .45f,
+            .22f, Vector3.down, out RaycastHit ground, .42f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            && ground.normal.y >= .6f && ground.collider.GetComponentInParent<Health>() == null;
+        private int NextStrike => moveIndex == 1 && !CanSlam ? 2 : moveIndex;
         internal bool WarnsSlam => slamWarning.enabled;
         public bool BypassesInfinity => adaptation.StageOf(Phenomenon.Infinity) > 0;
         internal bool BypassesUnlimitedVoid => adaptation.StageOf(Phenomenon.UnlimitedVoid) > 0;
@@ -184,6 +188,13 @@ namespace JujutsuDuel.Prototype
         private void TickCombat(float now)
         {
             Vector3 offset = Vector3.ProjectOnPlane(target.transform.position - transform.position, Vector3.up);
+            if (pendingDamage > 0 && currentPose == Slam && !CanSlam)
+            {
+                pendingDamage = 0;
+                actionEndsAt = now;
+                slamWarning.enabled = false;
+                SetPose(Idle);
+            }
             if (pendingDamage > 0 && now >= impactAt) ResolveStrike(offset);
             float targetHeight = target.transform.position.y - transform.position.y;
             if (airPursuit || (targetHeight > 1.15f && offset.sqrMagnitude <= AirApproachRange * AirApproachRange
@@ -216,16 +227,18 @@ namespace JujutsuDuel.Prototype
         }
 
         private Vector3 GroundDirection(out bool detouring) => pursuit.Direction(target.transform.position,
-            (moveIndex == 2 ? 1.55f : 1.85f) * BodyScale, MoveSpeed * Time.deltaTime, out detouring);
+            (NextStrike == 2 ? 1.55f : 1.85f) * BodyScale, MoveSpeed * Time.deltaTime, out detouring);
 
         private bool TryStrikeInReach(float distance, float height, float now)
         {
+            int strike = NextStrike;
+            float startRange = strike == 2 ? (airPursuit ? 1.85f : 1.65f) : 2.05f;
             if (now < firstAttackAt || now < actionEndsAt || Mathf.Abs(height) > VerticalStrikeRange * BodyScale
-                || distance > (moveIndex == 2 ? 1.65f : 2.05f) * BodyScale || !HasSight()) return false;
-            if (moveIndex == 1) BeginStrike(Slam, slam, SlamDamage, SlamRadius, SlamContactSeconds, now);
-            else if (moveIndex == 2) BeginStrike(Left, leftSwing, SwingDamage, 1.8f, SwingContactSeconds, now);
+                || distance > startRange * BodyScale || !HasSight()) return false;
+            if (strike == 1) BeginStrike(Slam, slam, SlamDamage, SlamRadius, SlamContactSeconds, now);
+            else if (strike == 2) BeginStrike(Left, leftSwing, SwingDamage, airPursuit ? 2f : 1.8f, SwingContactSeconds, now);
             else BeginStrike(Right, rightSlash, 10, 2.35f, SlashContactSeconds, now);
-            moveIndex = (moveIndex + 1) % 3;
+            moveIndex = (strike + 1) % 3;
             return true;
         }
 
@@ -235,7 +248,8 @@ namespace JujutsuDuel.Prototype
             float distance = offset.magnitude;
             if (offset.sqrMagnitude > .04f) transform.rotation = Quaternion.LookRotation(offset);
             bool targetInAir = PlayerMotor.IsAboveSurface(target.transform.position);
-            float stopDistance = (moveIndex == 2 ? 1.55f : 1.85f) * BodyScale;
+            bool closeSwing = pendingDamage > 0 ? currentPose == Left : NextStrike == 2;
+            float stopDistance = (closeSwing ? 1.55f : 1.85f) * BodyScale;
             Vector3 toward = distance > .05f ? offset / distance : transform.forward;
             Vector3 desired = Vector3.ClampMagnitude(toward * ((distance - stopDistance) * 7f), MoveSpeed);
             desired.y = Mathf.Clamp((height - (targetInAir ? 0f : .16f)) * 8f, -DescendSpeed, AscendSpeed);
