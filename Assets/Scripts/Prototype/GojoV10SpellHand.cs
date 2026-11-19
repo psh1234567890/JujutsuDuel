@@ -14,6 +14,7 @@ namespace JujutsuDuel.Prototype
         private readonly Quaternion[] held = new Quaternion[15];
         private readonly Quaternion[] released;
         private readonly Quaternion[] open = new Quaternion[15];
+        private readonly Quaternion[] seal = new Quaternion[15];
         private readonly Quaternion[] previous = new Quaternion[15];
         private readonly Quaternion palmBasis;
         private readonly float palmLength;
@@ -63,6 +64,9 @@ namespace JujutsuDuel.Prototype
             SetFinger(fingers[2], 2, new Vector3(8, 16, 24), new Vector3(1, 1, 1), open);
             SetFinger(fingers[3], 3, new Vector3(11, 21, 32), new Vector3(-8, -7, -5), open);
             SetFinger(fingers[4], 4, new Vector3(15, 27, 40), new Vector3(-17, -13, -10), open);
+            SetFinger(fingers[0], 0, new Vector3(22, 36, 49), new Vector3(19, 10, 4), seal);
+            for (int finger = 1; finger < fingers.Length; finger++)
+                SetFinger(fingers[finger], finger, new Vector3(2, 5, 9), Vector3.zero, seal);
 
             void SetFinger(Transform[] chain, int finger, Vector3 flexion, Vector3 spread, Quaternion[] pose)
             {
@@ -99,17 +103,19 @@ namespace JujutsuDuel.Prototype
             return new GojoV10SpellHand(wrist, fingers, right);
         }
 
-        internal void Apply(float weight, float release) => Apply(weight, release, false);
+        internal void Apply(float weight, float release) => ApplyPose(held, weight, release);
 
-        internal void ApplyOpen(float weight) => Apply(weight, 0f, true);
+        internal void ApplyOpen(float weight) => ApplyPose(open, weight);
 
-        private void Apply(float weight, float release, bool opening)
+        internal void ApplySeal(float weight) => ApplyPose(seal, weight);
+
+        private void ApplyPose(Quaternion[] pose, float weight, float release = 0f)
         {
             for (int i = 0; i < joints.Length; i++)
             {
                 previous[i] = joints[i].localRotation;
-                Quaternion target = opening ? open[i]
-                    : released == null ? held[i] : Quaternion.Slerp(held[i], released[i], release);
+                Quaternion target = release > 0f && released != null
+                    ? Quaternion.Slerp(pose[i], released[i], release) : pose[i];
                 joints[i].localRotation = Quaternion.Slerp(previous[i], target, weight);
             }
             applied = true;

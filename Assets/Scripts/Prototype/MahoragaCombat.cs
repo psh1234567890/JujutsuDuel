@@ -28,7 +28,7 @@ namespace JujutsuDuel.Prototype
         private const float SlamContactSeconds = 35f / 30f;
         // Use the source clips' original impact times after trimming their recovery tails.
         private const float SlashContactSeconds = 40f / 30f * 0.56f;
-        private const float ParryContactSeconds = 0.20f;
+        private const float ParryContactSeconds = 0.15f;
         private const float ParryClipOffset = SlashContactSeconds - ParryContactSeconds;
         private const float InterceptionReach = 2.35f;
         private const float SwingContactSeconds = 106f / 30f * 0.47f;

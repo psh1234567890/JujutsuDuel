@@ -1299,14 +1299,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CleaveAttack
   energy: {fileID: 147017430}
   punchAttack: {fileID: 147017431}
-  damage: 55
+  damage: 80
   energyCost: 25
   windup: 0.18
   recovery: 0.45
   cooldown: 1
-  hitCenter: {x: 0, y: 1.1, z: 1.2}
+  hitCenter: {x: 0, y: 1.1, z: 0.25}
   hitRadius: 0.6
-  maximumReach: 1.8
+  maximumReach: 0.5
 --- !u!114 &147017422
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3187,14 +3187,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.CleaveAttack
   energy: {fileID: 255463435}
   punchAttack: {fileID: 255463434}
-  damage: 55
+  damage: 80
   energyCost: 25
   windup: 0.18
   recovery: 0.45
   cooldown: 1
-  hitCenter: {x: 0, y: 1.1, z: 1.2}
+  hitCenter: {x: 0, y: 1.1, z: 0.25}
   hitRadius: 0.6
-  maximumReach: 1.8
+  maximumReach: 0.5
 --- !u!114 &255463445
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6312,7 +6312,7 @@ MonoBehaviour:
   - {fileID: 1085544942}
   - {fileID: 556263428}
   energyCost: 300
-  voidRadius: 10
+  voidRadius: 30
   shrineRadius: 200
   voidDuration: 5
   shrineDuration: 6

@@ -166,7 +166,9 @@ namespace JujutsuDuel.Prototype
             walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1 : 0, step);
             idleTime += dt;
             float direction = Vector3.Dot(delta, actor.forward) < -0.00001f ? -1 : 1;
-            walkTime += dt * direction * Mathf.Clamp(CurrentSpeed / referenceWalkSpeed, 0.25f, 3.2f);
+            float strideRate = Mathf.Clamp(CurrentSpeed / referenceWalkSpeed, 0.25f, 3.2f);
+            if (duelDomain != null && walking) strideRate *= GojoTwoHitMotion.GroundRunPlaybackScale;
+            walkTime += dt * direction * strideRate;
             idlePlayable.SetTime(Wrapped(idleTime, idleClip.length));
             walkPlayable.SetTime(Wrapped(walkTime, walkClip.length));
             if (attacking)

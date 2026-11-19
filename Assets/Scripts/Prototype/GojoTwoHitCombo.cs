@@ -42,6 +42,7 @@ namespace JujutsuDuel.Prototype
         private AnimationClip leftKick, rightKick, leftHook;
         private CombatMotion combatMotion;
         private const float TrimmedStrikeSpeed = 1.5f;
+        private const float TrimmedKickSpeed = 1.8f;
         private static readonly int[] DuelStrikeDamage = { 20, 24, 26, 28, 32, 40 };
         // Source frames removed from preparation and recovery, in combo order.
         private static readonly Vector2Int[] TrimmedFrames =
@@ -167,7 +168,8 @@ namespace JujutsuDuel.Prototype
             AnimationClip clip = SixHitEnabled ? DuelClip(stage) : heavy ? heavyClip : stage == 1 ? straight : jab;
             bool trimmed = trimDuelStrikes && SixHitEnabled;
             bool uniformSpeed = trimmed || useOriginalStrikePlayback;
-            float baseSpeed = trimmed ? TrimmedStrikeSpeed
+            bool kick = SixHitEnabled && (stage == 2 || stage == 3);
+            float baseSpeed = trimmed ? (kick ? TrimmedKickSpeed : TrimmedStrikeSpeed)
                 : useOriginalStrikePlayback ? 1f : SixHitEnabled && stage >= 2 && stage <= 4 ? 2.8f
                 : heavy || (SixHitEnabled && stage == 5) ? empoweredPlaybackSpeed : playbackSpeed;
             if (!CanAct || clip == null || clip.length <= 0f || float.IsNaN(baseSpeed) || float.IsInfinity(baseSpeed)
@@ -183,7 +185,7 @@ namespace JujutsuDuel.Prototype
             float contact = (window.y - window.x) / acceptedSpeed;
             float recovery = (window.z - window.y) / acceptedRecoverySpeed;
             bool accepted = SixHitEnabled
-                ? punch.TryDuelStrike(contact, recovery, DuelStrikeDamage[stage], stage == 2 || stage == 3)
+                ? punch.TryDuelStrike(contact, recovery, DuelStrikeDamage[stage], kick)
                 : punch.TryPunchTimed(empowered, contact, recovery);
             if (!accepted) return false;
             Stage = stage;

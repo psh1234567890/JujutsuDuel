@@ -18,6 +18,8 @@ namespace JujutsuDuel.Prototype
         public AnimationClip idle, walk;
         public RuntimeAnimatorController jabController;
         public GameObject leftEmpoweredFist, rightEmpoweredFist;
+        internal const float GroundRunPlaybackScale = .5f;
+
         public float referenceWalkSpeed = 5.5f, blendSeconds = 0.15f;
         // Opt-in for the current practice scene; older comparison scenes retain
         // their original full-body presentation and source timing.
@@ -311,6 +313,7 @@ namespace JujutsuDuel.Prototype
             straightWeight = originalStrike ? targetStraightWeight : Mathf.MoveTowards(straightWeight, targetStraightWeight, dt / 0.08f);
             idleTime += dt;
             float strideRate = Mathf.Clamp(speed / referenceWalkSpeed, 0.25f, 3.2f);
+            if (combo.SixHitEnabled && !airborne && !DashPoseFrame) strideRate *= GroundRunPlaybackScale;
             if (keepMovingLegs && DashPoseFrame) strideRate = Mathf.Min(strideRate, Mathf.Max(0.25f, maxDashWalkRate));
             DisplayWalkRate = (Vector3.Dot(delta, actor.forward) < 0 ? -1 : 1) * strideRate;
             if (!keepMovingLegs || moving) walkTime += dt * DisplayWalkRate;

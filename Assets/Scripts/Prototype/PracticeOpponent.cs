@@ -132,7 +132,12 @@ namespace JujutsuDuel.Prototype
             float distance = offset.magnitude;
             float heightDifference = targetPosition.y - transform.position.y;
             HeldSpell held = ao?.State == SpellState.Holding ? ao : aka?.State == SpellState.Holding ? aka : null;
+            float cleaveRange = domain != null && !domain.HasClosedBarrier && cleave != null
+                ? cleave.ApproachDistance(targetHealth) : 0f;
             float stopAt = held != null ? 5f : stoppingDistance;
+            if (cleaveRange > .1f && Mathf.Abs(heightDifference) < .45f && Time.time >= nextTechniqueAt
+                && !(enemyInfinity != null && enemyInfinity.IsActive && targetHealth.transform == target))
+                stopAt = Mathf.Min(stopAt, cleaveRange - .1f);
             Vector3 movement = pursuit.Direction(targetPosition, stopAt, motor.WalkSpeed * Time.deltaTime, out bool detouring);
             Vector3 facingPoint = detouring && movement.sqrMagnitude > .001f
                 ? transform.position + movement * 10f : targetPosition;
@@ -140,7 +145,7 @@ namespace JujutsuDuel.Prototype
             {
                 motor.TickAerial(movement, facingPoint, Time.deltaTime, heightDifference > .65f,
                     heightDifference < -.14f, null);
-                if (TryDuelAction(targetHealth, held)) return;
+                if (TryDuelAction(targetHealth, held, cleaveRange)) return;
             }
             else motor.Tick(movement, facingPoint, Time.deltaTime);
 
@@ -153,7 +158,7 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        private bool TryDuelAction(Health targetHealth, HeldSpell held)
+        private bool TryDuelAction(Health targetHealth, HeldSpell held, float cleaveRange)
         {
             Vector3 targetPosition = targetHealth.transform.position;
             Vector3 aim = targetPosition + Vector3.up * 1.05f;
@@ -183,8 +188,8 @@ namespace JujutsuDuel.Prototype
             bool used = domain.HasClosedBarrier ? TryGojoSpell(aim, range)
                 : range <= 22f && summon != null && (targetPosition.y > 3f && PlayerMotor.IsAboveSurface(targetPosition) ||
                     health.CurrentHealth <= health.MaximumHealth * .70f) && summon.TrySummon(targetHealth)
-                    || range < 1.8f && cleave != null && cleave.TryCleave()
-                    || range >= 3f && range < 17f && dismantle != null && dismantle.TryFire(aim, true);
+                    || range <= cleaveRange && cleave != null && cleave.TryCleave()
+                    || range >= 3f && dismantle != null && range < dismantle.AimRange - 3f && dismantle.TryFire(aim, true);
             if (!used) return false;
             nextTechniqueAt = Time.time + 4f;
             return true;

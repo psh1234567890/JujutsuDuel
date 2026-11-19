@@ -83,9 +83,10 @@ namespace JujutsuDuel.Diagnostics
             Check("Ao dash starts without an orb", motor.TryAerialDash(Vector3.right));
             for (int step = 0; step < 10; step++)
                 motor.TickAerial(Vector3.zero, before + Vector3.forward * 20f, 0.02f, false, false, null);
-            Check("Ao dash travels seven metres and costs five", Mathf.Abs(nav.player.transform.position.x - before.x - 7f) < 0.2f
+            Check("Ao dash travels fourteen metres and costs five", Mathf.Abs(nav.player.transform.position.x - before.x - 14f) < 0.2f
                 && Energy(nav.player).CurrentEnergy == 970 && !motor.TryAerialDash(Vector3.right));
             var localVoid = nav.GetComponent<DuelDomain>();
+            Check("Unlimited Void radius is thirty metres", Mathf.Approximately(localVoid.Radius, 30f));
             var motion = nav.player.GetComponentInChildren<GojoTwoHitMotion>();
             Check("Gojo starts the imported domain cast", localVoid.TryExpand());
             yield return new WaitForSeconds(0.85f);
@@ -133,7 +134,7 @@ namespace JujutsuDuel.Diagnostics
             Check("overlap cancels both sure hits on completion", shrine.IsActive && voidDomain.IsActive
                 && gojo.CurrentHealth == 1000 && !sukuna.ActionsLocked
                 && Energy(gojo).CurrentEnergy == 950 && Energy(sukuna).CurrentEnergy == 3800);
-            Place(gojo, Vector3.right * 15f);
+            Place(gojo, Vector3.right * (voidDomain.Radius + 5f));
             yield return new WaitForSeconds(0.27f);
             Check("Shrine hits outside the overlap", gojo.CurrentHealth <= 984 && gojo.CurrentHealth >= 976);
             var gojoRecovery = gojo.GetComponent<DuelTechniqueRecovery>();
@@ -150,7 +151,7 @@ namespace JujutsuDuel.Diagnostics
             sukuna.ApplyDamage(1);
             Check("Shrine collapses and the remaining Void locks Sukuna", !shrine.IsActive && voidDomain.IsActive
                 && shrine.BurnoutSeconds > 0 && sukuna.ActionsLocked);
-            Place(sukuna, Vector3.right * 14f);
+            Place(sukuna, Vector3.right * (voidDomain.Radius + 4f));
             yield return null;
             yield return null;
             var sukunaRecovery = sukuna.GetComponent<DuelTechniqueRecovery>();
@@ -178,12 +179,25 @@ namespace JujutsuDuel.Diagnostics
                 "SukunaV22_MixamoLeftKick", "SukunaV22_MixamoRightKick", "SukunaV22_MixamoLeftPunch", "SukunaV22_MixamoCross" });
             Place(sukuna, Vector3.zero);
             Place(gojo, new Vector3(0f, 4f, 4f));
-            Check("Dismantle keeps its existing 15 energy cost",
-                sukuna.GetComponent<DismantleAttack>().TryFire(Vector3.back * 20f, true)
+            var dismantle = sukuna.GetComponent<DismantleAttack>();
+            Check("Dismantle reaches forty metres and costs fifteen",
+                Mathf.Approximately(dismantle.AimRange, 40f) && dismantle.TryFire(Vector3.back * 40f, true)
                 && Energy(sukuna).CurrentEnergy == 3985);
+            yield return new WaitForSeconds(.2f);
+            sukuna.transform.rotation = Quaternion.identity;
+            Place(gojo, Vector3.forward * .8f);
+            int cleaveDamage = 0;
+            void TrackCleave(DamageResult result)
+            {
+                if (result.Attack.Kind == AttackKind.Cleave) cleaveDamage += result.ActualDamage;
+            }
+            gojo.Damaged += TrackCleave;
             Check("Cleave keeps its existing 25 energy cost",
                 sukuna.GetComponent<CleaveAttack>().TryCleave() && Energy(sukuna).CurrentEnergy == 3960);
             yield return new WaitForSeconds(.6f);
+            gojo.Damaged -= TrackCleave;
+            Check("Cleave deals eighty damage at contact range", cleaveDamage == 80);
+            Place(gojo, new Vector3(0f, 4f, 4f));
             var summon = sukuna.GetComponent<MahoragaSummon>();
             Check("summon Mahoraga against an airborne Gojo for the existing 200 energy",
                 summon.TrySummon(gojo) && Energy(sukuna).CurrentEnergy == 3760);
@@ -305,11 +319,12 @@ namespace JujutsuDuel.Diagnostics
                 float start = firstFrames[stage] / clip.frameRate;
                 float end = clip.length - removedEndFrames[stage] / clip.frameRate;
                 float contact = clip.length * combo.DuelContact(stage);
-                Check("trimmed full-body strike at 1.5x " + clip.name, combo.ActivePlaybackSpeed == 1.5f
-                    && combo.ActiveRecoverySpeed == 1.5f
-                    && Mathf.Abs(punch.WindupDuration * 1.5f + start - contact) < .001f
-                    && Mathf.Abs(punch.RecoveryDuration * 1.5f + contact - end) < .001f
-                    && Mathf.Abs(combo.SourceTime - Mathf.Min(end, start + punch.AttackElapsed * 1.5f)) < .001f);
+                float playback = stage == 2 || stage == 3 ? 1.8f : 1.5f;
+                Check("trimmed full-body strike timing for " + clip.name, combo.ActivePlaybackSpeed == playback
+                    && combo.ActiveRecoverySpeed == playback
+                    && Mathf.Abs(punch.WindupDuration * playback + start - contact) < .001f
+                    && Mathf.Abs(punch.RecoveryDuration * playback + contact - end) < .001f
+                    && Mathf.Abs(combo.SourceTime - Mathf.Min(end, start + punch.AttackElapsed * playback)) < .001f);
                 if (stage == clipNames.Length - 1) break;
                 yield return new WaitUntil(() => !punch.IsAttacking
                     || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= 0.27f);

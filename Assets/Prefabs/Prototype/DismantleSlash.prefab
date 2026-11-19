@@ -46,8 +46,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.SpellOrb
   damage: 30
   attackKind: 7
-  speed: 30
-  maximumDistance: 20
+  speed: 40
+  maximumDistance: 40
   radius: 0.2
   persistenceDuration: 0
   pullRadius: 0

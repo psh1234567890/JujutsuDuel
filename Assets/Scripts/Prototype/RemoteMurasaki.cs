@@ -18,6 +18,7 @@ namespace JujutsuDuel.Prototype
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private readonly HashSet<Health> affected = new HashSet<Health>();
         private Transform owner;
+        private CityBreach city;
         private AttackContext attack;
         private float startedAt;
         private bool initialized;
@@ -28,6 +29,7 @@ namespace JujutsuDuel.Prototype
 
         public bool IsDetonated { get; private set; }
         public Transform Owner => owner;
+        private float EffectiveRadius => city != null ? CityBreach.BlastRadius : blastRadius;
 
         public bool Initialize(Transform attacker) => Initialize(attacker, false);
 
@@ -40,6 +42,7 @@ namespace JujutsuDuel.Prototype
             }
 
             owner = attacker;
+            city = CityBreach.ForScene(gameObject.scene);
             visualOnly = presentationOnly;
             if (!visualOnly)
             {
@@ -58,7 +61,7 @@ namespace JujutsuDuel.Prototype
                 {
                     float angle = index * Mathf.PI * 2f / rangeLine.positionCount;
                     rangeLine.SetPosition(index, new Vector3(Mathf.Cos(angle), 0f,
-                        Mathf.Sin(angle)) * blastRadius);
+                        Mathf.Sin(angle)) * EffectiveRadius);
                 }
             }
 
@@ -112,7 +115,8 @@ namespace JujutsuDuel.Prototype
                 if (coreRenderer != null) coreRenderer.enabled = false;
             }
             if (visualOnly) return;
-            foreach (Collider collider in Physics.OverlapSphere(transform.position, blastRadius,
+            float radius = EffectiveRadius;
+            foreach (Collider collider in Physics.OverlapSphere(transform.position, radius,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 if (cancelled || owner == null || !owner.gameObject.activeInHierarchy)
@@ -129,7 +133,7 @@ namespace JujutsuDuel.Prototype
 
                 Vector3 direction = Vector3.ProjectOnPlane(target.transform.position - transform.position,
                     Vector3.up);
-                if (direction.sqrMagnitude > blastRadius * blastRadius || !HasSight(target))
+                if (direction.sqrMagnitude > radius * radius || !HasSight(target))
                 {
                     continue;
                 }
@@ -137,7 +141,7 @@ namespace JujutsuDuel.Prototype
                 target.ApplyDamage(attack.WithDirection(direction.normalized));
             }
 
-            CityBreach.ForScene(gameObject.scene)?.Blast(transform.position);
+            city?.Blast(transform.position);
         }
 
         private bool HasSight(Health target)

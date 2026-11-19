@@ -8,14 +8,14 @@ namespace JujutsuDuel.Prototype
     {
         [SerializeField] private CursedEnergy energy;
         [SerializeField] private PunchAttack punchAttack;
-        [SerializeField, Min(1)] private int damage = 55;
+        [SerializeField, Min(1)] private int damage = 80;
         [SerializeField, Min(1)] private int energyCost = 25;
         [SerializeField, Min(0.01f)] private float windup = 0.18f;
         [SerializeField, Min(0.01f)] private float recovery = 0.45f;
         [SerializeField, Min(0f)] private float cooldown = 1f;
-        [SerializeField] private Vector3 hitCenter = new Vector3(0f, 1.1f, 1.2f);
+        [SerializeField] private Vector3 hitCenter = new Vector3(0f, 1.1f, 0.25f);
         [SerializeField, Min(0.01f)] private float hitRadius = 0.6f;
-        [SerializeField, Min(0.01f)] private float maximumReach = 1.8f;
+        [SerializeField, Min(0.01f)] private float maximumReach = 0.5f;
 
         private Health health;
         private float startedAt;
@@ -24,6 +24,15 @@ namespace JujutsuDuel.Prototype
         private AttackContext attack;
 
         public bool IsAttacking { get; private set; }
+
+        internal float ApproachDistance(Health target)
+        {
+            if (!target.TryGetComponent(out CharacterController body)) return maximumReach;
+            Bounds bounds = body.bounds;
+            Vector3 outside = bounds.center + Vector3.right * (bounds.extents.x + 1f);
+            float radius = body.ClosestPoint(outside).x - bounds.center.x;
+            return maximumReach + radius;
+        }
 
         private void Awake()
         {

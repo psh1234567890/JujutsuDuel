@@ -21,8 +21,9 @@ namespace JujutsuDuel.Prototype
                 Quaternion fromUpper = upper.rotation, fromLower = lower.rotation;
                 Quaternion fromEnd = end.rotation;
                 GojoSpellHands.SolveArm(upper, lower, end, point, hint);
+                Quaternion solvedLower = lower.rotation;
                 upper.rotation = Quaternion.Slerp(fromUpper, upper.rotation, weight);
-                lower.rotation = Quaternion.Slerp(fromLower, lower.rotation, weight);
+                lower.rotation = Quaternion.Slerp(fromLower, solvedLower, weight);
                 end.rotation = Quaternion.Slerp(fromEnd, rotation, weight);
             }
 
@@ -34,19 +35,23 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        private readonly Transform actor, hips, chest;
+        private readonly Transform actor, hips, spine, chest;
         private readonly Limb leftArm, rightArm, leftLeg, rightLeg;
         private readonly GojoV10SpellHand leftHand, rightHand;
+        private readonly float footHeight;
 
         internal SimpleDomainPose(Transform actor, Animator animator)
         {
             this.actor = actor;
             hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-            chest = animator.GetBoneTransform(HumanBodyBones.Chest) ?? animator.GetBoneTransform(HumanBodyBones.Spine);
+            spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            chest = animator.GetBoneTransform(HumanBodyBones.Chest) ?? spine;
             leftArm = new Limb(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
             rightArm = new Limb(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             leftLeg = new Limb(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
             rightLeg = new Limb(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
+            footHeight = Mathf.Min(Vector3.Dot(leftLeg.Position - actor.position, actor.up),
+                Vector3.Dot(rightLeg.Position - actor.position, actor.up));
             leftHand = GojoV10SpellHand.Bind(animator.GetBoneTransform(HumanBodyBones.LeftHand), false);
             rightHand = GojoV10SpellHand.Bind(animator.GetBoneTransform(HumanBodyBones.RightHand), true);
         }
@@ -58,21 +63,24 @@ namespace JujutsuDuel.Prototype
             if (!PlayerMotor.IsAboveSurface(actor.position))
             {
                 Vector3 leftFoot = leftLeg.Position, rightFoot = rightLeg.Position;
-                hips.position += (-up * .24f - forward * .07f) * weight;
-                leftLeg.Plant(leftFoot - (side * .10f + forward * .08f) * weight, hips.position + forward - side * .35f);
-                rightLeg.Plant(rightFoot + (side * .11f + forward * .21f) * weight, hips.position + forward + side * .4f);
+                Vector3 standing = actor.position + up * footHeight;
+                hips.position -= up * (.14f * weight);
+                leftLeg.Plant(Vector3.Lerp(leftFoot, standing - side * .19f + forward * .14f, weight),
+                    hips.position + forward - side * .29f);
+                rightLeg.Plant(Vector3.Lerp(rightFoot, standing + side * .19f - forward * .14f, weight),
+                    hips.position + forward + side * .29f);
             }
-            chest.rotation = Quaternion.AngleAxis(20f * weight, side) * chest.rotation;
+            Quaternion upright = Quaternion.FromToRotation(chest.position - hips.position, up);
+            spine.rotation = Quaternion.Slerp(Quaternion.identity, upright, weight) * spine.rotation;
 
-            Vector3 center = chest.position + up * .05f + forward * .29f;
-            Quaternion leftWrist = leftHand?.WristRotation(up + forward * .30f, side - forward * .2f)
-                ?? Quaternion.LookRotation(up + forward * .30f, side);
-            Quaternion rightWrist = rightHand?.WristRotation(up + forward * .30f, -side - forward * .2f)
-                ?? Quaternion.LookRotation(up + forward * .30f, -side);
-            leftArm.Reach(center - side * .053f, chest.position - side * .36f - up * .3f, weight, leftWrist);
-            rightArm.Reach(center + side * .053f, chest.position + side * .36f - up * .3f, weight, rightWrist);
-            leftHand?.ApplyOpen(weight);
-            rightHand?.ApplyOpen(weight);
+            Vector3 center = chest.position + forward * .30f - up * .03f;
+            Vector3 fingers = up + forward * .12f;
+            Quaternion leftWrist = leftHand?.WristRotation(fingers, side) ?? Quaternion.LookRotation(fingers, side);
+            Quaternion rightWrist = rightHand?.WristRotation(fingers, -side) ?? Quaternion.LookRotation(fingers, -side);
+            leftArm.Reach(center - side * .043f, chest.position - side * .36f - up * .29f, weight, leftWrist);
+            rightArm.Reach(center + side * .043f, chest.position + side * .36f - up * .29f, weight, rightWrist);
+            leftHand?.ApplySeal(weight);
+            rightHand?.ApplySeal(weight);
         }
     }
 }

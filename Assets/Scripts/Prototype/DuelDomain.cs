@@ -9,7 +9,7 @@ namespace JujutsuDuel.Prototype
     [DefaultExecutionOrder(-150)]
     public sealed class DuelDomain : MonoBehaviour
     {
-        public const float DefaultVoidRadius = 10f;
+        public const float DefaultVoidRadius = 30f;
         public const float DefaultShrineRadius = 200f;
 
         [SerializeField] private TMP_Text status;
