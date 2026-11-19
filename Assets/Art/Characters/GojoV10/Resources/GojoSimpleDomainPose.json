@@ -1,0 +1,57 @@
+{
+    "root": {
+        "yaw": 59.0
+    },
+    "spine": {
+        "lean": 11.0,
+        "side": -12.0,
+        "twist": 23.0
+    },
+    "head": {
+        "pitch": 4.0,
+        "side": 16.0,
+        "yaw": -56.0
+    },
+    "armL": {
+        "flex": 60.0,
+        "abd": 74.0,
+        "twist": -100.0
+    },
+    "elbowL": {
+        "bend": 109.0
+    },
+    "armR": {
+        "flex": 61.0,
+        "abd": -6.0,
+        "twist": -43.0
+    },
+    "elbowR": {
+        "bend": 85.0
+    },
+    "hipL": {
+        "flex": 80.0,
+        "abd": 17.0,
+        "twist": 11.0
+    },
+    "kneeL": {
+        "bend": 150.0
+    },
+    "ankleL": {
+        "pitch": -40.0,
+        "yaw": 70.0
+    },
+    "hipR": {
+        "flex": 64.0,
+        "abd": 41.0,
+        "twist": 11.0
+    },
+    "kneeR": {
+        "bend": 150.0
+    },
+    "ankleR": {
+        "pitch": 1.0,
+        "yaw": -25.0
+    },
+    "levelFeet": true,
+    "hipsHeightOffset": 0.11399999260902405
+}
