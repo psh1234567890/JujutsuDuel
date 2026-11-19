@@ -37,6 +37,8 @@ namespace JujutsuDuel.Prototype
             automaticDefense = false;
         }
 
+        internal void SetHostileDomain(DuelDomain domain) => hostileDomain = domain;
+
         internal SimpleDomainField CreatePresentation() => SimpleDomainField.Create(transform, radius, fieldMaterial);
 
         private void Awake()

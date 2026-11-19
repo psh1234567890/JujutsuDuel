@@ -38,9 +38,13 @@ namespace JujutsuDuel.Prototype
         private SukunaHitMotion hitMotion;
         private GojoV10FingerMotion fingerMotion;
         private MixamoRigMotion mixamoMotion, runMotion;
+        private DuelDomain duelDomain;
+        private GojoV10DomainPose gojoSeal;
+        private SukunaEnmatenPose sukunaSeal;
+        private Transform leftThigh, leftShin, leftFoot;
         private Vector3 previousPosition;
         private double idleTime, walkTime;
-        private float walkWeight, punchWeight;
+        private float walkWeight, punchWeight, hoverWeight, sealWeight;
         private float onlinePunchStarted, onlinePunchUntil;
 
         public GojoMotion CurrentMotion { get; private set; }
@@ -49,6 +53,17 @@ namespace JujutsuDuel.Prototype
         public bool GraphReady => graph.IsValid();
         public Animator Animator => animator;
         public bool EmpoweredFistVisible => empoweredFistVisual != null && empoweredFistVisual.activeSelf;
+
+        internal void ConfigureDuel(DuelDomain domain)
+        {
+            if (animator == null || !animator.isHuman) return;
+            duelDomain = domain;
+            if (domain.HasClosedBarrier) gojoSeal = GojoV10DomainPose.Bind(animator.transform);
+            else sukunaSeal = SukunaEnmatenPose.Bind(actor, animator);
+            leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            leftShin = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+        }
 
         // Online combat only drives this visual. Hit timing and damage stay on the C++ server.
         public void PlayOnlinePunch()
@@ -135,7 +150,8 @@ namespace JujutsuDuel.Prototype
             bool localPunch = punch != null && punch.IsAttacking;
             bool attacking = localPunch || Time.time < onlinePunchUntil;
             ShowEmpoweredFist(localPunch && punch.IsEmpowered);
-            bool walking = CurrentSpeed > 0.05f && (motor == null || !motor.IsDashing);
+            bool airborne = duelDomain != null && motor != null && motor.IsAirborne;
+            bool walking = CurrentSpeed > 0.05f && !airborne && (motor == null || !motor.IsDashing);
             CurrentMotion = attacking ? GojoMotion.Punch : walking ? GojoMotion.Walk : GojoMotion.Idle;
             float step = dt / Mathf.Max(0.01f, blendSeconds);
             punchWeight = useOriginalPunchPlayback ? (attacking ? 1f : 0f)
@@ -177,6 +193,23 @@ namespace JujutsuDuel.Prototype
             if (!attacking || !useOriginalPunchPlayback)
                 runMotion?.Apply(walkClip, (float)walkPlayable.GetTime(),
                     mixer.GetInputWeight(1) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
+            if (duelDomain != null) ApplyDuelPose(airborne, dt);
+        }
+
+        private void ApplyDuelPose(bool airborne, float dt)
+        {
+            bool casting = duelDomain.IsCasting;
+            sealWeight = Mathf.MoveTowards(sealWeight, casting ? 1f : 0f, dt / .12f);
+            hoverWeight = Mathf.MoveTowards(hoverWeight, airborne ? 1f : 0f, dt / .12f);
+            if (hoverWeight > 0f)
+            {
+                GojoTwoHitMotion.AimBoneInWorld(leftThigh, leftShin, actor.TransformDirection(new Vector3(-.06f, -1f, .76f)), hoverWeight);
+                GojoTwoHitMotion.AimBoneInWorld(leftShin, leftFoot, actor.TransformDirection(new Vector3(-.06f, -1f, -1.4f)), hoverWeight);
+            }
+            if (sealWeight <= 0f) return;
+            float progress = casting ? duelDomain.CastMotionProgress(duelDomain.CastProgress) : -1f;
+            gojoSeal?.Apply(progress, sealWeight, rightArmOnly: airborne);
+            sukunaSeal?.Apply(progress, sealWeight);
         }
 
         private static double Wrapped(double value, float length)
@@ -189,6 +222,7 @@ namespace JujutsuDuel.Prototype
         {
             ShowEmpoweredFist(false);
             hitMotion?.Unbind();
+            sukunaSeal?.Clear();
             if (graph.IsValid())
             {
                 graph.Destroy();

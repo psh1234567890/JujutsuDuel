@@ -41,7 +41,7 @@ namespace JujutsuDuel.EditorTools
             try
             {
                 var shrine = PrepareShrine();
-                ConnectScene(LocalDuelMenu.GojoScene, "무량공처", material, new Color(0.72f, 0.85f, 1f), null);
+                ConnectScene(LocalDuelMenu.GojoScene, "무량공처", material, new Color(0.72f, 0.85f, 1f), shrine);
                 ConnectScene(LocalDuelMenu.SukunaScene, "복마어주자", material, new Color(1f, 0.70f, 0.71f), shrine);
             }
             finally
@@ -52,6 +52,7 @@ namespace JujutsuDuel.EditorTools
 
         private static void ConnectScene(string path, string title, Material material, Color color, GameObject shrine)
         {
+            bool gojoPlayer = path == LocalDuelMenu.GojoScene;
             var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
             var navigation = Object.FindAnyObjectByType<LocalDuelNavigation>();
             var domain = navigation.GetComponent<DuelDomain>() ?? navigation.gameObject.AddComponent<DuelDomain>();
@@ -73,7 +74,7 @@ namespace JujutsuDuel.EditorTools
             config.FindProperty("shrinePrefab").objectReferenceValue = shrine;
             config.FindProperty("voidRadius").floatValue = DuelDomain.DefaultVoidRadius;
             config.FindProperty("shrineRadius").floatValue = DuelDomain.DefaultShrineRadius;
-            if (shrine != null)
+            if (!gojoPlayer)
             {
                 var environment = scene.GetRootGameObjects().Single(root => root.name == "Environment").transform;
                 var targets = config.FindProperty("scenery");
@@ -83,7 +84,6 @@ namespace JujutsuDuel.EditorTools
             }
             config.ApplyModifiedPropertiesWithoutUndo();
 
-            bool gojoPlayer = shrine == null;
             var actor = gojoPlayer ? navigation.player : navigation.opponent;
             var simple = actor.GetComponent<SimpleDomain>() ?? actor.gameObject.AddComponent<SimpleDomain>();
             var simpleStatus = labels.FirstOrDefault(text => text.name == "Simple Domain Status")

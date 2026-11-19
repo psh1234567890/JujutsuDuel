@@ -55,6 +55,7 @@ namespace JujutsuDuel.Prototype
             }
         }
         private LocalDuelNavigation navigation;
+        private Health localTarget;
         private CursedEnergy energy;
         private MahoragaSummon opposingSummon;
         private Health caster;
@@ -112,12 +113,36 @@ namespace JujutsuDuel.Prototype
             if (navigation == null) return;
             caster = navigation.player;
             energy = caster.GetComponent<CursedEnergy>();
-            opposingSummon = navigation.opponent.GetComponent<MahoragaSummon>();
+            localTarget = navigation.opponent;
+            opposingSummon = localTarget.GetComponent<MahoragaSummon>();
             HasClosedBarrier = navigation.player.GetComponent<PlayerInputReader>().Character == CombatCharacter.Gojo;
             ConfigureRules(true);
             if (navigation.opponent != null) DuelTechniqueRecovery.Configure(navigation.opponent, !HasClosedBarrier);
             RefreshIdleStatus();
         }
+
+        private void Start()
+        {
+            if (navigation == null || navigation.player != caster
+                || !localTarget.TryGetComponent(out PracticeOpponent opponent)) return;
+
+            var counter = localTarget.gameObject.AddComponent<DuelDomain>();
+            counter.navigation = navigation;
+            counter.caster = localTarget;
+            counter.energy = localTarget.GetComponent<CursedEnergy>();
+            counter.localTarget = caster;
+            counter.opposingSummon = caster.GetComponent<MahoragaSummon>();
+            counter.HasClosedBarrier = !HasClosedBarrier;
+            counter.lineMaterial = lineMaterial;
+            counter.shrinePrefab = shrinePrefab;
+            counter.voidRadius = voidRadius;
+            counter.shrineRadius = shrineRadius;
+            counter.ConfigureRules(true);
+            caster.GetComponent<SimpleDomain>()?.SetHostileDomain(counter);
+            opponent.ConfigureDuel(counter, this);
+        }
+
+        internal void StopDuelCast() => End(false);
 
         internal void ConfigureForNetwork(Health owner, bool closed, Func<bool> roundLive,
             Func<IEnumerable<Health>> targets, bool simulate)
@@ -384,7 +409,7 @@ namespace JujutsuDuel.Prototype
             if (!IsAlive(caster)) return false;
             if (networkRound != null) return networkRound();
             return navigation != null && !navigation.IsLoading && navigation.duel.Outcome == DuelOutcome.Fighting
-                && !navigation.duel.IsRestarting && IsAlive(navigation.opponent);
+                && !navigation.duel.IsRestarting && IsAlive(localTarget);
         }
 
         private IEnumerable<Health> Targets()
@@ -395,7 +420,7 @@ namespace JujutsuDuel.Prototype
 
         private IEnumerable<Health> LocalTargets()
         {
-            yield return navigation.opponent;
+            yield return localTarget;
             if (opposingSummon != null && opposingSummon.Active != null)
                 yield return opposingSummon.Active.Health;
         }

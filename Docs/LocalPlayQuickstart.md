@@ -22,6 +22,8 @@
 - 복마어주자 반경은 200m다. 붉은 경계와 경계까지 남은 거리가 표시된다. 중앙에서 장애물 없이 이동한 스쿠나 기준으로 지상 이동은 25.00초, 연속 대시는 14.62초, 상승하며 전진하면 14.84초가 걸렸다. 겹친 영역의 필중 상쇄와 참격 피해는 기존 규칙을 쓴다.
 - 로컬 AI와 마허라는 몸체가 통과할 수 있으면 직진하고, 건물이 앞을 막으면 지상 격자에서 Moving Target D* Lite로 우회한다. 마허라는 가까운 공중 상대에게 전용 도약 모션으로 덤빈다.
 
+로컬 대전에서 고죠 AI는 아오와 아카를 번갈아 영창하고 발사한다. 스쿠나 AI는 거리에 맞춰 해와 팔을 쓰고, 가까운 고죠가 무하한을 켜면 영역전연으로 근접 공격을 시도한다. 두 AI는 상대 높이에 맞춰 상승·하강하고, 범위 안의 영역 시전에 반응하거나 체력이 60% 이하일 때 라운드당 한 번 영역을 펼친다. 정지 표적을 선택하면 AI의 이동과 술식 사용이 멈춘다.
+
 ## 카메라 조작
 
 로컬과 LAN 모두 캐릭터의 몸 방향을 기준으로 뒤에서 따라간다. 마우스를 움직이면 시점을 바로 돌릴 수 있다. 옆걸음과 후퇴는 시점을 유지한다. 술식을 준비하거나 공격하는 중에는 조준점을 유지하며, 벽 가까이에서는 카메라가 당겨진다.
@@ -33,7 +35,7 @@
 
 로컬과 Unity NGO LAN에 같은 1.5km × 1.5km 도심을 배치했다. 중앙 교차로와 광장에서 출발한다. 상가와 고층 건물 780채의 충돌은 파괴 상태에 맞춰 바뀌고, 3인칭 카메라는 건물 벽에 가까워지면 당겨진다.
 
-- 로컬은 `Build/ShrineCombat-20261118/Local/JujutsuDuel.exe`를 실행하거나 Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
+- 로컬은 `Build/LocalAi-20261119/JujutsuDuel.exe`를 실행하거나 Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 연다.
 - LAN은 `Build/ShrineCombat-20261118/Ngo/JujutsuDuelNGO.exe`를 실행한다. 호스트와 참가자는 같은 프로토콜 31 빌드를 사용한다. 파일을 옮길 때는 Data 폴더와 DLL도 함께 복사한다.
 - 건물과 도로에 Kenney의 CC0 에셋을 사용했다. 원본 라이선스는 `Assets/Art/Environment/CityArena` 아래에 있다. [상업 건물](https://kenney.nl/assets/city-kit-commercial) · [도로](https://opengameart.org/content/city-kit-roads)
 
@@ -96,7 +98,7 @@ C++ 서버와 두 Unity 클라이언트로 지상·공중 이동·조준, 상대
 
 ## 2026-11-05 로컬 대전과 공중 영역전개 기록
 
-Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 열고 Play → `고죠로 대전` 또는 `스쿠나로 대전`을 클릭한다. 준비된 두 캐릭터 모델을 사용하며, 상대는 접근·기본 펀치 AI다. 게임 화면의 문구는 한글이며 물리 키 이름은 그대로 표시한다.
+Unity에서 `Assets/Scenes/LocalDuelSelect.unity`를 열고 Play → `고죠로 대전` 또는 `스쿠나로 대전`을 클릭한다. 상대는 근접 공격, 공중 추적과 캐릭터별 술식으로 대응한다. 게임 화면의 문구는 한글이며 물리 키 이름은 그대로 표시한다.
 
 Unity 없이 실행하려면 `Build/DuelAir-20261105-185711/JujutsuDuel.exe`를 연다. 실행 파일과 Data 폴더·DLL이 있는 폴더 전체를 함께 보관한다. 일반 실행은 자동검사나 자동종료를 시작하지 않는다.
 

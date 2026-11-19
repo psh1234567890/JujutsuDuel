@@ -120,7 +120,7 @@ namespace JujutsuDuel.Prototype
             Deactivate();
         }
 
-        private void Deactivate()
+        internal void Deactivate()
         {
             active = false;
             ShowIndicator(false);

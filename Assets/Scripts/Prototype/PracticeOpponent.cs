@@ -16,13 +16,45 @@ namespace JujutsuDuel.Prototype
 
         private Health health;
         private CityPursuit pursuit;
+        private CombatMotion combatMotion;
+        private DuelDomain domain, enemyDomain;
+        private HeldSpell ao, aka;
+        private DismantleAttack dismantle;
+        private CleaveAttack cleave;
+        private InfinityDefense enemyInfinity;
+        private DomainAmplification amplification;
+        private DuelAimVisuals slashView;
         private float readyAt;
         private float nextPunchAt;
+        private float nextTechniqueAt, counterAt;
+        private bool domainUsed, prepareAka;
         private Health summonTarget;
 
         public bool IsPassive { get; private set; }
 
         internal void PrioritizeSummon(Health summon) { summonTarget = summon; }
+
+        internal void ConfigureDuel(DuelDomain own, DuelDomain enemy)
+        {
+            domain = own;
+            enemyDomain = enemy;
+            motor.EnableAerialCombat(own.HasClosedBarrier ? CombatCharacter.Gojo : CombatCharacter.Sukuna);
+            GetComponentInChildren<GojoMotionPresenter>()?.ConfigureDuel(own);
+            if (own.HasClosedBarrier)
+            {
+                foreach (var spell in GetComponents<HeldSpell>())
+                {
+                    if (spell.Kind == AttackKind.Ao) ao = spell;
+                    if (spell.Kind == AttackKind.Aka) aka = spell;
+                }
+                return;
+            }
+            dismantle = GetComponent<DismantleAttack>();
+            cleave = GetComponent<CleaveAttack>();
+            amplification = GetComponent<DomainAmplification>();
+            enemyInfinity = target.GetComponent<InfinityDefense>();
+            if (own.LineMaterial != null) slashView = new DuelAimVisuals(transform, own.LineMaterial, true);
+        }
 
         public void SetPassive(bool passive)
         {
@@ -34,6 +66,11 @@ namespace JujutsuDuel.Prototype
                 // Only an in-flight attack needs cancellation. Before Awake, an idle
                 // punch has no cached fist rest pose yet and must not be reset.
                 if (punch != null && punch.IsAttacking) punch.CancelAttack();
+                domain?.StopDuelCast();
+                ao?.ConsumeHeld();
+                aka?.ConsumeHeld();
+                amplification?.Deactivate();
+                counterAt = 0f;
             }
             else
             {
@@ -46,6 +83,7 @@ namespace JujutsuDuel.Prototype
         private void Awake()
         {
             health = GetComponent<Health>();
+            combatMotion = GetComponent<CombatMotion>();
             pursuit = new CityPursuit(GetComponent<CharacterController>());
             if (motor == null)
             {
@@ -67,7 +105,8 @@ namespace JujutsuDuel.Prototype
             if (health == null || !health.isActiveAndEnabled || health.IsDefeated || health.IsDamageStopped
                 || (life != null && life.IsStopped) || target == null || !target.gameObject.activeInHierarchy
                 || target.root == transform.root || motor == null || !motor.isActiveAndEnabled
-                || punch == null || !punch.isActiveAndEnabled || Time.time < readyAt)
+                || punch == null || !punch.isActiveAndEnabled
+                || (domain != null && combatMotion != null && combatMotion.IsKnockedBack))
             {
                 return;
             }
@@ -80,19 +119,112 @@ namespace JujutsuDuel.Prototype
             }
 
             Vector3 targetPosition = targetHealth.transform.position;
+            if (Time.time < readyAt)
+            {
+                // The player can open the fight with a domain before the first AI attack.
+                if (domain != null) TryDomain(Vector3.Distance(transform.position, targetPosition), false);
+                return;
+            }
             Vector3 offset = Vector3.ProjectOnPlane(targetPosition - transform.position, Vector3.up);
             float distance = offset.magnitude;
-            Vector3 movement = pursuit.Direction(targetPosition, stoppingDistance, motor.WalkSpeed * Time.deltaTime, out bool detouring);
+            float heightDifference = targetPosition.y - transform.position.y;
+            HeldSpell held = ao?.State == SpellState.Holding ? ao : aka?.State == SpellState.Holding ? aka : null;
+            float stopAt = held != null ? 5f : stoppingDistance;
+            Vector3 movement = pursuit.Direction(targetPosition, stopAt, motor.WalkSpeed * Time.deltaTime, out bool detouring);
             Vector3 facingPoint = detouring && movement.sqrMagnitude > .001f
                 ? transform.position + movement * 10f : targetPosition;
-            motor.Tick(movement, facingPoint, Time.deltaTime);
+            if (domain != null)
+            {
+                motor.TickAerial(movement, facingPoint, Time.deltaTime, heightDifference > .65f,
+                    heightDifference < -.14f, null);
+                if (TryDuelAction(targetHealth, held)) return;
+            }
+            else motor.Tick(movement, facingPoint, Time.deltaTime);
 
             if (!detouring && distance <= attackDistance && distance > 0.01f && Time.time >= nextPunchAt
+                && (domain == null || Mathf.Abs(heightDifference) < .8f)
                 && Vector3.Dot(transform.forward, offset.normalized) >= 0.8f && punch.TryPunch())
             {
                 // Reuse normal windup, reach, wall checks and damage. No direct or guaranteed hit.
                 nextPunchAt = Time.time + attackInterval;
             }
         }
+
+        private bool TryDuelAction(Health targetHealth, HeldSpell held)
+        {
+            Vector3 targetPosition = targetHealth.transform.position;
+            Vector3 aim = targetPosition + Vector3.up * 1.05f;
+            float range = Vector3.Distance(transform.position, targetPosition);
+            bool visible = !Physics.Linecast(transform.position + Vector3.up * 1.05f, aim,
+                CityArena.GeometryMask, QueryTriggerInteraction.Ignore);
+            if (TryDomain(range, visible)) return true;
+            if (held != null)
+            {
+                if (held.ReadyToRelease && visible && range < held.SelectedRange - .5f)
+                    held.TryToggle(aim, true);
+                else if (range < attackDistance || range > 24f) held.ConsumeHeld();
+                // Finish the chant and aiming sequence before returning to melee.
+                return held.State == SpellState.Holding;
+            }
+
+            if (amplification != null)
+            {
+                bool needed = enemyInfinity != null && enemyInfinity.IsActive &&
+                    targetHealth.transform == target && range < 3f;
+                if (needed != amplification.RestrictsTechniques) amplification.TryToggle();
+                if (needed) return false;
+                if (cleave != null && cleave.IsAttacking) return true;
+            }
+
+            if (!visible || punch.IsAttacking || Time.time < nextTechniqueAt) return false;
+            bool used = domain.HasClosedBarrier ? TryGojoSpell(aim, range)
+                : range < 1.8f && cleave != null && cleave.TryCleave()
+                    || range >= 3f && range < 17f && dismantle != null && dismantle.TryFire(aim, true);
+            if (!used) return false;
+            nextTechniqueAt = Time.time + 4f;
+            return true;
+        }
+
+        private bool TryGojoSpell(Vector3 aim, float range)
+        {
+            if (range < 3f || range > 13f) return false;
+            HeldSpell spell = prepareAka ? aka : ao;
+            if (spell == null || spell.State != SpellState.Empty || !spell.TryToggle(aim, true)) return false;
+            spell.TryAdjustRange(1);
+            prepareAka = !prepareAka;
+            return true;
+        }
+
+        private bool TryDomain(float range, bool visible)
+        {
+            if (domainUsed) return false;
+            bool reacting = enemyDomain.IsCasting && range < (domain.HasClosedBarrier ? 24f : 65f)
+                && Vector3.Distance(transform.position, enemyDomain.Center)
+                < enemyDomain.Radius + domain.Radius;
+            if (reacting && counterAt <= 0f)
+                counterAt = Time.time + Mathf.Max(.35f, enemyDomain.CastSeconds - domain.CastSeconds + .04f);
+            else if (!reacting) counterAt = 0f;
+
+            bool counter = reacting && Time.time >= counterAt;
+            bool pressured = !reacting && visible && health.CurrentHealth <= health.MaximumHealth * .6f
+                && range <= (domain.HasClosedBarrier ? 8f : 24f);
+            if ((counter || pressured) && (cleave == null || !cleave.IsAttacking) && domain.TryExpand())
+            {
+                domainUsed = true;
+                amplification?.Deactivate();
+                return true;
+            }
+            return reacting;
+        }
+
+        private void LateUpdate()
+        {
+            if (slashView == null || Camera.main is not Camera camera) return;
+            foreach (var shot in dismantle.Shots)
+                if (shot != null && shot.IsAvailable && shot.IsLaunched)
+                    slashView.DrawSlash(camera, shot.transform.position);
+        }
+
+        private void OnDestroy() => slashView?.Dispose();
     }
 }
