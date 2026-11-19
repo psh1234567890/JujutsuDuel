@@ -14,7 +14,7 @@ namespace JujutsuDuel.Prototype
         private readonly Quaternion[] held = new Quaternion[15];
         private readonly Quaternion[] released;
         private readonly Quaternion[] open = new Quaternion[15];
-        private readonly Quaternion[] seal = new Quaternion[15];
+        private readonly Quaternion[] fist = new Quaternion[15];
         private readonly Quaternion[] previous = new Quaternion[15];
         private readonly Quaternion palmBasis;
         private readonly float palmLength;
@@ -64,11 +64,11 @@ namespace JujutsuDuel.Prototype
             SetFinger(fingers[2], 2, new Vector3(8, 16, 24), new Vector3(1, 1, 1), open);
             SetFinger(fingers[3], 3, new Vector3(11, 21, 32), new Vector3(-8, -7, -5), open);
             SetFinger(fingers[4], 4, new Vector3(15, 27, 40), new Vector3(-17, -13, -10), open);
-            Vector3 sealThumb = right ? new Vector3(31, 55, 75) : new Vector3(19, 38, 56);
-            Vector3 sealCurl = right ? new Vector3(67, 154, 213) : new Vector3(26, 59, 90);
-            SetFinger(fingers[0], 0, sealThumb, new Vector3(22, 10, -8), seal);
+            // Both hands fold toward the palm, with the thumb crossing over the fingers.
+            if (Vector3.Dot(normal, fingers[0][0].position - wrist.position) < 0f) normal = -normal;
+            SetFinger(fingers[0], 0, new Vector3(28, 54, 76), new Vector3(5, -32, -48), fist);
             for (int finger = 1; finger < fingers.Length; finger++)
-                SetFinger(fingers[finger], finger, sealCurl, Vector3.zero, seal);
+                SetFinger(fingers[finger], finger, new Vector3(70, 154, 216), Vector3.zero, fist);
 
             void SetFinger(Transform[] chain, int finger, Vector3 flexion, Vector3 spread, Quaternion[] pose)
             {
@@ -109,7 +109,13 @@ namespace JujutsuDuel.Prototype
 
         internal void ApplyOpen(float weight) => ApplyPose(open, weight);
 
-        internal void ApplySeal(float weight) => ApplyPose(seal, weight);
+        internal void ApplyFist(Vector3 forearm, float weight)
+        {
+            Vector3 palmAxis = wrist.rotation * palmBasis * Vector3.forward;
+            Quaternion straighten = Quaternion.FromToRotation(palmAxis, forearm);
+            wrist.rotation = Quaternion.Slerp(Quaternion.identity, straighten, weight) * wrist.rotation;
+            ApplyPose(fist, weight);
+        }
 
         private void ApplyPose(Quaternion[] pose, float weight, float release = 0f)
         {

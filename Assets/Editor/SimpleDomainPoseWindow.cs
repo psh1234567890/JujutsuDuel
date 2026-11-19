@@ -59,7 +59,7 @@ namespace JujutsuDuel.EditorTools
 
         private void OnGUI()
         {
-            if (preview == null && previewError == null)
+            if (preview == null && string.IsNullOrEmpty(previewError))
                 InitializePreview();
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
@@ -232,14 +232,7 @@ namespace JujutsuDuel.EditorTools
 
             EditorGUILayout.Space(6f);
             settings.levelFeet = EditorGUILayout.ToggleLeft("발 방향을 다리 회전과 분리", settings.levelFeet);
-            settings.claspHands = EditorGUILayout.ToggleLeft("양손 맞잡기", settings.claspHands);
             Distance("골반 높이 보정 (cm)", ref settings.hipsHeightOffset, -20f, 20f);
-            using (new EditorGUI.DisabledScope(!settings.claspHands))
-            {
-                Distance("손 높이 보정 (cm)", ref settings.handHeightOffset, -15f, 15f);
-                Distance("손 앞뒤 보정 (cm)", ref settings.handForwardOffset, -15f, 15f);
-                Distance("손목 간격 (cm)", ref settings.wristGap, 8f, 30f);
-            }
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("왼쪽 → 오른쪽")) { settings.CopySide(true); poseChanged = true; }

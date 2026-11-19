@@ -10,14 +10,13 @@ namespace JujutsuDuel.Prototype
         private readonly struct LimbSample
         {
             internal readonly Quaternion Upper, Lower;
-            internal readonly Vector3 Joint, End;
+            internal readonly Vector3 Joint;
 
-            internal LimbSample(Quaternion upper, Quaternion lower, Vector3 joint, Vector3 end)
+            internal LimbSample(Quaternion upper, Quaternion lower, Vector3 joint)
             {
                 Upper = upper;
                 Lower = lower;
                 Joint = joint;
-                End = end;
             }
         }
 
@@ -25,7 +24,7 @@ namespace JujutsuDuel.Prototype
         {
             private readonly Transform upper, lower, end;
             private readonly Quaternion upperOffset, lowerOffset;
-            private readonly float upperLength, lowerLength;
+            private readonly float upperLength;
             internal Vector3 Position => end.position;
 
             internal Limb(Animator animator, Transform actor, HumanBodyBones upperBone, HumanBodyBones lowerBone,
@@ -35,7 +34,6 @@ namespace JujutsuDuel.Prototype
                 lower = animator.GetBoneTransform(lowerBone);
                 end = animator.GetBoneTransform(endBone);
                 upperLength = Vector3.Distance(upper.position, lower.position);
-                lowerLength = Vector3.Distance(lower.position, end.position);
                 upperOffset = BindSegment(upper, lower, actor);
                 lowerOffset = BindSegment(lower, end, actor);
             }
@@ -46,20 +44,7 @@ namespace JujutsuDuel.Prototype
                 Quaternion lowerFrame = upperFrame * bend;
                 Vector3 joint = upper.position + upperFrame * (Vector3.down * upperLength);
                 return new LimbSample(SegmentRotation(upperFrame) * upperOffset,
-                    SegmentRotation(lowerFrame) * lowerOffset, joint, joint + lowerFrame * (Vector3.down * lowerLength));
-            }
-
-            internal void Reach(LimbSample sample, Vector3 target, Quaternion wrist, float weight)
-            {
-                Quaternion upperFrom = upper.localRotation, lowerFrom = lower.localRotation;
-                Quaternion handFrom = end.localRotation;
-                upper.rotation = sample.Upper;
-                lower.rotation = sample.Lower;
-                GojoSpellHands.SolveArm(upper, lower, end, target, sample.Joint);
-                end.rotation = wrist;
-                upper.localRotation = Quaternion.Slerp(upperFrom, upper.localRotation, weight);
-                lower.localRotation = Quaternion.Slerp(lowerFrom, lower.localRotation, weight);
-                end.localRotation = Quaternion.Slerp(handFrom, end.localRotation, weight);
+                    SegmentRotation(lowerFrame) * lowerOffset, joint);
             }
 
             internal void Follow(LimbSample sample, float weight)
@@ -243,35 +228,10 @@ namespace JujutsuDuel.Prototype
                 Quaternion.AngleAxis(-settings.elbowL.bend, Vector3.right));
             LimbSample right = rightArm.Sample(torso, SwingRotation(settings.armR, -1),
                 Quaternion.AngleAxis(-settings.elbowR.bend, Vector3.right));
-            if (!settings.claspHands)
-            {
-                leftArm.Follow(left, weight);
-                rightArm.Follow(right, weight);
-                return;
-            }
-
-            Vector3 difference = right.End - left.End;
-            Vector3 across = difference.sqrMagnitude > .0001f ? difference.normalized : torso * Vector3.right;
-            Vector3 up = actor.up;
-            Vector3 forward = Vector3.ProjectOnPlane(torso * Vector3.forward, up).normalized;
-            Vector3 center = (left.End + right.End) * .5f;
-            center += forward * settings.handForwardOffset + up * settings.handHeightOffset;
-            center += forward * Mathf.Max(0f, .12f * scale - Vector3.Dot(center - chest.position, forward));
-            center -= up * Mathf.Max(0f, .15f * scale - Vector3.Dot(head.position - center, up));
-
-            // Use the authored elbow poles and close the proxy model's gap
-            // between the hands so the actual fingers can form the seal.
-            Vector3 leftFingers = across + up * .14f;
-            Vector3 rightFingers = -across + up * .12f;
-            Vector3 leftPalm = -forward - up * .18f;
-            Vector3 rightPalm = -forward + up * .35f;
-            Quaternion leftWrist = leftHand?.WristRotation(leftFingers, leftPalm) ?? Quaternion.LookRotation(leftFingers, leftPalm);
-            Quaternion rightWrist = rightHand?.WristRotation(rightFingers, rightPalm) ?? Quaternion.LookRotation(rightFingers, rightPalm);
-            float halfGap = settings.wristGap * .5f;
-            leftArm.Reach(left, center + (-across * (halfGap + .0015f) + forward * .024f) * scale, leftWrist, weight);
-            rightArm.Reach(right, center + across * ((halfGap - .0015f) * scale), rightWrist, weight);
-            leftHand?.ApplySeal(weight);
-            rightHand?.ApplySeal(weight);
+            leftArm.Follow(left, weight);
+            rightArm.Follow(right, weight);
+            leftHand?.ApplyFist(leftArm.Position - leftArm.JointPosition, weight);
+            rightHand?.ApplyFist(rightArm.Position - rightArm.JointPosition, weight);
         }
 
         private static float SoleBottom(Quaternion ankle, float height, float heel, float toe, float halfWidth)

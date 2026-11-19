@@ -31,11 +31,7 @@ namespace JujutsuDuel.Prototype
         public AnkleAngles ankleR = new AnkleAngles { pitch = -5f, yaw = 46f };
 
         public bool levelFeet = true;
-        public bool claspHands = true;
         [Range(-.2f, .2f)] public float hipsHeightOffset;
-        [Range(-.15f, .15f)] public float handForwardOffset;
-        [Range(-.15f, .15f)] public float handHeightOffset;
-        [Range(.08f, .30f)] public float wristGap = .159f;
 
         public void CopySide(bool fromLeft)
         {
@@ -99,9 +95,6 @@ namespace JujutsuDuel.Prototype
             ClampAnkle(ref ankleL);
             ClampAnkle(ref ankleR);
             hipsHeightOffset = Limit(hipsHeightOffset, -.2f, .2f);
-            handForwardOffset = Limit(handForwardOffset, -.15f, .15f);
-            handHeightOffset = Limit(handHeightOffset, -.15f, .15f);
-            wristGap = Limit(wristGap, .08f, .30f);
         }
 
         private static void ClampLimb(ref LimbAngles limb, bool hip)
