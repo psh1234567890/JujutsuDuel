@@ -24,12 +24,24 @@ namespace JujutsuDuel.Prototype
         private PracticeOpponent opponent;
         private SimpleDomainField field;
         private float remaining, readyAt;
+        private float activationStartedAt = float.NegativeInfinity;
         private Func<Health, bool> networkPressure;
 
         public bool IsActive => field != null && CanAct();
         public float Remaining => IsActive ? remaining : 0f;
         internal byte Integrity => IsActive ? (byte)Mathf.CeilToInt(remaining / duration * 100f) : (byte)0;
         internal bool UnderPressure { get; private set; }
+        internal float ActivationPoseWeight
+        {
+            get
+            {
+                float elapsed = Time.time - activationStartedAt;
+                return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .14f, elapsed))
+                    * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.33f, .57f, elapsed)));
+            }
+        }
+
+        internal void PresentActivation() => activationStartedAt = Time.time;
 
         internal void ConfigureNetworkPressure(Func<Health, bool> pressure)
         {
@@ -66,6 +78,7 @@ namespace JujutsuDuel.Prototype
                 || fieldMaterial == null || energy == null || !energy.TrySpend(energyCost)) return false;
             remaining = duration;
             field = SimpleDomainField.Create(transform, radius, fieldMaterial);
+            PresentActivation();
             RefreshStatus();
             return true;
         }

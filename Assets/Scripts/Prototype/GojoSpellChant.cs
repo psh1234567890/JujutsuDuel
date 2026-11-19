@@ -113,6 +113,7 @@ namespace JujutsuDuel.Prototype
         private void Interrupt()
         {
             if (aka != null && aka.ReleasePending) aka.ConsumeHeld();
+            if (purple != null && purple.ReleasePending) purple.CancelHeld();
             if (!IsChanting) return;
             if (preparing == AttackKind.Ao) ao?.ConsumeHeld();
             else if (preparing == AttackKind.Aka) aka?.ConsumeHeld();

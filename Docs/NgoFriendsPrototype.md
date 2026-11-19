@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 33 aerial pursuit and Gojo stances
+
+- Mahoraga tracks targets in the air and closes the gap after its melee knockback. Both peers see Purple aim before launch and Gojo's Simple Domain stance. Use the Windows builds under `Build/AirPressure-20261119/Ngo`.
+
 ### Protocol 32 projectile speeds and Purple effects
 
 - Gojo and Sukuna move horizontally at 16 m/s. The host simulates Gojo's faster projectiles and Mahoraga's steered leaps. Remote Purple uses the same expanding shockwaves and rising cloud on each peer. Both players use the Windows builds under `Build/PowerPass-20261119/Ngo`.

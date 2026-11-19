@@ -804,6 +804,7 @@ namespace JujutsuDuel.NgoPrototype
                 Aka.Launched += PresentAkaLaunch;
                 if (spellChant != null) spellChant.Cancelled += SendCastCancellation;
                 Fusion.Fused += ObservePurple;
+                Fusion.ReleaseQueued += PresentPurpleAim;
                 Fusion.Launched += PresentPurpleLaunch;
             }
             else
@@ -817,6 +818,7 @@ namespace JujutsuDuel.NgoPrototype
                 Aka.Launched -= PresentAkaLaunch;
                 if (spellChant != null) spellChant.Cancelled -= SendCastCancellation;
                 Fusion.Fused -= ObservePurple;
+                Fusion.ReleaseQueued -= PresentPurpleAim;
                 Fusion.Launched -= PresentPurpleLaunch;
             }
         }
@@ -844,6 +846,7 @@ namespace JujutsuDuel.NgoPrototype
         private void PresentAoLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Ao, orb);
         private void PresentAkaAim(Vector3 aimPoint, bool spatialAim) => PresentAkaAimRpc(aimPoint, spatialAim);
         private void PresentAkaLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Aka, orb);
+        private void PresentPurpleAim(Vector3 aimPoint, bool spatialAim) => PresentPurpleAimRpc(aimPoint, spatialAim);
         private void PresentPurpleLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Murasaki, orb);
         private void PresentSpellLaunch(AttackKind kind, SpellOrb orb) =>
             PresentSpellCastRpc(kind, true, orb.transform.position, orb.transform.forward, 0d);
@@ -893,6 +896,13 @@ namespace JujutsuDuel.NgoPrototype
         {
             if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
             spellHands?.StartAkaAim(aimPoint, spatialAim);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void PresentPurpleAimRpc(Vector3 aimPoint, bool spatialAim, RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+            spellHands?.StartPurpleAim(aimPoint, spatialAim);
         }
 
         [Rpc(SendTo.NotServer)]
@@ -1089,7 +1099,10 @@ namespace JujutsuDuel.NgoPrototype
                 while (pendingDomainSlashes.TryDequeue(out Vector3 point)) domainView.FlashSlash(point);
             }
             if (simpleIntegrity.Value > 0 && simpleView == null && simple != null)
+            {
                 simpleView = simple.CreatePresentation();
+                simple.PresentActivation();
+            }
             if (simpleView != null)
             {
                 if (simpleIntegrity.Value > 0)
@@ -1148,7 +1161,7 @@ namespace JujutsuDuel.NgoPrototype
 
             blueProxy?.Render(AoPhase.Value, AoPosition.Value, spellHands?.AoHeldAnchor, spellHands?.AoHeldScale ?? 1f);
             redProxy?.Render(AkaPhase.Value, AkaPosition.Value, spellHands?.AkaHeldAnchor, spellHands?.AkaHeldScale ?? 1f);
-            purpleProxy?.Render(PurplePhase.Value, PurplePosition.Value);
+            purpleProxy?.Render(PurplePhase.Value, PurplePosition.Value, spellHands?.PurpleHeldAnchor, spellHands?.PurpleHeldScale ?? 1f);
         }
 
         private static bool Finite(float value)

@@ -40,6 +40,8 @@ namespace JujutsuDuel.Prototype
         private MixamoRigMotion mixamoMotion, runMotion;
         private DuelDomain duelDomain;
         private GojoV10DomainPose gojoSeal;
+        private SimpleDomain simple;
+        private SimpleDomainPose simplePose;
         private SukunaEnmatenPose sukunaSeal;
         private Transform leftThigh, leftShin, leftFoot;
         private Vector3 previousPosition;
@@ -58,7 +60,12 @@ namespace JujutsuDuel.Prototype
         {
             if (animator == null || !animator.isHuman) return;
             duelDomain = domain;
-            if (domain.HasClosedBarrier) gojoSeal = GojoV10DomainPose.Bind(animator.transform);
+            if (domain.HasClosedBarrier)
+            {
+                gojoSeal = GojoV10DomainPose.Bind(animator.transform);
+                simple = actor.GetComponent<SimpleDomain>();
+                if (simple != null) simplePose = new SimpleDomainPose(actor, animator);
+            }
             else sukunaSeal = SukunaEnmatenPose.Bind(actor, animator);
             leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
             leftShin = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
@@ -206,7 +213,11 @@ namespace JujutsuDuel.Prototype
                 GojoTwoHitMotion.AimBoneInWorld(leftThigh, leftShin, actor.TransformDirection(new Vector3(-.06f, -1f, .76f)), hoverWeight);
                 GojoTwoHitMotion.AimBoneInWorld(leftShin, leftFoot, actor.TransformDirection(new Vector3(-.06f, -1f, -1.4f)), hoverWeight);
             }
-            if (sealWeight <= 0f) return;
+            if (sealWeight <= 0f)
+            {
+                if (punch == null || !punch.IsAttacking) simplePose?.Apply(simple.ActivationPoseWeight);
+                return;
+            }
             float progress = casting ? duelDomain.CastMotionProgress(duelDomain.CastProgress) : -1f;
             gojoSeal?.Apply(progress, sealWeight, rightArmOnly: airborne);
             sukunaSeal?.Apply(progress, sealWeight);

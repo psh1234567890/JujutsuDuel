@@ -12,11 +12,17 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private SpellOrb orbPrefab;
 
         private SpellOrb orb;
+        private double releaseAt;
+        private Vector3 launchAim;
+        private bool launchSpatially;
+        internal const float AimSeconds = .34f;
+        internal bool ReleasePending => releaseAt > 0d;
         internal GojoSpellChant Chant { get; set; }
 
         // Accepted actions only; observers do not own fusion, costs or flight timing.
         public event System.Action<SpellOrb> Fused;
         public event System.Action<SpellOrb> Launched;
+        internal event System.Action<Vector3, bool> ReleaseQueued;
 
         public SpellOrb ActiveOrb => orb;
         public SpellState State => orb == null ? SpellState.Empty
@@ -31,11 +37,15 @@ namespace JujutsuDuel.Prototype
 
             if (State == SpellState.Holding)
             {
-                if (Chant != null && !Chant.CanRelease(AttackKind.Murasaki)) return false;
-                Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, aimPoint, spatialAim, transform.forward);
-
-                orb.Launch(direction, spatialAim);
-                Launched?.Invoke(orb);
+                if (ReleasePending || Chant != null && !Chant.CanRelease(AttackKind.Murasaki)) return false;
+                launchAim = aimPoint;
+                launchSpatially = spatialAim;
+                if (Chant == null) Release();
+                else
+                {
+                    releaseAt = Time.timeAsDouble + AimSeconds;
+                    ReleaseQueued?.Invoke(aimPoint, spatialAim);
+                }
                 return true;
             }
 
@@ -60,18 +70,42 @@ namespace JujutsuDuel.Prototype
             return true;
         }
 
+        private void Update()
+        {
+            if (!ReleasePending || PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (State != SpellState.Holding || DuelTechniqueRecovery.BlocksInnate(this) ||
+                !Chant.CanRelease(AttackKind.Murasaki))
+            {
+                CancelHeld();
+                return;
+            }
+            if (Time.timeAsDouble >= releaseAt) Release();
+        }
+
+        private void Release()
+        {
+            releaseAt = 0d;
+            Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, launchAim, launchSpatially, transform.forward);
+            orb.Launch(direction, launchSpatially);
+            Launched?.Invoke(orb);
+        }
+
         internal void CancelHeld()
         {
-            if (State != SpellState.Holding) return;
-            orb.gameObject.SetActive(false);
-            Destroy(orb.gameObject);
-            orb = null;
-            Chant?.Cancel(AttackKind.Murasaki);
+            bool queued = ReleasePending;
+            releaseAt = 0d;
+            if (State == SpellState.Holding)
+            {
+                orb.gameObject.SetActive(false);
+                Destroy(orb.gameObject);
+                orb = null;
+            }
+            Chant?.Cancel(AttackKind.Murasaki, queued);
         }
 
         private void OnDisable()
         {
-            Chant?.Cancel(AttackKind.Murasaki);
+            CancelHeld();
             if (orb != null)
             {
                 Destroy(orb.gameObject);

@@ -4,7 +4,7 @@ namespace JujutsuDuel.Prototype
 {
     public enum AoCastPhase { Neutral, Creating, Holding, Releasing, Recovering }
     public enum AkaCastPhase { Neutral, Creating, Holding, Releasing, Recovering, Aiming }
-    public enum MurasakiCastPhase { Neutral, Fusing, Holding, Releasing, Recovering }
+    public enum MurasakiCastPhase { Neutral, Fusing, Holding, Releasing, Recovering, Aiming }
 
     // Presentation only. Spell creation, costs, flight, hits and fusion stay in their existing owners.
     [DisallowMultipleComponent]
@@ -81,6 +81,8 @@ namespace JujutsuDuel.Prototype
         private readonly Vector3[] akaFingerCurlAxes = new Vector3[12];
         private bool akaFingersPosed;
         private GojoV10SpellHand aoV10Hand, akaV10Hand;
+        private SimpleDomain simple;
+        private SimpleDomainPose simplePose;
         private LineRenderer akaCharge;
         private float akaChantSeconds;
         private Vector3 akaReleaseDirection;
@@ -96,6 +98,8 @@ namespace JujutsuDuel.Prototype
         private Quaternion murasakiLeftWrist = Quaternion.identity, murasakiRightWrist = Quaternion.identity;
         private Quaternion murasakiStartLeftWrist = Quaternion.identity, murasakiStartRightWrist = Quaternion.identity;
         private Vector3 fusionBlueStart, fusionRedStart;
+        private Vector3 purpleAim;
+        private bool purpleSpatialAim, purpleWasAimed;
         private LineRenderer fusionBlueRing, fusionRedRing;
         private bool convergencePending;
         private bool networkPresentation, networkStopped, networkAo, networkAka, networkFusion;
@@ -128,6 +132,19 @@ namespace JujutsuDuel.Prototype
             : heldIngredientScale;
         internal Transform AoHeldAnchor => aoV10Hand != null ? aoSocket : null;
         internal Transform AkaHeldAnchor => akaV10Hand != null && UsesAkaPreparation ? akaSocket : null;
+        internal Transform PurpleHeldAnchor => animateMurasakiCast ? fusionSocket : null;
+        internal float PurpleHeldScale
+        {
+            get
+            {
+                if (MurasakiPhase == MurasakiCastPhase.Aiming)
+                    return Mathf.Lerp(heldFusionScale, .19f, Mathf.SmoothStep(0f, 1f, murasakiElapsed / .19f));
+                if (MurasakiPhase == MurasakiCastPhase.Fusing)
+                    return heldFusionScale * Mathf.Lerp(.45f, 1f,
+                        Mathf.SmoothStep(0f, 1f, murasakiElapsed / Mathf.Max(.01f, murasakiFuseSeconds)));
+                return heldFusionScale;
+            }
+        }
         public int LastUpdatedFrame { get; private set; }
 
         internal void UseNetworkPresentation() => networkPresentation = true;
@@ -207,6 +224,8 @@ namespace JujutsuDuel.Prototype
                 akaHoldOffset = new Vector3(.24f, .10f, .34f);
                 akaReleaseOffset = new Vector3(.19f, .08f, .51f);
             }
+            simple = actor.GetComponent<SimpleDomain>();
+            if (simple != null) simplePose = new SimpleDomainPose(actor, animator);
             UpdateSockets();
             HideAim();
             var middle = animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
@@ -295,6 +314,7 @@ namespace JujutsuDuel.Prototype
             if (murasaki != null)
             {
                 murasaki.Fused += OnMurasakiFused;
+                murasaki.ReleaseQueued += StartPurpleAim;
                 murasaki.Launched += OnMurasakiLaunched;
             }
             ResetAoCast();
@@ -305,6 +325,7 @@ namespace JujutsuDuel.Prototype
         private void OnMurasakiFused(SpellOrb orb)
         {
             if (!animateMurasakiCast) return;
+            purpleWasAimed = false;
             StartMurasakiPhase(MurasakiCastPhase.Fusing);
             fusionBlueStart = actor.InverseTransformPoint(aoSocket.position);
             fusionRedStart = actor.InverseTransformPoint(akaSocket.position);
@@ -315,6 +336,18 @@ namespace JujutsuDuel.Prototype
         {
             if (animateMurasakiCast) StartMurasakiPhase(MurasakiCastPhase.Releasing);
         }
+
+        internal void StartPurpleAim(Vector3 aim, bool spatialAim)
+        {
+            if (!animateMurasakiCast || leftHand == null || rightHand == null) return;
+            purpleWasAimed = true;
+            purpleAim = aim;
+            purpleSpatialAim = spatialAim;
+            StartMurasakiPhase(MurasakiCastPhase.Aiming);
+        }
+
+        private Vector3 PurpleDirection(Vector3 origin) =>
+            SpellOrb.DirectionTo(origin, purpleAim, purpleSpatialAim, actor.forward).normalized;
 
         private void StartMurasakiPhase(MurasakiCastPhase phase)
         {
@@ -359,7 +392,7 @@ namespace JujutsuDuel.Prototype
             }
             if (holding && MurasakiPhase == MurasakiCastPhase.Neutral)
                 StartMurasakiPhase(MurasakiCastPhase.Holding);
-            else if (!holding && (MurasakiPhase == MurasakiCastPhase.Fusing || MurasakiPhase == MurasakiCastPhase.Holding))
+            else if (!holding && MurasakiPhase is MurasakiCastPhase.Fusing or MurasakiCastPhase.Holding or MurasakiCastPhase.Aiming)
                 StartMurasakiPhase(MurasakiCastPhase.Recovering);
             if (MurasakiPhase == MurasakiCastPhase.Neutral) return;
             murasakiElapsed += Time.deltaTime;
@@ -374,11 +407,11 @@ namespace JujutsuDuel.Prototype
                 murasakiElapsed -= Mathf.Max(0.01f, murasakiReleaseSeconds);
                 MurasakiPhase = MurasakiCastPhase.Recovering;
                 murasakiStartLeftWeight = murasakiStartRightWeight = 1f;
-                murasakiStartLeftOffset = murasakiLeftReleaseOffset;
-                murasakiStartRightOffset = murasakiRightReleaseOffset;
-                murasakiStartChest = Quaternion.Euler(-3f, 0f, 0f);
-                murasakiStartLeftWrist = Quaternion.LookRotation(Vector3.up, Vector3.forward) * Quaternion.Inverse(aoPalmBasis);
-                murasakiStartRightWrist = Quaternion.LookRotation(Vector3.up, Vector3.forward) * Quaternion.Inverse(akaPalmBasis);
+                murasakiStartLeftOffset = murasakiLeftOffset;
+                murasakiStartRightOffset = murasakiRightOffset;
+                murasakiStartChest = murasakiChest;
+                murasakiStartLeftWrist = murasakiLeftWrist;
+                murasakiStartRightWrist = murasakiRightWrist;
             }
             if (MurasakiPhase == MurasakiCastPhase.Recovering && murasakiElapsed >= Mathf.Max(0.01f, murasakiRecoverSeconds))
             {
@@ -386,6 +419,7 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             bool releasing = MurasakiPhase == MurasakiCastPhase.Releasing;
+            bool aiming = MurasakiPhase == MurasakiCastPhase.Aiming;
             bool recovering = MurasakiPhase == MurasakiCastPhase.Recovering;
             if (MurasakiPhase == MurasakiCastPhase.Holding)
             {
@@ -395,16 +429,27 @@ namespace JujutsuDuel.Prototype
                 murasakiChest = Quaternion.Euler(-1f, 0f, 0f);
                 return;
             }
-            float duration = recovering ? murasakiRecoverSeconds : releasing ? murasakiReleaseSeconds : murasakiFuseSeconds;
+            float duration = recovering ? murasakiRecoverSeconds : aiming ? .21f
+                : releasing ? murasakiReleaseSeconds : murasakiFuseSeconds;
             float t = Mathf.SmoothStep(0f, 1f, murasakiElapsed / Mathf.Max(0.01f, duration));
             murasakiLeftWeight = recovering ? murasakiStartLeftWeight * (1f - t) : Mathf.Lerp(murasakiStartLeftWeight, 1f, t);
             murasakiRightWeight = recovering ? murasakiStartRightWeight * (1f - t) : Mathf.Lerp(murasakiStartRightWeight, 1f, t);
             murasakiLeftOffset = recovering ? murasakiStartLeftOffset : Vector3.Lerp(murasakiStartLeftOffset,
-                releasing ? murasakiLeftReleaseOffset : murasakiLeftHoldOffset, t);
+                aiming ? new Vector3(-.24f, -.11f, .24f)
+                    : releasing ? purpleWasAimed ? murasakiStartLeftOffset : murasakiLeftReleaseOffset : murasakiLeftHoldOffset, t);
+            Vector3 aimedRight = new Vector3(.22f, .03f, .59f);
+            if (aiming)
+            {
+                Vector3 heading = actor.InverseTransformDirection(PurpleDirection(chest.position));
+                aimedRight.x += Mathf.Clamp(heading.x * .25f, -.19f, .19f);
+                aimedRight.y += Mathf.Clamp(heading.y * .52f, -.23f, .32f);
+            }
             murasakiRightOffset = recovering ? murasakiStartRightOffset : Vector3.Lerp(murasakiStartRightOffset,
-                releasing ? murasakiRightReleaseOffset : murasakiRightHoldOffset, t);
+                aiming ? aimedRight : releasing ? purpleWasAimed
+                    ? murasakiStartRightOffset + new Vector3(0f, .025f, .04f) : murasakiRightReleaseOffset : murasakiRightHoldOffset, t);
             murasakiChest = recovering ? Quaternion.Slerp(murasakiStartChest, Quaternion.identity, t)
-                : Quaternion.Slerp(murasakiStartChest, Quaternion.Euler(releasing ? -3f : -1f, 0f, 0f), t);
+                : Quaternion.Slerp(murasakiStartChest, Quaternion.Euler(releasing ? 6f : aiming ? -5f : -1f,
+                    releasing || aiming ? -16f : 0f, 0f), t);
         }
 
         private void ClearConvergence()
@@ -770,16 +815,28 @@ namespace JujutsuDuel.Prototype
                     // Blend from the actual previous wrist pose; a held ingredient
                     // already has weight 1, which must not cause a 90-degree snap.
                     bool releasing = MurasakiPhase == MurasakiCastPhase.Releasing;
+                    bool aiming = MurasakiPhase == MurasakiCastPhase.Aiming;
                     bool recovering = MurasakiPhase == MurasakiCastPhase.Recovering;
                     Quaternion leftTarget = Quaternion.LookRotation(Vector3.up, releasing ? Vector3.forward : Vector3.right) * Quaternion.Inverse(aoPalmBasis);
                     Quaternion rightTarget = Quaternion.LookRotation(Vector3.up, releasing ? Vector3.forward : -Vector3.right) * Quaternion.Inverse(akaPalmBasis);
+                    if (aiming || releasing && purpleWasAimed)
+                    {
+                        Vector3 forward = PurpleDirection(rightHand.position);
+                        Vector3 fingers = Vector3.ProjectOnPlane(actor.up + actor.right * .22f, forward);
+                        if (fingers.sqrMagnitude < .01f) fingers = actor.right;
+                        if (akaV10Hand != null)
+                            rightTarget = Quaternion.Inverse(actor.rotation) * akaV10Hand.WristRotation(fingers, forward);
+                        akaV10Hand?.ApplyOpen(Mathf.Clamp01(MurasakiPhaseElapsed / (aiming ? .16f : .07f)) * murasakiRightWeight);
+                    }
                     float t = MurasakiPhase == MurasakiCastPhase.Holding ? 1f : Mathf.SmoothStep(0f, 1f,
-                        murasakiElapsed / Mathf.Max(0.01f, releasing ? murasakiReleaseSeconds : murasakiFuseSeconds));
+                        murasakiElapsed / Mathf.Max(0.01f, aiming ? .19f : releasing ? murasakiReleaseSeconds : murasakiFuseSeconds));
                     murasakiLeftWrist = recovering ? murasakiStartLeftWrist : Quaternion.Slerp(murasakiStartLeftWrist, leftTarget, t);
                     murasakiRightWrist = recovering ? murasakiStartRightWrist : Quaternion.Slerp(murasakiStartRightWrist, rightTarget, t);
                     leftHand.rotation = Quaternion.Slerp(leftHand.rotation, actor.rotation * murasakiLeftWrist, murasakiLeftWeight);
                     rightHand.rotation = Quaternion.Slerp(rightHand.rotation, actor.rotation * murasakiRightWrist, murasakiRightWeight);
                 }
+                if (!punching && MurasakiPhase != MurasakiCastPhase.Aiming)
+                    simplePose?.Apply(simple.ActivationPoseWeight);
                 poseApplied = leftWeight > 0f || rightWeight > 0f;
             }
             UpdateSockets();
@@ -795,10 +852,7 @@ namespace JujutsuDuel.Prototype
             DrawAim(fusionAim, murasaki.ActiveOrb, fusion);
             UpdateVisual(ref blueVisual, ao.ActiveOrb, left && !fusion, AoHeldScale);
             UpdateVisual(ref redVisual, aka.ActiveOrb, right && !fusion, AkaHeldScale);
-            float fusionScale = animateMurasakiCast && MurasakiPhase == MurasakiCastPhase.Fusing
-                ? heldFusionScale * Mathf.Lerp(0.45f, 1f, Mathf.SmoothStep(0f, 1f, murasakiElapsed / Mathf.Max(0.01f, murasakiFuseSeconds)))
-                : heldFusionScale;
-            UpdateVisual(ref purpleVisual, murasaki.ActiveOrb, fusion, fusionScale);
+            UpdateVisual(ref purpleVisual, murasaki.ActiveOrb, fusion, PurpleHeldScale);
             UpdateConvergence();
             LastUpdatedFrame = Time.frameCount;
         }
@@ -817,14 +871,15 @@ namespace JujutsuDuel.Prototype
             hand.localRotation = Quaternion.Slerp(handRaw, hand.localRotation, weight);
         }
 
-        internal static void SolveArm(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 hint)
+        internal static void SolveArm(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 hint,
+            float reachScale = .94f)
         {
             Vector3 shoulder = upper.position;
             float a = Vector3.Distance(shoulder, lower.position), b = Vector3.Distance(lower.position, hand.position);
             Vector3 toTarget = target - shoulder;
             if (a < 0.001f || b < 0.001f || toTarget.sqrMagnitude < 0.000001f) return;
             Vector3 direction = toTarget.normalized;
-            float distance = Mathf.Clamp(toTarget.magnitude, Mathf.Abs(a - b) + 0.001f, (a + b) * 0.94f);
+            float distance = Mathf.Clamp(toTarget.magnitude, Mathf.Abs(a - b) + 0.001f, (a + b) * reachScale);
             target = shoulder + direction * distance;
             Vector3 bend = Vector3.ProjectOnPlane(hint - shoulder, direction);
             if (bend.sqrMagnitude < 0.000001f) bend = Vector3.ProjectOnPlane(upper.forward, direction);
@@ -873,6 +928,9 @@ namespace JujutsuDuel.Prototype
             }
             fusionSocket.position = (leftHand.position + rightHand.position) * 0.5f
                 + actor.forward * fusionForwardOffset + actor.up * orbOffset.y;
+            if (MurasakiPhase == MurasakiCastPhase.Aiming)
+                fusionSocket.position = Vector3.Lerp(fusionSocket.position, rightHand.position +
+                    PurpleDirection(rightHand.position) * .23f, Mathf.SmoothStep(0f, 1f, murasakiElapsed / .20f));
             Quaternion rotation = Quaternion.LookRotation(actor.forward, actor.up);
             aoSocket.rotation = akaSocket.rotation = fusionSocket.rotation = rotation;
         }
@@ -882,22 +940,25 @@ namespace JujutsuDuel.Prototype
             if (line == null) return;
             line.enabled = holding && orb != null && orb.IsAvailable && !orb.IsLaunched;
             if (!line.enabled) return;
-            float radius = orb == murasaki.ActiveOrb ? 0.40f * heldFusionScale
+            bool purple = orb == murasaki.ActiveOrb;
+            float radius = purple ? 0.40f * PurpleHeldScale
                 : 0.26f * (orb == ao.ActiveOrb ? AoHeldScale : AkaHeldScale);
-            bool lockedAim = orb == aka.ActiveOrb && AkaPhase == AkaCastPhase.Aiming;
+            Vector3 lockedDirection = purple && MurasakiPhase == MurasakiCastPhase.Aiming ? PurpleDirection(orb.transform.position)
+                : orb == aka.ActiveOrb && AkaPhase == AkaCastPhase.Aiming ? AkaAimDirectionFrom(orb.transform.position) : Vector3.zero;
+            bool lockedAim = lockedDirection.sqrMagnitude > .001f;
             Camera view = aimInput != null ? aimInput.SpatialAimView : null;
             if (view != null)
             {
                 line.enabled = aimInput.isActiveAndEnabled && aimInput.ShowsAim && !aimInput.IsFirstPerson;
                 if (line.enabled)
                 {
-                    Vector3 guideDirection = lockedAim ? AkaAimDirectionFrom(orb.transform.position)
+                    Vector3 guideDirection = lockedAim ? lockedDirection
                         : aimInput.AimDirectionFrom(orb.transform.position);
                     DuelAimVisuals.DrawGuide(line, view, orb.transform.position, guideDirection, radius, orb.MaximumDistance);
                 }
                 return;
             }
-            Vector3 direction = lockedAim ? AkaAimDirectionFrom(orb.transform.position)
+            Vector3 direction = lockedAim ? lockedDirection
                 : aimMarker != null ? Vector3.ProjectOnPlane(aimMarker.position - orb.transform.position, Vector3.up) : actor.forward;
             // Match HeldSpell/MurasakiSpell's near-origin launch fallback exactly.
             if (direction.sqrMagnitude < 0.01f) direction = actor.forward;
@@ -1012,6 +1073,7 @@ namespace JujutsuDuel.Prototype
             if (murasaki != null)
             {
                 murasaki.Fused -= OnMurasakiFused;
+                murasaki.ReleaseQueued -= StartPurpleAim;
                 murasaki.Launched -= OnMurasakiLaunched;
             }
             RestorePose();
