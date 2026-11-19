@@ -99,11 +99,12 @@ namespace JujutsuDuel.Prototype
             }
 
             if (State != SpellState.Empty || energy == null || handAnchor == null
-                || Chant != null && !Chant.CanBegin(Kind)
-                || orbPrefab == null || !energy.TrySpend(creationCost))
+                || orbPrefab == null || energy.CurrentEnergy < creationCost)
             {
                 return false;
             }
+            if (Chant != null && !Chant.CanBegin(Kind)) return Chant.TryQueueIngredient(this);
+            if (!energy.TrySpend(creationCost)) return false;
 
             orb = Instantiate(orbPrefab, handAnchor, false);
             orb.transform.localPosition = Vector3.zero;

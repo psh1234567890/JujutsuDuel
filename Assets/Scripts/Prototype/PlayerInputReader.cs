@@ -164,6 +164,9 @@ namespace JujutsuDuel.Prototype
                 if (steps != 0) selected.TryAdjustRange(steps);
             }
 
+            if (keyboard != null && keyboard.hKey.wasPressedThisFrame && simpleDomain != null && simpleDomain.TryToggle())
+                return;
+
             if (aerialCombat)
             {
                 bool descend = keyboard != null && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
@@ -178,7 +181,8 @@ namespace JujutsuDuel.Prototype
                     facingPoint = transform.position + Quaternion.Euler(0f, cameraRig.FacingYaw, 0f) * Vector3.forward * 100f;
                 else if (firstPerson)
                 {
-                    transform.rotation = Quaternion.LookRotation(cameraForward);
+                    if (simpleDomain == null || !simpleDomain.BlocksMovement)
+                        transform.rotation = Quaternion.LookRotation(cameraForward);
                     facingPoint = transform.position + cameraForward * 100f;
                 }
                 motor.TickAerial(movement, facingPoint, Time.deltaTime, keyboard != null && keyboard.spaceKey.isPressed,
@@ -189,9 +193,6 @@ namespace JujutsuDuel.Prototype
                 if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) motor.TryDash(movement);
                 motor.Tick(movement, aimPoint, Time.deltaTime);
             }
-
-            if (keyboard != null && keyboard.hKey.wasPressedThisFrame && simpleDomain != null && simpleDomain.TryToggle())
-                return;
 
             if (keyboard != null && keyboard.gKey.wasPressedThisFrame && LocalDuelNavigation.TryExpandDomain(this))
                 return;
@@ -242,13 +243,13 @@ namespace JujutsuDuel.Prototype
             {
                 if (keyboard.qKey.wasPressedThisFrame && aoSpell != null)
                 {
-                    if (aoSpell.TryToggle(aimPoint, spatialAim) && aoSpell.State == SpellState.Holding)
+                    if (aoSpell.TryToggle(aimPoint, spatialAim))
                         selectedRangeSpell = aoSpell;
                 }
 
                 if (keyboard.eKey.wasPressedThisFrame && akaSpell != null)
                 {
-                    if (akaSpell.TryToggle(aimPoint, spatialAim) && akaSpell.State == SpellState.Holding)
+                    if (akaSpell.TryToggle(aimPoint, spatialAim))
                         selectedRangeSpell = akaSpell;
                 }
             }

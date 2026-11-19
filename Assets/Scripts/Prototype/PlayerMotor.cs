@@ -16,6 +16,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(1)] private int dashCost = 10;
 
         private CharacterController characterController;
+        private SimpleDomain simpleDomain;
         private float verticalSpeed;
         private Vector3 dashDirection;
         private float dashTimeRemaining;
@@ -35,6 +36,7 @@ namespace JujutsuDuel.Prototype
         private const float SukunaDashSpeed = 12f / AoDashDuration;
 
         public bool IsAirborne => aerialCombat && IsAboveSurface(transform.position);
+        private bool MovementLocked => simpleDomain != null && simpleDomain.BlocksMovement;
 
         internal static bool IsAboveSurface(Vector3 feet)
         {
@@ -54,6 +56,7 @@ namespace JujutsuDuel.Prototype
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
+            simpleDomain = GetComponent<SimpleDomain>();
         }
 
         internal void EnableAerialCombat(CombatCharacter character)
@@ -64,7 +67,7 @@ namespace JujutsuDuel.Prototype
 
         public bool TryDash(Vector3 movement)
         {
-            if (aerialCombat || !isActiveAndEnabled || characterController == null || !characterController.enabled
+            if (aerialCombat || MovementLocked || !isActiveAndEnabled || characterController == null || !characterController.enabled
                 || IsDashing || Time.time < nextDashAllowed || energy == null)
             {
                 return false;
@@ -91,7 +94,7 @@ namespace JujutsuDuel.Prototype
 
         internal bool TryAerialDash(Vector3 movement)
         {
-            if (!aerialCombat || !isActiveAndEnabled
+            if (!aerialCombat || MovementLocked || !isActiveAndEnabled
                 || DuelTechniqueRecovery.BlocksInnate(this)
                 || !characterController.enabled || IsDashing || Time.time < nextDashAllowed || energy == null
                 || (TryGetComponent(out Health health) && (health.ActionsLocked || health.IsDefeated))
@@ -121,7 +124,7 @@ namespace JujutsuDuel.Prototype
                 return;
             }
 
-            if (!isActiveAndEnabled || !characterController.enabled)
+            if (!isActiveAndEnabled || !characterController.enabled || MovementLocked)
             {
                 dashTimeRemaining = 0f;
                 return;
@@ -160,7 +163,7 @@ namespace JujutsuDuel.Prototype
             bool ascend, bool descend, Vector3? blueTarget)
         {
             DashedThisTick = false;
-            if (!isActiveAndEnabled || !characterController.enabled || deltaTime <= 0f) return;
+            if (!isActiveAndEnabled || !characterController.enabled || deltaTime <= 0f || MovementLocked) return;
 
             movement.y = 0f;
             float height = transform.position.y;

@@ -12,6 +12,7 @@ namespace JujutsuDuel.Prototype
         private MurasakiSpell purple;
         private AudioSource voice;
         private AttackKind preparing;
+        private HeldSpell queuedIngredient;
         private double readyAt;
 
         internal event System.Action<AttackKind> Cancelled;
@@ -56,6 +57,17 @@ namespace JujutsuDuel.Prototype
         internal bool CanBegin(AttackKind kind) => !IsChanting && !Interrupted && ClipFor(kind) != null;
         internal bool CanRelease(AttackKind kind) => !Interrupted && (preparing != kind || !IsChanting);
 
+        internal bool TryQueueIngredient(HeldSpell spell)
+        {
+            AttackKind kind = spell.Kind;
+            if (!IsChanting || Interrupted || preparing == kind || ClipFor(kind) == null
+                || preparing is not (AttackKind.Ao or AttackKind.Aka)
+                || kind is not (AttackKind.Ao or AttackKind.Aka))
+                return false;
+            queuedIngredient = spell;
+            return true;
+        }
+
         internal void Begin(AttackKind kind)
         {
             var clip = ClipFor(kind);
@@ -95,6 +107,7 @@ namespace JujutsuDuel.Prototype
 
         internal void StopVoice()
         {
+            queuedIngredient = null;
             preparing = AttackKind.Unknown;
             voice?.Stop();
         }
@@ -112,6 +125,7 @@ namespace JujutsuDuel.Prototype
 
         private void Interrupt()
         {
+            queuedIngredient = null;
             if (aka != null && aka.ReleasePending) aka.ConsumeHeld();
             if (purple != null && purple.ReleasePending) purple.CancelHeld();
             if (!IsChanting) return;
@@ -122,7 +136,17 @@ namespace JujutsuDuel.Prototype
 
         private void Update()
         {
-            if (health != null && Interrupted) Interrupt();
+            if (health == null || PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (Interrupted)
+            {
+                Interrupt();
+                return;
+            }
+            if (queuedIngredient == null || IsChanting) return;
+            HeldSpell next = queuedIngredient;
+            queuedIngredient = null;
+            // Creating an ingredient doesn't use aim; a later press supplies the release direction.
+            if (next.State == SpellState.Empty) next.TryToggle(Vector3.zero);
         }
 
         private void OnDamaged(DamageResult hit)

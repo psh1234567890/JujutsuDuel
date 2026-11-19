@@ -88,6 +88,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<Vector3> shrinePosition = new NetworkVariable<Vector3>();
         private readonly NetworkVariable<float> shrineYaw = new NetworkVariable<float>();
         private readonly NetworkVariable<byte> simpleIntegrity = new NetworkVariable<byte>();
+        private readonly NetworkVariable<bool> simpleMovementLocked = new NetworkVariable<bool>();
         private readonly NetworkVariable<bool> simplePressure = new NetworkVariable<bool>();
         private readonly NetworkVariable<bool> actionsLocked = new NetworkVariable<bool>();
         private readonly NetworkVariable<bool> defenseActive = new NetworkVariable<bool>();
@@ -361,7 +362,7 @@ namespace JujutsuDuel.NgoPrototype
             if (IsSpawned && movementPrediction != null)
             {
                 double now = Time.unscaledTimeAsDouble;
-                movementPrediction.Present(lobby.PredictLocalMovement && !Locked && HealthPoints.Value > 0 &&
+                movementPrediction.Present(lobby.PredictLocalMovement && !Locked && !simpleMovementLocked.Value && HealthPoints.Value > 0 &&
                     Round.Value == RoundState.Active && !punchMotion.IsNetworkStriking &&
                     !HoldsNetworkSpell && now >= suppressMovementUntil, now, ConfirmedAoTarget);
                 punchMotion.NetworkPresentationPosition = movementPrediction.Position;
@@ -430,6 +431,7 @@ namespace JujutsuDuel.NgoPrototype
             simulatedMotionSeconds = Mathf.Min(.3f, simulatedMotionSeconds + Time.fixedDeltaTime);
             serverAllowsPrediction = Time.unscaledTime - lastMovementAt <= .30f &&
                 !Motor.IsDashing && !Motor.DashedThisTick
+                && (simple == null || !simple.BlocksMovement)
                 && (combatMotion == null || !combatMotion.IsKnockedBack) && (Punch == null || !Punch.IsAttacking);
             RefreshAuthoritativeState();
         }
@@ -673,7 +675,7 @@ namespace JujutsuDuel.NgoPrototype
 
         private void ToggleHeldSpell(HeldSpell spell, Vector3 aim)
         {
-            if (spell != null && spell.TryToggle(aim, true) && spell.State == SpellState.Holding)
+            if (spell != null && spell.TryToggle(aim, true))
                 rangeSelection = spell;
         }
 
@@ -1026,6 +1028,7 @@ namespace JujutsuDuel.NgoPrototype
             defenseActive.Value = (Infinity != null && Infinity.IsActive) ||
                 (Amplification != null && Amplification.IsActive);
             simpleIntegrity.Value = simple != null ? simple.Integrity : (byte)0;
+            simpleMovementLocked.Value = simple != null && simple.BlocksMovement;
             simplePressure.Value = simple != null && simple.UnderPressure;
             blackFlashCount.Value = blackFlash != null ? blackFlash.LandedCount : 0;
 

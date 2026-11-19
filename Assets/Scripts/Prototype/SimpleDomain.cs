@@ -20,8 +20,8 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0f)] private float cooldown = 1f;
         [SerializeField] private SimpleDomainPoseSettings activationPose = new SimpleDomainPoseSettings();
 
+        internal const float ActivationSeconds = 1f;
         private const float PoseBlendInSeconds = .14f;
-        private const float PoseHoldSeconds = 1.2f;
         private const float PoseBlendOutSeconds = .24f;
 
         private Health health;
@@ -38,14 +38,15 @@ namespace JujutsuDuel.Prototype
         internal byte Integrity => IsActive ? (byte)Mathf.CeilToInt(remaining / duration * 100f) : (byte)0;
         internal SimpleDomainPoseSettings PoseSettings => savedPose ??= SimpleDomainPoseSettings.LoadSaved(activationPose);
         internal bool UnderPressure { get; private set; }
+        internal bool BlocksMovement => CanAct() && Time.time < activationStartedAt + ActivationSeconds;
         internal float ActivationPoseWeight
         {
             get
             {
                 float elapsed = Time.time - activationStartedAt;
-                const float releaseAt = PoseBlendInSeconds + PoseHoldSeconds;
+                const float releaseAt = ActivationSeconds - PoseBlendOutSeconds;
                 return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, PoseBlendInSeconds, elapsed))
-                    * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(releaseAt, releaseAt + PoseBlendOutSeconds, elapsed)));
+                    * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(releaseAt, ActivationSeconds, elapsed)));
             }
         }
 
@@ -87,6 +88,7 @@ namespace JujutsuDuel.Prototype
             remaining = duration;
             field = SimpleDomainField.Create(transform, radius, fieldMaterial);
             PresentActivation();
+            GetComponent<PlayerMotor>()?.CancelDash();
             RefreshStatus();
             return true;
         }

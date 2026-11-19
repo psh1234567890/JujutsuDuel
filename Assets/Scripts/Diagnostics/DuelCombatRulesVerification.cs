@@ -47,16 +47,18 @@ namespace JujutsuDuel.Diagnostics
             Place(nav.opponent, Vector3.forward * 5f);
             var hands = nav.player.GetComponentInChildren<GojoSpellHands>();
             Vector3 aim = nav.opponent.GetComponent<CharacterController>().bounds.center;
-            Check("Ao starts its chant and rejects early fire or a second chant", hands.ao.TryToggle(aim, true)
-                && !hands.ao.TryToggle(aim, true) && !hands.aka.TryToggle(aim, true)
+            Check("Ao starts its chant and rejects early fire", hands.ao.TryToggle(aim, true)
+                && !hands.ao.TryToggle(aim, true)
                 && Energy(nav.player).CurrentEnergy == 995);
+            Check("Aka accepts a buffered press during Ao without spending early", hands.aka.TryToggle(aim, true)
+                && hands.aka.State == SpellState.Empty && Energy(nav.player).CurrentEnergy == 995);
             var techniqueVoice = nav.player.transform.Find("Gojo spell chant")?.GetComponent<AudioSource>();
             Check("Ao voice uses the unmodified clip", techniqueVoice != null
                 && techniqueVoice.clip == GojoSpellChant.ClipFor(AttackKind.Ao) && techniqueVoice.pitch == 1f);
             nav.player.ApplyDamage(20);
             Check("a light hit preserves the current chant", hands.ao.State == SpellState.Holding && !hands.ao.ReadyToRelease);
-            yield return new WaitUntil(() => hands.ao.ReadyToRelease);
-            Check("Aka starts after Ao and cannot fire or fuse early", hands.aka.TryToggle(aim, true)
+            yield return new WaitUntil(() => hands.aka.State == SpellState.Holding);
+            Check("Buffered Aka starts after Ao and cannot fire or fuse early", hands.ao.ReadyToRelease
                 && !hands.aka.TryToggle(aim, true) && !hands.murasaki.TryToggle(aim, true));
             nav.player.ApplyDamage(55);
             Check("a heavy hit stops Aka and clears its orb", hands.aka.State == SpellState.Empty
