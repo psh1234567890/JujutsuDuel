@@ -23,6 +23,7 @@ namespace JujutsuDuel.Prototype
         private CleaveAttack cleave;
         private InfinityDefense enemyInfinity;
         private DomainAmplification amplification;
+        private MahoragaSummon summon;
         private DuelAimVisuals slashView;
         private float readyAt;
         private float nextPunchAt;
@@ -52,6 +53,7 @@ namespace JujutsuDuel.Prototype
             dismantle = GetComponent<DismantleAttack>();
             cleave = GetComponent<CleaveAttack>();
             amplification = GetComponent<DomainAmplification>();
+            summon = GetComponent<MahoragaSummon>();
             enemyInfinity = target.GetComponent<InfinityDefense>();
             if (own.LineMaterial != null) slashView = new DuelAimVisuals(transform, own.LineMaterial, true);
         }
@@ -70,6 +72,7 @@ namespace JujutsuDuel.Prototype
                 ao?.ConsumeHeld();
                 aka?.ConsumeHeld();
                 amplification?.Deactivate();
+                summon?.Active?.Dismiss();
                 counterAt = 0f;
             }
             else
@@ -178,7 +181,9 @@ namespace JujutsuDuel.Prototype
 
             if (!visible || punch.IsAttacking || Time.time < nextTechniqueAt) return false;
             bool used = domain.HasClosedBarrier ? TryGojoSpell(aim, range)
-                : range < 1.8f && cleave != null && cleave.TryCleave()
+                : range <= 22f && summon != null && (targetPosition.y > 3f && PlayerMotor.IsAboveSurface(targetPosition) ||
+                    health.CurrentHealth <= health.MaximumHealth * .70f) && summon.TrySummon(targetHealth)
+                    || range < 1.8f && cleave != null && cleave.TryCleave()
                     || range >= 3f && range < 17f && dismantle != null && dismantle.TryFire(aim, true);
             if (!used) return false;
             nextTechniqueAt = Time.time + 4f;

@@ -24,6 +24,8 @@ namespace JujutsuDuel.Prototype
         internal int StageOf(Phenomenon phenomenon) =>
             analysis.TryGetValue(phenomenon, out var entry) ? entry.Stage : 0;
 
+        internal bool HasObserved(Phenomenon phenomenon) => analysis.ContainsKey(phenomenon);
+
         internal int ObserveBlue(long attackId, bool paused = false) =>
             !paused && blueExposures.Add(attackId) ? Observe(Phenomenon.Blue) : StageOf(Phenomenon.Blue);
 

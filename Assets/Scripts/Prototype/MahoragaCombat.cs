@@ -35,13 +35,16 @@ namespace JujutsuDuel.Prototype
         private const double RegenDelay = 0.6d;
         private const double RegenInterval = 0.125d;
         private const int RegenPerTick = 8;
-        private const float MoveSpeed = 9f;
+        private const float MoveSpeed = 18f;
         private const int SlamDamage = 64;
         private const int SwingDamage = 32;
         private const float JumpGravity = 25f;
-        private const float JumpHeight = 5.25f;
+        private const float JumpHeight = 10.5f;
         private const float JumpCooldown = 2f;
-        private const float JumpApproachRange = 6.5f;
+        private const float JumpApproachRange = 9f;
+        private const float AirSteering = 50f;
+        private const float LeapStrikeReach = 2.35f;
+        private const float LeapStopDistance = 1.85f;
         private const float VerticalStrikeRange = 1.8f;
         private MahoragaAdaptation adaptation = new MahoragaAdaptation();
         private Health owner, target;
@@ -56,8 +59,8 @@ namespace JujutsuDuel.Prototype
         private float pendingRange;
         private SpellOrb pendingInterception;
         private Vector3 jumpVelocity;
-        private float nextJumpAt;
-        private bool jumping;
+        private float nextJumpAt, leapHitAt;
+        private bool jumping, leapCanStrike;
         private bool started;
 
         public Health Health { get; private set; }
@@ -125,9 +128,10 @@ namespace JujutsuDuel.Prototype
             return stage == 2 ? 0f : stage == 1 ? 0.3f : 1f;
         }
 
-        internal void ObserveUnlimitedVoid()
+        internal void ObserveUnlimitedVoid(bool newExposure)
         {
-            if (started) adaptation.Observe(Phenomenon.UnlimitedVoid, AdaptationPaused);
+            if (started && !AdaptationPaused && (newExposure || !adaptation.HasObserved(Phenomenon.UnlimitedVoid)))
+                adaptation.Observe(Phenomenon.UnlimitedVoid);
         }
 
         private void Update()
@@ -148,6 +152,7 @@ namespace JujutsuDuel.Prototype
                 }
                 pendingDamage = 0;
                 actionEndsAt = Time.time;
+                leapCanStrike = false;
                 firstAttackAt = Time.time + 0.4f;
                 slamWarning.enabled = false;
                 SetPose(Idle);
@@ -171,6 +176,7 @@ namespace JujutsuDuel.Prototype
             {
                 pendingDamage = 0;
                 actionEndsAt = now;
+                leapCanStrike = false;
                 slamWarning.enabled = false;
                 SetPose(Idle);
                 return;
@@ -184,7 +190,7 @@ namespace JujutsuDuel.Prototype
             if (pendingDamage > 0 && now >= impactAt) ResolveStrike(offset);
             if (jumping)
             {
-                TickJump();
+                TickJump(offset, now);
                 return;
             }
             if (now < actionEndsAt)
@@ -227,22 +233,37 @@ namespace JujutsuDuel.Prototype
         {
             float initialSpeed = Mathf.Sqrt(2f * JumpGravity * JumpHeight);
             float timeToApex = initialSpeed / JumpGravity;
-            jumpVelocity = Vector3.ClampMagnitude(offset / timeToApex, 8.5f) + Vector3.up * initialSpeed;
+            jumpVelocity = Vector3.ClampMagnitude(offset / timeToApex, MoveSpeed) + Vector3.up * initialSpeed;
             jumping = true;
-            BeginStrike(Leap, rightSlash, 10, 2.35f, SlashContactSeconds, now);
+            leapCanStrike = true;
+            leapHitAt = now + SlashContactSeconds / AttackSpeed;
+            SetPose(Leap, true);
         }
 
-        private void TickJump()
+        private void TickJump(Vector3 offset, float now)
         {
             float deltaTime = Time.deltaTime;
+            Vector3 flatVelocity = Vector3.ProjectOnPlane(jumpVelocity, Vector3.up);
+            float distance = offset.magnitude;
+            Vector3 toward = distance > .05f ? offset / distance : transform.forward;
+            // Stay inside sword reach without descending onto the target's capsule.
+            Vector3 desired = Vector3.ClampMagnitude(toward * ((distance - LeapStopDistance * BodyScale) * 5f), MoveSpeed);
+            jumpVelocity = Vector3.MoveTowards(flatVelocity, desired, AirSteering * deltaTime)
+                + Vector3.up * jumpVelocity.y;
+            if (offset.sqrMagnitude > .04f) transform.rotation = Quaternion.LookRotation(offset);
             Vector3 displacement = jumpVelocity * deltaTime - Vector3.up * (0.5f * JumpGravity * deltaTime * deltaTime);
             jumpVelocity.y -= JumpGravity * deltaTime;
             CollisionFlags contacts = controller.Move(displacement);
             if ((contacts & CollisionFlags.Sides) != 0) jumpVelocity = Vector3.up * jumpVelocity.y;
             if ((contacts & CollisionFlags.Above) != 0 && jumpVelocity.y > 0f) jumpVelocity.y = 0f;
+            offset = Vector3.ProjectOnPlane(target.transform.position - transform.position, Vector3.up);
+            if (leapCanStrike && now >= leapHitAt && TryHitTarget(offset, LeapStrikeReach * BodyScale, 10))
+                leapCanStrike = false;
             if ((contacts & CollisionFlags.Below) == 0 || jumpVelocity.y > 0f) return;
             jumping = false;
             nextJumpAt = Time.time + JumpCooldown;
+            actionEndsAt = now + .10f;
+            SetPose(Idle);
         }
 
         private bool TryPursueSpell(float now)
@@ -329,14 +350,20 @@ namespace JujutsuDuel.Prototype
                 }
                 return;
             }
-            if (offset.sqrMagnitude > pendingRange * pendingRange
+            TryHitTarget(offset, pendingRange, damage);
+        }
+
+        private bool TryHitTarget(Vector3 offset, float reach, int damage)
+        {
+            if (offset.sqrMagnitude > reach * reach
                 || Mathf.Abs(target.transform.position.y - transform.position.y) > VerticalStrikeRange * BodyScale
                 || (currentPose != Slam && offset.sqrMagnitude > 0.01f
                     && Vector3.Dot(transform.forward, offset.normalized) < 0.55f)
-                || !HasSight()) return;
+                || !HasSight()) return false;
             if (target.TryGetComponent(out InfinityDefense infinity) && infinity.IsActive && !BypassesInfinity)
                 adaptation.Observe(Phenomenon.Infinity, AdaptationPaused);
             target.ApplyDamage(AttackContext.Create(transform, AttackKind.MahoragaStrike, damage, offset.normalized));
+            return true;
         }
 
         private bool HasSight() => HasSight(target.transform.position + Vector3.up, transform.position + Vector3.up);

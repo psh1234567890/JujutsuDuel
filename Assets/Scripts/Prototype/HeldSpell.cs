@@ -24,7 +24,7 @@ namespace JujutsuDuel.Prototype
         internal const float AkaFireDelay = .5f;
         private const float MinimumRange = 4f;
         private const float RangeStep = 2f;
-        private float selectedRange = 12f;
+        private float selectedRange = 20f;
         private double releasesAt;
         private Vector3 queuedAim;
         private bool queuedSpatialAim;

@@ -28,7 +28,7 @@ namespace JujutsuDuel.Prototype
         internal const float AirborneHeight = 0.12f;
         internal float WalkSpeed => moveSpeed;
         internal const float VerticalSpeed = 14f;
-        internal const float BlueTravelSpeed = 15f;
+        internal const float BlueTravelSpeed = 30f;
         private const float AoDashDuration = 0.2f;
         private const float AoDashSpeed = 7f / AoDashDuration;
         private const int AoDashCost = 5;

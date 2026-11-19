@@ -288,8 +288,8 @@ namespace JujutsuDuel.Prototype
                 spatialAim = true;
                 aimPoint = targetPoint;
             }
-            else if (firstPerson) aimPoint = ray.GetPoint(26f);
-            else if (rearFollow) aimPoint = ray.GetPoint(DuelCameraOrbit.AimDistance);
+            else if (firstPerson || rearFollow)
+                aimPoint = ray.GetPoint(DuelCameraOrbit.AimDistance);
             else if (groundPlane.Raycast(ray, out float distance)) aimPoint = ray.GetPoint(distance);
         }
 

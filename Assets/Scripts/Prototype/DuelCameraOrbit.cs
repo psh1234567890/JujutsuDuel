@@ -6,7 +6,7 @@ namespace JujutsuDuel.Prototype
     {
         internal const float DefaultDistance = 7f;
         internal const float MinimumDistance = 3f;
-        internal const float AimDistance = 22f;
+        internal const float AimDistance = 100f;
         private const float ShoulderOffset = .55f;
         private const float ShoulderHeight = 1.5f;
         private const float AimHoldSeconds = .65f;

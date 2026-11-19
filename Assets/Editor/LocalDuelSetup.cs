@@ -87,7 +87,8 @@ namespace JujutsuDuel.EditorTools
             if (oldMotion == null || combo == null) throw new InvalidOperationException("Approved combat motion missing.");
             var input = player.GetComponent<PlayerInputReader>();
             Set(input, "character", (int)character);
-            Set(player.GetComponent<PlayerMotor>(), "moveSpeed", 8f);
+            Set(player.GetComponent<PlayerMotor>(), "moveSpeed", 16f);
+            Set(enemy.GetComponent<PlayerMotor>(), "moveSpeed", 6f);
             var duel = hud.GetComponent<DuelResult>();
             var controls = hud.GetComponent<PracticeSessionControls>();
             string playerName = character == CombatCharacter.Gojo ? "GOJO" : "SUKUNA";

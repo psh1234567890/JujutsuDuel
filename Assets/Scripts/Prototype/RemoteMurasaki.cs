@@ -23,6 +23,7 @@ namespace JujutsuDuel.Prototype
         private bool initialized;
         private bool cancelled;
         private bool visualOnly;
+        private bool burstStarted;
         private MaterialPropertyBlock coreProperties;
 
         public bool IsDetonated { get; private set; }
@@ -84,7 +85,7 @@ namespace JujutsuDuel.Prototype
                 Detonate();
             }
 
-            if (coreRenderer != null)
+            if (coreRenderer != null && !burstStarted)
             {
                 float flash = IsDetonated ? 1f - Mathf.Clamp01((elapsed - warningDuration)
                     / Mathf.Max(0.01f, lingerDuration)) : 0f;
@@ -94,7 +95,7 @@ namespace JujutsuDuel.Prototype
                 coreRenderer.transform.localScale = Vector3.one * (0.5f + flash * 0.5f);
             }
 
-            if (elapsed >= warningDuration + lingerDuration)
+            if (elapsed >= warningDuration + (burstStarted ? RemotePurpleBurst.Lifetime : lingerDuration))
             {
                 Destroy(gameObject);
             }
@@ -104,6 +105,12 @@ namespace JujutsuDuel.Prototype
         {
             // Commit before damage callbacks so re-entry cannot create another damage pulse.
             IsDetonated = true;
+            burstStarted = RemotePurpleBurst.Spawn(transform);
+            if (burstStarted)
+            {
+                if (rangeLine != null) rangeLine.enabled = false;
+                if (coreRenderer != null) coreRenderer.enabled = false;
+            }
             if (visualOnly) return;
             foreach (Collider collider in Physics.OverlapSphere(transform.position, blastRadius,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))

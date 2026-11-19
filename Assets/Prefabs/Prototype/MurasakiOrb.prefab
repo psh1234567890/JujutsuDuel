@@ -49,8 +49,8 @@ MonoBehaviour:
   damage: 80
   duelDamage: 200
   attackKind: 5
-  speed: 33.75
-  maximumDistance: 20
+  speed: 67.5
+  maximumDistance: 60
   radius: 0.85
   persistenceDuration: 0
   pullRadius: 0

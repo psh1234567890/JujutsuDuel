@@ -1280,6 +1280,7 @@ GameObject:
   - component: {fileID: 147017420}
   - component: {fileID: 147017419}
   - component: {fileID: 147017418}
+  - component: {fileID: 147017436}
   m_Layer: 0
   m_Name: PracticeOpponent
   m_TagString: Untagged
@@ -1306,6 +1307,21 @@ MonoBehaviour:
   stoppingDistance: 1.35
   attackDistance: 1.6
   attackInterval: 0.85
+--- !u!114 &147017436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 147017417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ee0c3d69c53d1041bbc279227a6db78, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.MahoragaSummon
+  prefab: {fileID: 2988861118958195289, guid: 3adbd3c810502094cb6efac31a9b2b8e, type: 3}
+  opponent: {fileID: 255463439}
+  cost: 200
 --- !u!114 &147017419
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1560,7 +1576,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d24e8a1f98c64d4bbbdd5acf3b9fa88, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.PlayerMotor
-  moveSpeed: 3
+  moveSpeed: 6
   turnSpeed: 1080
   gravity: -25
   energy: {fileID: 147017430}
@@ -2785,7 +2801,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d24e8a1f98c64d4bbbdd5acf3b9fa88, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.PlayerMotor
-  moveSpeed: 8
+  moveSpeed: 16
   turnSpeed: 1080
   gravity: -25
   energy: {fileID: 255463435}

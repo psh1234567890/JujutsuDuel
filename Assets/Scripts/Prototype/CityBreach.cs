@@ -10,7 +10,7 @@ namespace JujutsuDuel.Prototype
     [DisallowMultipleComponent]
     internal sealed class CityBreach : MonoBehaviour
     {
-        internal const float PurpleRange = 96f;
+        internal const float PurpleRange = 288f;
         internal const float BlastRadius = 60f;
         private const float TunnelRadius = 2.25f;
         private const float SectionSize = 1.6f;

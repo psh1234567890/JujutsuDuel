@@ -136,6 +136,10 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Verification checklist
 
+### Protocol 32 projectile speeds and Purple effects
+
+- Gojo and Sukuna move horizontally at 16 m/s. The host simulates Gojo's faster projectiles and Mahoraga's steered leaps. Remote Purple uses the same expanding shockwaves and rising cloud on each peer. Both players use the Windows builds under `Build/PowerPass-20261119/Ngo`.
+
 ### Protocol 31 shrine and technique voices
 
 - The host publishes the shrine's position and rotation. In a ground cast it stands behind Sukuna. In an aerial cast its roof supports his feet. Both peers have shrine collision.
