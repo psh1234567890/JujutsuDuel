@@ -97,6 +97,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<float> summonWheel = new NetworkVariable<float>();
         private readonly NetworkVariable<int> summonPose = new NetworkVariable<int>();
         private readonly NetworkVariable<int> summonPoseRevision = new NetworkVariable<int>();
+        private readonly NetworkVariable<int> summonLandingRevision = new NetworkVariable<int>();
         private readonly NetworkVariable<bool> summonWarning = new NetworkVariable<bool>();
         private readonly NetworkVariable<FixedString64Bytes> borrowedWheelStatus = new NetworkVariable<FixedString64Bytes>();
         private readonly NetworkVariable<float> borrowedWheelAngle = new NetworkVariable<float>();
@@ -1041,6 +1042,7 @@ namespace JujutsuDuel.NgoPrototype
                 summonYaw.Value = active.transform.eulerAngles.y;
                 summonPose.Value = active.PoseHash;
                 summonPoseRevision.Value = active.PoseRevision;
+                summonLandingRevision.Value = active.LandingRevision;
                 summonWheel.Value = active.WheelAngle;
                 summonWarning.Value = active.WarnsSlam;
             }
@@ -1127,7 +1129,8 @@ namespace JujutsuDuel.NgoPrototype
             float blend = 1f - Mathf.Exp(-20f * Time.deltaTime);
             summonView.transform.SetPositionAndRotation(Vector3.Lerp(summonView.transform.position,
                 summonPosition.Value, blend), Quaternion.Slerp(summonView.transform.rotation, facing, blend));
-            summonView.Present(summonPose.Value, summonPoseRevision.Value, summonWheel.Value, summonWarning.Value);
+            summonView.Present(summonPose.Value, summonPoseRevision.Value, summonLandingRevision.Value,
+                summonWheel.Value, summonWarning.Value);
         }
 
         private static void ReadFusion(MurasakiSpell fusion, NetworkVariable<byte> phase,

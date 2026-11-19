@@ -20,6 +20,7 @@ namespace JujutsuDuel.Prototype
         private static readonly int Slam = Animator.StringToHash("Base Layer.02_TwoHandSlam");
         private static readonly int Left = Animator.StringToHash("Base Layer.03_LeftSwing");
         private static readonly int Leap = Animator.StringToHash("Base Layer.CombatLeap");
+        private static readonly int Flight = Animator.StringToHash("JujutsuDuel.Mahoraga.Flight");
         private static readonly int Head = Animator.StringToHash("Base Layer.05_HeadHit");
         private static readonly int Body = Animator.StringToHash("Base Layer.06_BodyHit");
         private const float SlamRadius = 2.6f;
@@ -42,7 +43,7 @@ namespace JujutsuDuel.Prototype
         private const float AirAcceleration = 105f;
         private const float AscendSpeed = 28f;
         private const float DescendSpeed = 18f;
-        private const float AirPoseSettleSeconds = .36f;
+        private const float LaunchMotionSeconds = .25f;
         private const float VerticalStrikeRange = 1.8f;
         private MahoragaAdaptation adaptation = new MahoragaAdaptation();
         private Health owner, target;
@@ -50,14 +51,15 @@ namespace JujutsuDuel.Prototype
         private DomainAmplification amplification;
         private CharacterController controller;
         private CityPursuit pursuit;
+        private MahoragaAirMotion airMotion;
         private float firstAttackAt, impactAt, actionEndsAt;
         private double nextRegenAt;
         private int currentPose, moveIndex, pendingDamage;
-        private int poseRevision;
+        private int poseRevision, landingRevision;
         private float pendingRange;
         private SpellOrb pendingInterception;
         private Vector3 airVelocity;
-        private float poseStartedAt;
+        private float airStartedAt;
         private bool airPursuit;
         private bool started;
 
@@ -66,6 +68,7 @@ namespace JujutsuDuel.Prototype
         public float WheelAngle => adaptation.WheelAngle;
         internal int PoseHash => currentPose;
         internal int PoseRevision => poseRevision;
+        internal int LandingRevision => landingRevision;
         private float BodyScale => transform.lossyScale.y;
         private bool CanSlam => !airPursuit && Physics.SphereCast(transform.position + Vector3.up * .45f,
             .22f, Vector3.down, out RaycastHit ground, .42f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
@@ -85,6 +88,11 @@ namespace JujutsuDuel.Prototype
             Health = GetComponent<Health>();
             controller = GetComponent<CharacterController>();
             pursuit = new CityPursuit(controller);
+            if (animator != null)
+            {
+                airMotion = gameObject.AddComponent<MahoragaAirMotion>();
+                airMotion.Bind(animator);
+            }
             Health.Damaged += React;
         }
 
@@ -200,6 +208,7 @@ namespace JujutsuDuel.Prototype
             if (airPursuit || (targetHeight > 1.15f && offset.sqrMagnitude <= AirApproachRange * AirApproachRange
                 && controller.isGrounded && now >= firstAttackAt && now >= actionEndsAt && HasSight()))
             {
+                if (!airPursuit) airStartedAt = now;
                 airPursuit = true;
                 FollowInAir(offset, targetHeight, now);
                 return;
@@ -269,9 +278,13 @@ namespace JujutsuDuel.Prototype
             {
                 airPursuit = false;
                 airVelocity = Vector3.zero;
+                landingRevision++;
+                airMotion?.Land();
             }
-            if (now >= actionEndsAt && !TryStrikeInReach(distance, height, now))
-                SetPose(airPursuit ? Leap : Idle);
+            if (now < actionEndsAt) return;
+            if (!airPursuit) SetPose(Idle);
+            else if (!TryStrikeInReach(distance, height, now))
+                SetPose(now - airStartedAt < LaunchMotionSeconds ? Leap : Flight);
         }
 
         private bool TryPursueSpell(float now)
@@ -399,18 +412,21 @@ namespace JujutsuDuel.Prototype
         private void SetPose(int pose, bool restart = false)
         {
             if (!restart && pose == currentPose) return;
+            int previousState = AnimatorStateFor(currentPose);
             currentPose = pose;
-            poseStartedAt = Time.time;
             poseRevision++;
+            airMotion?.SetMotion(pose == Flight, pose != Flight && pose != Idle && pose != Walk);
             bool parry = pose == AkaParry;
             animator.speed = pose == Right || pose == Slam || pose == Left || pose == Leap || parry ? AttackSpeed : 1f;
-            animator.CrossFadeInFixedTime(parry ? Right : pose, 0.08f, 0, parry ? ParryClipOffset : 0f);
+            int animatorState = AnimatorStateFor(pose);
+            if (restart || previousState != animatorState)
+                animator.CrossFadeInFixedTime(animatorState, 0.08f, 0, parry ? ParryClipOffset : 0f);
         }
 
-        private void LateUpdate()
+        private static int AnimatorStateFor(int pose)
         {
-            if (currentPose == Leap && Time.time - poseStartedAt >= AirPoseSettleSeconds)
-                animator.speed = 0f;
+            if (pose == Flight) return Idle;
+            return pose == AkaParry ? Right : pose;
         }
 
         internal void Dismiss()
@@ -420,12 +436,18 @@ namespace JujutsuDuel.Prototype
             Destroy(gameObject);
         }
 
-        internal void Present(int pose, int revision, float spin, bool warning)
+        internal void Present(int pose, int revision, int landings, float spin, bool warning)
         {
+            bool firstUpdate = currentPose == 0;
             if (pose != 0 && (pose != currentPose || revision != poseRevision))
             {
                 SetPose(pose, true);
                 poseRevision = revision;
+            }
+            if (landings != landingRevision)
+            {
+                if (!firstUpdate) airMotion?.Land();
+                landingRevision = landings;
             }
             wheel.SetSpin(spin);
             slamWarning.enabled = warning;
