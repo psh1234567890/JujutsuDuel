@@ -12,6 +12,7 @@ namespace JujutsuDuel.Prototype
         private const int LatitudeBands = 32;
         private const float ShrineClearance = 1.5f;
         private const float RoofThickness = .1f;
+        private const float RoofLandingGap = .02f;
         private Material material;
         private Material surfaceMaterial;
         private Mesh surfaceMesh;
@@ -26,6 +27,7 @@ namespace JujutsuDuel.Prototype
         private Slash[] slashes;
         private int nextSlash;
         internal Vector3 ShrinePosition { get; private set; }
+        internal float ShrineLift { get; private set; }
 
         internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed,
             Material material, GameObject shrinePrefab, bool physical = true, bool preview = false,
@@ -171,8 +173,16 @@ namespace JujutsuDuel.Prototype
         private Vector3 PlaceShrine(Bounds bounds, float roofHeight, Quaternion facing, bool underCaster)
         {
             Vector3 contact = transform.position;
-            float contactHeight = roofHeight + .02f;
-            if (!underCaster)
+            float contactHeight = roofHeight + RoofLandingGap;
+            if (underCaster)
+            {
+                float roofToBase = contactHeight - bounds.min.y;
+                float surfaceY = Physics.Raycast(contact, Vector3.down, out RaycastHit surface, roofToBase,
+                    CityArena.GeometryMask, QueryTriggerInteraction.Ignore) ? surface.point.y : 0f;
+                ShrineLift = Mathf.Max(0f, surfaceY + roofToBase - contact.y);
+                contact.y += ShrineLift;
+            }
+            else
             {
                 contact -= facing * Vector3.forward * (bounds.extents.z + ShrineClearance);
                 if (Physics.Raycast(contact + Vector3.up * ShrineClearance, Vector3.down,

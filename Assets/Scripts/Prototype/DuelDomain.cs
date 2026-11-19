@@ -207,6 +207,7 @@ namespace JujutsuDuel.Prototype
             if (!paid) return;
             field = DomainField.Create(gameObject.scene, castCenter, Radius, HasClosedBarrier, lineMaterial, shrinePrefab,
                 shrineYaw: ShrineYaw, shrineUnderCaster: shrineUnderCaster);
+            if (field.ShrineLift > 0f) RaiseCasterOntoShrine(field.ShrineLift);
             activeDomains.Add(this);
             barrierHealth = BarrierMaximum;
             clashDamage = 0;
@@ -217,6 +218,17 @@ namespace JujutsuDuel.Prototype
             displayedSeconds = -1;
             RefreshActiveLocks();
             RefreshActiveStatus();
+        }
+
+        private void RaiseCasterOntoShrine(float lift)
+        {
+            // The new shrine can already overlap the capsule, so move directly to the roof.
+            var controller = caster.GetComponent<CharacterController>();
+            bool restoreController = controller != null && controller.enabled;
+            if (restoreController) controller.enabled = false;
+            caster.transform.position = castCenter + Vector3.up * lift;
+            if (restoreController) controller.enabled = true;
+            Physics.SyncTransforms();
         }
 
         private void Update()

@@ -20,6 +20,10 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0f)] private float cooldown = 1f;
         [SerializeField] private SimpleDomainPoseSettings activationPose = new SimpleDomainPoseSettings();
 
+        private const float PoseBlendInSeconds = .14f;
+        private const float PoseHoldSeconds = 1.2f;
+        private const float PoseBlendOutSeconds = .24f;
+
         private Health health;
         private CursedEnergy energy;
         private PracticeOpponent opponent;
@@ -39,8 +43,9 @@ namespace JujutsuDuel.Prototype
             get
             {
                 float elapsed = Time.time - activationStartedAt;
-                return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .14f, elapsed))
-                    * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.33f, .57f, elapsed)));
+                const float releaseAt = PoseBlendInSeconds + PoseHoldSeconds;
+                return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, PoseBlendInSeconds, elapsed))
+                    * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(releaseAt, releaseAt + PoseBlendOutSeconds, elapsed)));
             }
         }
 
