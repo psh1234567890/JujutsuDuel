@@ -2,36 +2,10 @@ using UnityEngine;
 
 namespace JujutsuDuel.Prototype
 {
-    [System.Serializable]
-    internal sealed class SimpleDomainPoseSettings
-    {
-        [Tooltip("Pelvis height at full weight as a fraction of standing height.")]
-        [Range(.25f, .75f)] public float hipsDropRatio = .47408f;
-        [Range(-90f, 90f)] public float visualYaw = -45f;
-        [Range(0f, 45f)] public float spineLeanAngle = 19f;
-        [Range(-70f, 70f)] public float spineTwist = -25f;
-        [Range(-.15f, .15f)] public float handForwardOffset;
-        [Range(-.15f, .15f)] public float handHeightOffset;
-        [Range(-30f, 30f)] public float headTuckAngle = 6f;
-        [Range(-80f, 80f)] public float neckYaw = 57f;
-        [Range(-40f, 40f)] public float neckTilt = -16f;
-    }
-
-    internal sealed class SimpleDomainPose
+    public sealed class SimpleDomainPose
     {
         private const float SourceStandingHipHeight = .99f;
         private const float FootReach = .999f;
-
-        // Source pose angles in Unity's actor-aligned frame. The editor uses
-        // intrinsic XZY for the upper joints and X hinges for elbows and knees.
-        private static readonly Quaternion LeftArm = Xzy(-76f, 100f, -35f);
-        private static readonly Quaternion RightArm = Xzy(-43f, -20f, 9f);
-        private static readonly Quaternion LeftElbow = Quaternion.AngleAxis(-110f, Vector3.right);
-        private static readonly Quaternion RightElbow = Quaternion.AngleAxis(-117f, Vector3.right);
-        private static readonly Quaternion LeftThigh = Xzy(-72f, 0f, 7f);
-        private static readonly Quaternion RightThigh = Xzy(-57f, 9f, 41f);
-        private static readonly Quaternion LeftKnee = Quaternion.AngleAxis(146f, Vector3.right);
-        private static readonly Quaternion RightKnee = Quaternion.AngleAxis(132f, Vector3.right);
 
         private readonly struct LimbSample
         {
@@ -88,6 +62,15 @@ namespace JujutsuDuel.Prototype
                 end.localRotation = Quaternion.Slerp(handFrom, end.localRotation, weight);
             }
 
+            internal void Follow(LimbSample sample, float weight)
+            {
+                Quaternion upperFrom = upper.localRotation, lowerFrom = lower.localRotation;
+                upper.rotation = sample.Upper;
+                lower.rotation = sample.Lower;
+                upper.localRotation = Quaternion.Slerp(upperFrom, upper.localRotation, weight);
+                lower.localRotation = Quaternion.Slerp(lowerFrom, lower.localRotation, weight);
+            }
+
             internal void Plant(LimbSample sample, Vector3 target, Vector3 startingJoint, Quaternion ankle, float weight)
             {
                 Quaternion ankleFrom = end.rotation;
@@ -111,12 +94,31 @@ namespace JujutsuDuel.Prototype
                 Quaternion.LookRotation(frame * Vector3.down, frame * Vector3.forward);
         }
 
+        private readonly struct ReferenceLeg
+        {
+            internal readonly Quaternion Swing, Bend, Ankle;
+            internal readonly Vector3 Anchor;
+            internal readonly float Bottom;
+
+            internal ReferenceLeg(SimpleDomainPoseSettings.LimbAngles hip, float bend,
+                SimpleDomainPoseSettings.AnkleAngles foot, bool levelFeet, int side)
+            {
+                Swing = SwingRotation(hip, side);
+                Bend = Quaternion.AngleAxis(bend, Vector3.right);
+                Quaternion shin = Swing * Bend;
+                Anchor = new Vector3(-side * .15f, -.02f, 0f) +
+                    Swing * (Vector3.down * .45f) + shin * (Vector3.down * .44f);
+                Quaternion aim = Quaternion.AngleAxis(-side * foot.yaw, Vector3.up)
+                    * Quaternion.AngleAxis(-foot.pitch, Vector3.right);
+                Ankle = levelFeet ? aim : shin * aim;
+                Bottom = Anchor.y + SoleBottom(Ankle, .08f, .07f, .19f, .06f);
+            }
+        }
+
         private readonly struct Foot
         {
             private readonly Limb limb;
             private readonly Quaternion neutral;
-            private readonly Quaternion direction;
-            private readonly Vector3 sourceAnchor;
             private readonly float ankleHeight, heel, toe;
             internal Vector3 Position => limb.Position;
             internal Vector3 KneePosition => limb.JointPosition;
@@ -128,10 +130,6 @@ namespace JujutsuDuel.Prototype
                     left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg, ankle);
                 Transform bone = animator.GetBoneTransform(ankle);
                 neutral = Quaternion.Inverse(actor.rotation) * bone.rotation;
-                direction = Quaternion.AngleAxis(left ? -20f : 46f, Vector3.up)
-                    * Quaternion.AngleAxis(left ? 40f : 5f, Vector3.right);
-                // Ankle XZ from the editor's evaluated pose with the root yaw removed.
-                sourceAnchor = left ? new Vector3(-.13961f, 0f, .00442f) : new Vector3(.21347f, 0f, -.04927f);
                 ankleHeight = Vector3.Dot(bone.position - actor.position, actor.up);
                 Transform toes = animator.GetBoneTransform(left ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes);
                 toe = toes != null ? Mathf.Max(.10f * scale,
@@ -139,17 +137,15 @@ namespace JujutsuDuel.Prototype
                 heel = .075f * scale;
             }
 
-            internal void Plant(Transform actor, Quaternion facing, Quaternion swing, Quaternion bend,
+            internal void Plant(Transform actor, Quaternion facing, ReferenceLeg target,
                 Vector3 fromFoot, Vector3 fromKnee, float scale, float weight)
             {
-                LimbSample sample = limb.Sample(facing, swing, bend);
-                // The editor cancels the leg's rotation at each ankle, then
-                // preserves yaw and pitch. Height supports the lowest sole edge.
-                float sole = Mathf.Min((direction * new Vector3(0f, -ankleHeight, -heel)).y,
-                    (direction * new Vector3(0f, -ankleHeight, toe)).y);
-                Vector3 contact = actor.position + facing * (sourceAnchor * scale) - actor.up * sole;
+                LimbSample sample = limb.Sample(facing, target.Swing, target.Bend);
+                float sole = SoleBottom(target.Ankle, ankleHeight, heel, toe, .06f * scale);
+                Vector3 contact = actor.position +
+                    facing * (Vector3.ProjectOnPlane(target.Anchor, Vector3.up) * scale) - actor.up * sole;
                 limb.Plant(sample, Vector3.Lerp(fromFoot, contact, weight), fromKnee,
-                    facing * direction * neutral, weight);
+                    facing * target.Ankle * neutral, weight);
             }
         }
 
@@ -159,9 +155,9 @@ namespace JujutsuDuel.Prototype
         private readonly Foot leftFoot, rightFoot;
         private readonly GojoV10SpellHand leftHand, rightHand;
         private readonly SimpleDomainPoseSettings settings;
-        private readonly float standingHeight, scale;
+        private readonly float scale;
 
-        internal SimpleDomainPose(Transform actor, Animator animator, SimpleDomainPoseSettings settings)
+        public SimpleDomainPose(Transform actor, Animator animator, SimpleDomainPoseSettings settings)
         {
             this.actor = actor;
             this.settings = settings;
@@ -175,8 +171,7 @@ namespace JujutsuDuel.Prototype
             spineBasis = basis * spine.rotation;
             neckBasis = neck != null ? basis * neck.rotation : Quaternion.identity;
             headBasis = basis * head.rotation;
-            standingHeight = Vector3.Dot(hips.position - actor.position, actor.up);
-            scale = standingHeight / SourceStandingHipHeight;
+            scale = Vector3.Dot(hips.position - actor.position, actor.up) / SourceStandingHipHeight;
 
             leftArm = new Limb(animator, actor, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
             rightArm = new Limb(animator, actor, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
@@ -186,31 +181,43 @@ namespace JujutsuDuel.Prototype
             rightHand = GojoV10SpellHand.Bind(animator.GetBoneTransform(HumanBodyBones.RightHand), true);
         }
 
-        internal void Apply(float weight)
+        public void Apply(float weight)
         {
             if (weight <= .001f) return;
 
-            Quaternion facing = actor.rotation * Quaternion.AngleAxis(settings.visualYaw, Vector3.up);
+            Quaternion facing = actor.rotation * Quaternion.AngleAxis(-settings.root.yaw, Vector3.up);
             if (!PlayerMotor.IsAboveSurface(actor.position))
                 ApplyStance(facing, weight);
 
-            Quaternion torso = facing * Xzy(settings.spineLeanAngle, settings.spineTwist, 0f);
-            Quaternion gaze = torso * Xzy(settings.headTuckAngle, settings.neckYaw, settings.neckTilt);
+            Quaternion torso = facing * Xzy(settings.spine.lean, -settings.spine.twist, settings.spine.side);
+            Quaternion gaze = torso * Xzy(settings.head.pitch, -settings.head.yaw, settings.head.side);
             ApplyTorso(torso, weight);
             if (neck != null) neck.rotation = Quaternion.Slerp(neck.rotation, gaze * neckBasis, weight);
             head.rotation = Quaternion.Slerp(head.rotation, gaze * headBasis, weight);
-            ApplyClasp(torso, weight);
+            ApplyArms(torso, weight);
         }
+
+#if UNITY_EDITOR
+        public static void ApplyPreviewIdle(Animator animator, AnimationClip idle)
+        {
+            var fingers = GojoV10FingerMotion.Bind(animator.transform, idle);
+            fingers?.Add(idle, 0f, 1f);
+            fingers?.Apply();
+            MixamoRigMotion.Bind(animator.transform, idle)?.Apply(idle, 0f, 1f);
+        }
+#endif
 
         private void ApplyStance(Quaternion facing, float weight)
         {
+            var left = new ReferenceLeg(settings.hipL, settings.kneeL.bend, settings.ankleL, settings.levelFeet, 1);
+            var right = new ReferenceLeg(settings.hipR, settings.kneeR.bend, settings.ankleR, settings.levelFeet, -1);
             Vector3 leftAnkle = leftFoot.Position, rightAnkle = rightFoot.Position;
             Vector3 leftKnee = leftFoot.KneePosition, rightKnee = rightFoot.KneePosition;
-            hips.position = Vector3.Lerp(hips.position,
-                actor.position + actor.up * (standingHeight * settings.hipsDropRatio), weight);
+            float height = Mathf.Max(.05f, -Mathf.Min(left.Bottom, right.Bottom) * scale + settings.hipsHeightOffset);
+            hips.position = Vector3.Lerp(hips.position, actor.position + actor.up * height, weight);
             hips.rotation = Quaternion.Slerp(hips.rotation, facing * hipsBasis, weight);
-            leftFoot.Plant(actor, facing, LeftThigh, LeftKnee, leftAnkle, leftKnee, scale, weight);
-            rightFoot.Plant(actor, facing, RightThigh, RightKnee, rightAnkle, rightKnee, scale, weight);
+            leftFoot.Plant(actor, facing, left, leftAnkle, leftKnee, scale, weight);
+            rightFoot.Plant(actor, facing, right, rightAnkle, rightKnee, scale, weight);
         }
 
         private void ApplyTorso(Quaternion frame, float weight)
@@ -230,11 +237,21 @@ namespace JujutsuDuel.Prototype
             spine.rotation = Quaternion.Slerp(spine.rotation, rotation, weight);
         }
 
-        private void ApplyClasp(Quaternion torso, float weight)
+        private void ApplyArms(Quaternion torso, float weight)
         {
-            LimbSample left = leftArm.Sample(torso, LeftArm, LeftElbow);
-            LimbSample right = rightArm.Sample(torso, RightArm, RightElbow);
-            Vector3 across = (right.End - left.End).normalized;
+            LimbSample left = leftArm.Sample(torso, SwingRotation(settings.armL, 1),
+                Quaternion.AngleAxis(-settings.elbowL.bend, Vector3.right));
+            LimbSample right = rightArm.Sample(torso, SwingRotation(settings.armR, -1),
+                Quaternion.AngleAxis(-settings.elbowR.bend, Vector3.right));
+            if (!settings.claspHands)
+            {
+                leftArm.Follow(left, weight);
+                rightArm.Follow(right, weight);
+                return;
+            }
+
+            Vector3 difference = right.End - left.End;
+            Vector3 across = difference.sqrMagnitude > .0001f ? difference.normalized : torso * Vector3.right;
             Vector3 up = actor.up;
             Vector3 forward = Vector3.ProjectOnPlane(torso * Vector3.forward, up).normalized;
             Vector3 center = (left.End + right.End) * .5f;
@@ -250,11 +267,22 @@ namespace JujutsuDuel.Prototype
             Vector3 rightPalm = -forward + up * .35f;
             Quaternion leftWrist = leftHand?.WristRotation(leftFingers, leftPalm) ?? Quaternion.LookRotation(leftFingers, leftPalm);
             Quaternion rightWrist = rightHand?.WristRotation(rightFingers, rightPalm) ?? Quaternion.LookRotation(rightFingers, rightPalm);
-            leftArm.Reach(left, center + (-across * .081f + forward * .024f) * scale, leftWrist, weight);
-            rightArm.Reach(right, center + across * (.078f * scale), rightWrist, weight);
+            float halfGap = settings.wristGap * .5f;
+            leftArm.Reach(left, center + (-across * (halfGap + .0015f) + forward * .024f) * scale, leftWrist, weight);
+            rightArm.Reach(right, center + across * ((halfGap - .0015f) * scale), rightWrist, weight);
             leftHand?.ApplySeal(weight);
             rightHand?.ApplySeal(weight);
         }
+
+        private static float SoleBottom(Quaternion ankle, float height, float heel, float toe, float halfWidth)
+        {
+            Vector3 downInShoe = Quaternion.Inverse(ankle) * Vector3.up;
+            return -downInShoe.y * height - Mathf.Abs(downInShoe.x) * halfWidth
+                + Mathf.Min(-heel * downInShoe.z, toe * downInShoe.z);
+        }
+
+        private static Quaternion SwingRotation(SimpleDomainPoseSettings.LimbAngles angles, int side) =>
+            Xzy(-angles.flex, -side * angles.twist, -side * angles.abd);
 
         private static Quaternion Xzy(float x, float y, float z) => Quaternion.AngleAxis(x, Vector3.right)
             * Quaternion.AngleAxis(z, Vector3.forward) * Quaternion.AngleAxis(y, Vector3.up);

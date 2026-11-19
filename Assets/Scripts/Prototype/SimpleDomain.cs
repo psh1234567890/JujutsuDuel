@@ -27,11 +27,12 @@ namespace JujutsuDuel.Prototype
         private float remaining, readyAt;
         private float activationStartedAt = float.NegativeInfinity;
         private Func<Health, bool> networkPressure;
+        private SimpleDomainPoseSettings savedPose;
 
         public bool IsActive => field != null && CanAct();
         public float Remaining => IsActive ? remaining : 0f;
         internal byte Integrity => IsActive ? (byte)Mathf.CeilToInt(remaining / duration * 100f) : (byte)0;
-        internal SimpleDomainPoseSettings PoseSettings => activationPose;
+        internal SimpleDomainPoseSettings PoseSettings => savedPose ??= SimpleDomainPoseSettings.LoadSaved(activationPose);
         internal bool UnderPressure { get; private set; }
         internal float ActivationPoseWeight
         {
