@@ -83,6 +83,13 @@ namespace JujutsuDuel.Prototype
                 cityBreach = CityBreach.ForScene(owner.gameObject.scene);
         }
 
+        internal void ConfigureWorldSlash(int damage)
+        {
+            attackKind = AttackKind.MahoragaWorldSlash;
+            this.damage = damage;
+            duelDamage = 0;
+        }
+
         internal static Vector3 DirectionTo(Vector3 origin, Vector3 target, bool spatialAim, Vector3 fallback)
         {
             Vector3 direction = target - origin;
@@ -279,6 +286,9 @@ namespace JujutsuDuel.Prototype
             if (owner == null) return false;
             if (candidate.transform.IsChildOf(owner)) return true;
             var target = candidate.GetComponentInParent<Health>();
+            if (attackKind == AttackKind.MahoragaWorldSlash && target != null
+                && owner.TryGetComponent(out MahoragaCombat summon) && summon.BelongsTo(target.transform))
+                return true;
             return target != null && target.IsFriendlySummonOf(owner);
         }
 
@@ -517,7 +527,9 @@ namespace JujutsuDuel.Prototype
                     var motion = target.GetComponent<CombatMotion>();
                     if (motion != null)
                     {
-                        knockbackAccepted = motion.TryKnockback(pushDirection, knockbackDistance, knockbackDuration);
+                        float push = attackKind == AttackKind.Aka && target.TryGetComponent(out MahoragaCombat mahoraga)
+                            ? knockbackDistance * mahoraga.AkaPushScale : knockbackDistance;
+                        knockbackAccepted = motion.TryKnockback(pushDirection, push, knockbackDuration);
                         appliedPushDirection = pushDirection.normalized;
                     }
                 }

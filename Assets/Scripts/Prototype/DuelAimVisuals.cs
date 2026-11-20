@@ -15,6 +15,7 @@ namespace JujutsuDuel.Prototype
         private readonly LineRenderer slashGuide;
         private readonly Material reticleMaterial;
         private readonly Material slashMaterial;
+        private readonly Material worldSlashMaterial;
         private readonly Mesh slashMesh;
 
         internal DuelAimVisuals(Transform owner, Material source, bool sukuna)
@@ -26,6 +27,7 @@ namespace JujutsuDuel.Prototype
 
             slashMaterial = new Material(source) { color = SukunaSlashColor };
             slashMaterial.SetInt("_Cull", (int)CullMode.Off);
+            worldSlashMaterial = new Material(slashMaterial) { color = new Color(.7f, .89f, 1f) };
             slashGuide = CreateLine(owner, "Dismantle aim", slashMaterial, 5);
             slashMesh = CreateSlashMesh();
         }
@@ -60,16 +62,17 @@ namespace JujutsuDuel.Prototype
             foreach (SpellOrb shot in dismantle.Shots)
             {
                 if (shot == null || !shot.IsAvailable || !shot.IsLaunched) continue;
-                DrawSlash(view, shot.transform.position);
+                DrawSlash(view, shot.transform.position, shot.Kind == AttackKind.MahoragaWorldSlash);
             }
         }
 
-        internal void DrawSlash(Camera view, Vector3 position)
+        internal void DrawSlash(Camera view, Vector3 position, bool worldSlash = false)
         {
             // Render for this camera only, even if a second camera observes the same arena.
-            var render = new RenderParams(slashMaterial) { camera = view, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            var render = new RenderParams(worldSlash ? worldSlashMaterial : slashMaterial)
+                { camera = view, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
             Quaternion tilt = view.transform.rotation * Quaternion.Euler(0f, 0f, -28f);
-            Graphics.RenderMesh(render, slashMesh, 0, Matrix4x4.TRS(position, tilt, Vector3.one));
+            Graphics.RenderMesh(render, slashMesh, 0, Matrix4x4.TRS(position, tilt, Vector3.one * (worldSlash ? 2f : 1f)));
         }
 
         internal static void DrawGuide(LineRenderer line, Camera view, Vector3 origin, Vector3 launch, float startOffset, float range)
@@ -124,6 +127,7 @@ namespace JujutsuDuel.Prototype
             if (slashGuide != null) Object.Destroy(slashGuide.gameObject);
             Object.Destroy(reticleMaterial);
             if (slashMaterial != null) Object.Destroy(slashMaterial);
+            if (worldSlashMaterial != null) Object.Destroy(worldSlashMaterial);
             if (slashMesh != null) Object.Destroy(slashMesh);
         }
     }

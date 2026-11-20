@@ -19,6 +19,8 @@ namespace JujutsuDuel.Prototype
         private DomainAmplification amplification;
         private MahoragaAdaptation borrowed;
         private MahoragaWheelLevelFollow borrowedView;
+        private DuelDomain voidExposure;
+        private Func<Health> emergencyRetarget;
         private bool used;
 
         public MahoragaCombat Active { get; private set; }
@@ -62,9 +64,14 @@ namespace JujutsuDuel.Prototype
             if (CanObserve) borrowed.Observe(Phenomenon.Infinity);
         }
 
-        internal void ObserveUnlimitedVoid()
+        internal void SetEmergencyRetarget(Func<Health> retarget) => emergencyRetarget = retarget;
+
+        internal void ObserveUnlimitedVoid(DuelDomain domain, bool newExposure)
         {
-            if (CanObserve) borrowed.Observe(Phenomenon.UnlimitedVoid);
+            if (borrowed == null) return;
+            voidExposure = domain;
+            if (CanObserve && (newExposure || !borrowed.HasObserved(Phenomenon.UnlimitedVoid)))
+                borrowed.Observe(Phenomenon.UnlimitedVoid);
         }
 
         internal void PresentBorrowedWheel(bool visible, float angle)
@@ -84,13 +91,19 @@ namespace JujutsuDuel.Prototype
                 return false;
             var body = prefab.GetComponent<CharacterController>();
             if (!TryPosition(body, out Vector3 point) || (borrowed == null && !energy.TrySpend(cost))) return false;
+            SpawnAt(target, point, retarget);
+            return true;
+        }
+
+        private void SpawnAt(Health target, Vector3 point, Func<Health> retarget)
+        {
             used = true;
             Active = Instantiate(prefab, point, transform.rotation);
             Active.Initialize(owner, target, amplification, retarget, borrowed);
             borrowed = null;
+            voidExposure = null;
             PresentBorrowedWheel(false, 0f);
             if (target.TryGetComponent(out PracticeOpponent ai)) ai.PrioritizeSummon(Active.Health);
-            return true;
         }
 
         internal MahoragaCombat CreatePresentation(Vector3 point, Quaternion facing)
@@ -103,17 +116,24 @@ namespace JujutsuDuel.Prototype
             return view;
         }
 
-        private bool TryPosition(CharacterController body, out Vector3 point)
+        private bool TryPosition(CharacterController body, out Vector3 point, bool stayNearOwner = false)
         {
             float radius = body.radius * body.transform.lossyScale.x;
             float ownerRadius = TryGetComponent(out CharacterController ownerBody) ? ownerBody.radius : 0.45f;
             float clearance = Mathf.Max(1.65f, radius + ownerRadius + 0.25f);
             Vector3 lower = Vector3.up * (radius + 0.03f);
             Vector3 upper = Vector3.up * (body.height * body.transform.lossyScale.y - radius + 0.03f);
+            bool airSpawn = stayNearOwner && PlayerMotor.IsAboveSurface(transform.position);
             for (int i = 0; i < 4; i++)
             {
                 Vector3 side = Quaternion.AngleAxis(90f * i, Vector3.up) * transform.right;
                 point = transform.position + side * clearance;
+                if (airSpawn)
+                {
+                    if (!Physics.CheckCapsule(point + lower, point + upper, radius,
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return true;
+                    continue;
+                }
                 if (Physics.Raycast(point + Vector3.up, Vector3.down, out var floor, 2f + Mathf.Max(0f, point.y), Physics.DefaultRaycastLayers,
                         QueryTriggerInteraction.Ignore) && Vector3.Dot(floor.normal, Vector3.up) > 0.7f
                     && !Physics.CheckCapsule(floor.point + lower, floor.point + upper, radius,
@@ -137,8 +157,24 @@ namespace JujutsuDuel.Prototype
                 return;
             }
             if (PracticeSessionControls.IsSimulationPaused(this)) return;
-            if (!AdaptationPaused) borrowed.Tick(Time.deltaTime);
+            if (!AdaptationPaused)
+            {
+                borrowed.Tick(Time.deltaTime);
+                if (borrowed.StageOf(Phenomenon.UnlimitedVoid) >= MahoragaAdaptation.VoidMastery
+                    && TryBreakUnlimitedVoid()) return;
+            }
             PresentBorrowedWheel(true, BorrowedAngle);
+        }
+
+        private bool TryBreakUnlimitedVoid()
+        {
+            DuelDomain domain = voidExposure;
+            if (used || prefab == null || domain == null || !domain.IsLocking(owner)
+                || !TryPosition(prefab.GetComponent<CharacterController>(), out Vector3 point, stayNearOwner: true))
+                return false;
+            SpawnAt(domain.Caster, point, emergencyRetarget);
+            Active.BreakUnlimitedVoid(domain);
+            return true;
         }
 
         private void LateUpdate()

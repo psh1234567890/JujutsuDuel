@@ -109,6 +109,9 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<bool> dashActive = new NetworkVariable<bool>();
         private readonly NetworkVariable<AkaAimStatus> akaStatus = new NetworkVariable<AkaAimStatus>();
         private NetworkList<Vector3> dismantlePositions;
+        private readonly NetworkVariable<bool> worldSlashVisible = new NetworkVariable<bool>();
+        private readonly NetworkVariable<Vector3> worldSlashPosition = new NetworkVariable<Vector3>();
+        private readonly NetworkVariable<bool> summonInfinityAdapted = new NetworkVariable<bool>();
 
         private Vector3 serverMove;
         private float serverYaw;
@@ -222,6 +225,7 @@ namespace JujutsuDuel.NgoPrototype
 
             if (IsServer)
             {
+                summon?.SetEmergencyRetarget(ClosestOpponent);
                 Array.Fill(lastActionAt, float.NegativeInfinity);
                 if (domain != null) domain.SlashLanded += PresentDomainSlashRpc;
                 if (blackFlash != null) blackFlash.Landed += OnBlackFlashLanded;
@@ -384,7 +388,10 @@ namespace JujutsuDuel.NgoPrototype
                 punchMotion.NetworkPresentationPosition = movementPrediction.Position;
             }
             if (IsSpawned && IsClient && dismantleView != null && Camera.main is Camera view)
+            {
                 foreach (Vector3 point in dismantlePositions) dismantleView.DrawSlash(view, point);
+                if (worldSlashVisible.Value) dismantleView.DrawSlash(view, worldSlashPosition.Value, worldSlash: true);
+            }
             if (IsSpawned && IsServer) RefreshPunch();
             if (IsSpawned && IsClient && !IsServer)
             {
@@ -1063,6 +1070,7 @@ namespace JujutsuDuel.NgoPrototype
                 summonPoseRevision.Value = active.PoseRevision;
                 summonLandingRevision.Value = active.LandingRevision;
                 summonWheel.Value = active.WheelAngle;
+                summonInfinityAdapted.Value = active.BypassesInfinity;
                 summonWarning.Value = active.WarnsSlam;
             }
         }
@@ -1071,10 +1079,17 @@ namespace JujutsuDuel.NgoPrototype
         {
             if (Gojo || Dismantle == null) return;
             int count = 0;
+            bool hasWorldSlash = false;
             foreach (SpellOrb shot in Dismantle.Shots)
             {
                 if (shot == null || !shot.IsAvailable || !shot.IsLaunched) continue;
                 Vector3 point = shot.transform.position;
+                if (shot.Kind == AttackKind.MahoragaWorldSlash)
+                {
+                    hasWorldSlash = true;
+                    worldSlashPosition.Value = point;
+                    continue;
+                }
                 if (count == dismantlePositions.Count) dismantlePositions.Add(point);
                 else if ((dismantlePositions[count] - point).sqrMagnitude > .001f)
                     dismantlePositions[count] = point;
@@ -1082,6 +1097,7 @@ namespace JujutsuDuel.NgoPrototype
             }
             while (dismantlePositions.Count > count)
                 dismantlePositions.RemoveAt(dismantlePositions.Count - 1);
+            worldSlashVisible.Value = hasWorldSlash;
         }
 
         private void RefreshTechniqueViews()
@@ -1150,6 +1166,7 @@ namespace JujutsuDuel.NgoPrototype
                 summonPosition.Value, blend), Quaternion.Slerp(summonView.transform.rotation, facing, blend));
             summonView.Present(summonPose.Value, summonPoseRevision.Value, summonLandingRevision.Value,
                 summonWheel.Value, summonWarning.Value);
+            summonView.PresentAdaptedEnergy(summonInfinityAdapted.Value);
         }
 
         private static void ReadFusion(MurasakiSpell fusion, NetworkVariable<byte> phase,

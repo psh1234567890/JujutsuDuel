@@ -293,15 +293,19 @@ namespace JujutsuDuel.Diagnostics
                 AttackContext.Create(nav.player.transform, AttackKind.Cleave, 55, Vector3.forward)).Applied);
 
             float hitAt = Time.time;
-            var punch = AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back);
-            CheckThat("First punch applies full damage and starts analysis", body.ApplyDamage(punch).ActualDamage == 20
-                && mahoraga.WheelTurns == 0 && mahoraga.AdaptationStatus.Contains("분석"));
-            CheckThat("Duplicate attack cannot speed analysis", !body.ApplyDamage(punch).Applied);
+            foreach (var kind in new[] { AttackKind.BasicPunch, AttackKind.EmpoweredPunch, AttackKind.BlackFlash })
+                CheckThat(kind + " deals full damage without starting analysis", mahoraga.FilterDamage(
+                    AttackContext.Create(nav.opponent.transform, kind, 20, Vector3.back)) == 20
+                    && mahoraga.AdaptationStatus == "적응 대기");
+            var blue = AttackContext.Create(nav.opponent.transform, AttackKind.Ao, 20, Vector3.back);
+            CheckThat("First Ao applies full damage and starts at stage zero", body.ApplyDamage(blue).ActualDamage == 20
+                && mahoraga.WheelTurns == 0 && mahoraga.AdaptationStatus == "아오 적응 0/3단계");
+            CheckThat("Duplicate attack cannot speed analysis", !body.ApplyDamage(blue).Applied);
             yield return new WaitForSeconds(0.68f);
             CheckThat("Passive regeneration restores damage before any turn",
                 body.CurrentHealth > body.MaximumHealth - 20 && mahoraga.WheelTurns == 0, body.CurrentHealth);
-            CheckThat("A repeated punch still lands before adaptation", body.ApplyDamage(
-                AttackContext.Create(nav.opponent.transform, AttackKind.EmpoweredPunch, 20, Vector3.back)).ActualDamage == 20);
+            CheckThat("A repeated Ao still lands before adaptation", body.ApplyDamage(
+                AttackContext.Create(nav.opponent.transform, AttackKind.Ao, 20, Vector3.back)).ActualDamage == 20);
             nav.controls.TrySetPaused(true);
             int pausedHP = body.CurrentHealth;
             yield return new WaitForSecondsRealtime(0.35f);
@@ -326,16 +330,18 @@ namespace JujutsuDuel.Diagnostics
             float resumedAt = Time.time;
             float pausedSeconds = resumedAt - pausedAt;
             CheckThat("Amplification release resumes the previous analysis", !amplification.IsActive
-                && mahoraga.AdaptationStatus == "물리 타격 분석 중");
-            yield return new WaitUntil(() => mahoraga == null || mahoraga.WheelTurns > 0 || Time.time - hitAt - pausedSeconds >= 3.35f);
+                && mahoraga.AdaptationStatus == "아오 적응 0/3단계");
+            const float advancedAnalysis = 18f;
+            mahoraga.Adaptation.Tick(advancedAnalysis);
+            yield return new WaitUntil(() => mahoraga == null || mahoraga.WheelTurns > 0 || Time.time - resumedAt > 3f);
             if (mahoraga == null)
             {
                 CheckThat("Mahoraga survives to adapt", false);
                 yield break;
             }
             CheckThat("Repeat accelerates first turn and adaptation restores full HP",
-                mahoraga.WheelTurns == 1 && Time.time - hitAt - pausedSeconds < 3.35f
-                && Time.time - resumedAt > 1.1f && body.CurrentHealth == body.MaximumHealth, Time.time - resumedAt);
+                mahoraga.WheelTurns == 1 && Time.time - hitAt - pausedSeconds + advancedAnalysis < 21f
+                && body.CurrentHealth == body.MaximumHealth, Time.time - resumedAt);
             yield return new WaitForSeconds(0.14f);
             yield return new WaitForEndOfFrame();
             CheckThat("Existing wheel rotates visibly and stays horizontal",
@@ -345,14 +351,15 @@ namespace JujutsuDuel.Diagnostics
                     Vector3.SignedAngle(wheel.character.forward, wheel.transform.up, Vector3.up))) < 1f);
             yield return Snapshot("mahoraga-wheel-turn");
             CheckThat("First adaptation resists the observed attack",
-                body.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back)).ActualDamage == 6);
+                body.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.Ao, 20, Vector3.back)).ActualDamage == 14);
+            mahoraga.Adaptation.Tick(MahoragaAdaptation.StageSeconds);
+            CheckThat("Second adaptation reduces Ao to 30 percent",
+                body.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.Ao, 20, Vector3.back)).ActualDamage == 6);
+            mahoraga.Adaptation.Tick(MahoragaAdaptation.StageSeconds);
+            CheckThat("Third stage fully counters Ao", !body.ApplyDamage(
+                AttackContext.Create(nav.opponent.transform, AttackKind.Ao, 20, Vector3.back)).Applied);
             CheckThat("New phenomenon still does full damage",
                 body.ApplyDamage(AttackContext.Create(nav.opponent.transform, AttackKind.Aka, 25, Vector3.back)).ActualDamage == 25);
-            float cap = Time.time + 5f;
-            yield return new WaitUntil(() => mahoraga == null || mahoraga.WheelTurns > 1 || Time.time >= cap);
-            CheckThat("Further analysis continues after first adaptation", mahoraga != null && mahoraga.WheelTurns >= 2);
-            CheckThat("Second stage can fully counter the observed attack", !body.ApplyDamage(
-                AttackContext.Create(nav.opponent.transform, AttackKind.BasicPunch, 20, Vector3.back)).Applied);
             CheckThat("Summon attacks Gojo using existing round health",
                 nav.opponent.CurrentHealth < nav.opponent.MaximumHealth, nav.opponent.CurrentHealth);
             opponent.SetPassive(false);
@@ -394,7 +401,7 @@ namespace JujutsuDuel.Diagnostics
             float contactDeadline = Time.time + 2.3f;
             yield return new WaitUntil(() => next.AdaptationStatus.Contains("무하한") || Time.time >= contactDeadline);
             CheckThat("Infinity initially blocks the summon and starts analysis", nav.opponent.CurrentHealth == nav.opponent.MaximumHealth
-                && next.AdaptationStatus == "무하한 분석 중" && !next.BypassesInfinity);
+                && next.AdaptationStatus == "무하한 적응 0/5단계" && !next.BypassesInfinity);
             var warning = next.GetComponentsInChildren<LineRenderer>(true).Single(line => line.name == "Slam warning");
             float slamDeadline = Time.time + 3f;
             yield return new WaitUntil(() => warning.enabled || Time.time >= slamDeadline);
@@ -417,8 +424,8 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Slam exits after recovery without its idle tail",
                 mahoragaAnimator.GetCurrentAnimatorStateInfo(0).shortNameHash != slamState
                 && Time.time - slamStarted < 1.95f, Time.time - slamStarted);
-            float adaptDeadline = Time.time + 6.5f;
-            yield return new WaitUntil(() => next.BypassesInfinity || Time.time >= adaptDeadline);
+            for (int stage = 0; stage < MahoragaAdaptation.InfinityBypass; stage++)
+                next.Adaptation.Tick(MahoragaAdaptation.StageSeconds);
             CheckThat("Infinity adaptation can bypass a defense still active beyond its old deadline",
                 next.BypassesInfinity && infinity.IsActive
                 && nav.opponent.ApplyDamage(AttackContext.Create(next.transform, AttackKind.MahoragaStrike, 1, Vector3.forward)).Applied);

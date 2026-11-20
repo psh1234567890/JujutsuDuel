@@ -76,7 +76,7 @@ namespace JujutsuDuel.Prototype
                     return false;
                 }
             }
-            if (attack.Kind == AttackKind.MahoragaStrike
+            if (attack.Kind is AttackKind.MahoragaStrike or AttackKind.MahoragaWorldSlash
                 && attack.Attacker.TryGetComponent(out MahoragaCombat mahoraga) && mahoraga.BypassesInfinity)
             {
                 return false;

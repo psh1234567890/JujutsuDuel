@@ -5,7 +5,13 @@ namespace JujutsuDuel.Prototype
 {
     internal sealed class MahoragaAdaptation
     {
-        internal enum Phenomenon { Impact, BlackFlash, Blue, Red, Purple, Slash, Infinity, UnlimitedVoid }
+        internal enum Phenomenon { Blue, Red, Purple, Slash, Infinity, UnlimitedVoid }
+        internal const int OrbMastery = 3;
+        internal const int InfinityBypass = 4;
+        internal const int WorldSlash = 5;
+        internal const int VoidMastery = 4;
+        internal const float StageSeconds = 30f;
+        private const float RepeatSeconds = 10f;
 
         private sealed class Analysis
         {
@@ -26,6 +32,22 @@ namespace JujutsuDuel.Prototype
 
         internal bool HasObserved(Phenomenon phenomenon) => analysis.ContainsKey(phenomenon);
 
+        internal static int StageLimit(Phenomenon phenomenon) => phenomenon switch
+        {
+            Phenomenon.Blue or Phenomenon.Red => OrbMastery,
+            Phenomenon.Infinity => WorldSlash,
+            Phenomenon.UnlimitedVoid => VoidMastery,
+            _ => 2
+        };
+
+        internal static int OrbEffectPercent(int stage) => stage switch
+        {
+            0 => 100,
+            1 => 70,
+            2 => 30,
+            _ => 0
+        };
+
         internal int ObserveBlue(long attackId, bool paused = false) =>
             !paused && blueExposures.Add(attackId) ? Observe(Phenomenon.Blue) : StageOf(Phenomenon.Blue);
 
@@ -35,16 +57,11 @@ namespace JujutsuDuel.Prototype
             latest = phenomenon;
             if (!analysis.TryGetValue(phenomenon, out var entry))
             {
-                float duration = phenomenon switch
-                {
-                    Phenomenon.Impact => 3.5f,
-                    Phenomenon.Infinity or Phenomenon.Purple or Phenomenon.UnlimitedVoid => 6f,
-                    _ => 4.5f
-                };
-                entry = new Analysis { CompleteAt = elapsed + duration };
+                entry = new Analysis { CompleteAt = elapsed + StageSeconds };
                 analysis.Add(phenomenon, entry);
             }
-            else entry.CompleteAt -= 1f;
+            else if (entry.Stage < StageLimit(phenomenon))
+                entry.CompleteAt = Mathf.Max(elapsed, entry.CompleteAt - RepeatSeconds);
             return entry.Stage;
         }
 
@@ -55,10 +72,9 @@ namespace JujutsuDuel.Prototype
             foreach (var pair in analysis)
             {
                 Analysis entry = pair.Value;
-                int limit = pair.Key is Phenomenon.Infinity or Phenomenon.UnlimitedVoid ? 1 : 2;
-                if (entry.Stage >= limit || elapsed < entry.CompleteAt) continue;
+                if (entry.Stage >= StageLimit(pair.Key) || elapsed < entry.CompleteAt) continue;
                 entry.Stage++;
-                entry.CompleteAt = elapsed + 5f;
+                entry.CompleteAt = elapsed + StageSeconds;
                 latest = pair.Key;
                 WheelTurns++;
                 turned = true;
@@ -73,8 +89,6 @@ namespace JujutsuDuel.Prototype
             if (analysis.Count == 0) return "적응 대기";
             string name = latest switch
             {
-                Phenomenon.Impact => "물리 타격",
-                Phenomenon.BlackFlash => "흑섬",
                 Phenomenon.Blue => "아오",
                 Phenomenon.Red => "아카",
                 Phenomenon.Purple => "무라사키",
@@ -83,7 +97,7 @@ namespace JujutsuDuel.Prototype
                 _ => "무량공처"
             };
             int stage = StageOf(latest);
-            return stage == 0 ? name + " 분석 중" : name + " 적응 " + stage + "단계";
+            return $"{name} 적응 {stage}/{StageLimit(latest)}단계";
         }
     }
 }

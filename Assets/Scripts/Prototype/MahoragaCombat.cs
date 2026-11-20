@@ -16,6 +16,8 @@ namespace JujutsuDuel.Prototype
         private static readonly int Idle = Animator.StringToHash("Base Layer.04_Idle");
         private static readonly int Walk = Animator.StringToHash("Base Layer.CombatWalk");
         private static readonly int Right = Animator.StringToHash("Base Layer.01_RightSlash");
+        private static readonly int WorldSlash = Animator.StringToHash("JujutsuDuel.Mahoraga.WorldSlash");
+        private static readonly int VoidBreak = Animator.StringToHash("JujutsuDuel.Mahoraga.VoidBreak");
         private static readonly int AkaParry = Animator.StringToHash("JujutsuDuel.Mahoraga.AkaParry");
         private static readonly int Slam = Animator.StringToHash("Base Layer.02_TwoHandSlam");
         private static readonly int Left = Animator.StringToHash("Base Layer.03_LeftSwing");
@@ -47,15 +49,20 @@ namespace JujutsuDuel.Prototype
         private const float DescendSpeed = 18f;
         private const float LaunchMotionSeconds = .25f;
         private const float VerticalStrikeRange = 1.8f;
+        private const float WorldSlashCooldown = 4f;
+        private const int WorldSlashDamage = 100;
         private MahoragaAdaptation adaptation = new MahoragaAdaptation();
         private Health owner, target;
         private System.Func<Health> retarget;
         private DomainAmplification amplification;
+        private DismantleAttack slashSource;
+        private DuelDomain domainToBreak;
         private CharacterController controller;
         private CombatMotion combatMotion;
         private CityPursuit pursuit;
         private MahoragaAirMotion airMotion;
         private float firstAttackAt, impactAt, actionEndsAt, blackFlashRecoveryEndsAt;
+        private float nextWorldSlashAt;
         private double nextRegenAt;
         private int currentPose, moveIndex, pendingDamage;
         private int poseRevision, landingRevision;
@@ -65,6 +72,7 @@ namespace JujutsuDuel.Prototype
         private float airStartedAt;
         private bool airPursuit;
         private bool started;
+        private bool adaptedBladePresented;
 
         public Health Health { get; private set; }
         public int WheelTurns => adaptation.WheelTurns;
@@ -78,8 +86,11 @@ namespace JujutsuDuel.Prototype
             && ground.normal.y >= .6f && ground.collider.GetComponentInParent<Health>() == null;
         private int NextStrike => moveIndex == 1 && !CanSlam ? 2 : moveIndex;
         internal bool WarnsSlam => slamWarning.enabled;
-        public bool BypassesInfinity => adaptation.StageOf(Phenomenon.Infinity) > 0;
-        internal bool BypassesUnlimitedVoid => adaptation.StageOf(Phenomenon.UnlimitedVoid) > 0;
+        public bool BypassesInfinity => adaptation.StageOf(Phenomenon.Infinity) >= MahoragaAdaptation.InfinityBypass;
+        internal bool CanUseWorldSlash => adaptation.StageOf(Phenomenon.Infinity) >= MahoragaAdaptation.WorldSlash;
+        internal bool BypassesUnlimitedVoid => adaptation.StageOf(Phenomenon.UnlimitedVoid) >= MahoragaAdaptation.VoidMastery;
+        internal float AkaPushScale => MahoragaAdaptation.OrbEffectPercent(adaptation.StageOf(Phenomenon.Red)) / 100f;
+        internal MahoragaAdaptation Adaptation => adaptation;
         private bool AdaptationPaused => amplification != null && amplification.IsActive;
 
         public string AdaptationStatus => adaptation.Status(AdaptationPaused);
@@ -106,6 +117,7 @@ namespace JujutsuDuel.Prototype
             owner = summoner;
             target = opponent;
             amplification = ownerAmplification;
+            slashSource = summoner.GetComponent<DismantleAttack>();
             retarget = findNextTarget;
             if (inherited != null) adaptation = inherited;
             if (wheel != null) wheel.SetSpin(WheelAngle);
@@ -120,8 +132,6 @@ namespace JujutsuDuel.Prototype
                 || (attack.Attacker != null && BelongsTo(attack.Attacker))) return 0;
             Phenomenon? phenomenon = attack.Kind switch
             {
-                AttackKind.BasicPunch or AttackKind.EmpoweredPunch => Phenomenon.Impact,
-                AttackKind.BlackFlash => Phenomenon.BlackFlash,
                 AttackKind.Ao => Phenomenon.Blue,
                 AttackKind.Aka => Phenomenon.Red,
                 AttackKind.Murasaki or AttackKind.RemoteMurasaki => Phenomenon.Purple,
@@ -131,21 +141,46 @@ namespace JujutsuDuel.Prototype
             if (!phenomenon.HasValue) return attack.RequestedDamage;
             int stage = phenomenon == Phenomenon.Blue ? adaptation.ObserveBlue(attack.AttackId, AdaptationPaused)
                 : adaptation.Observe(phenomenon.Value, AdaptationPaused);
-            if (stage == 2) return 0;
-            return stage == 1 ? (int)(((long)attack.RequestedDamage * 3 + 9) / 10) : attack.RequestedDamage;
+            int percent = phenomenon is Phenomenon.Blue or Phenomenon.Red
+                ? MahoragaAdaptation.OrbEffectPercent(stage)
+                : stage == 2 ? 0 : stage == 1 ? 30 : 100;
+            return (int)(((long)attack.RequestedDamage * percent + 99) / 100);
         }
 
         internal float AttractionScale(AttackContext attack)
         {
             if (!started || attack.Kind != AttackKind.Ao) return 1f;
             int stage = adaptation.ObserveBlue(attack.AttackId, AdaptationPaused);
-            return stage == 2 ? 0f : stage == 1 ? 0.3f : 1f;
+            return MahoragaAdaptation.OrbEffectPercent(stage) / 100f;
         }
 
         internal void ObserveUnlimitedVoid(bool newExposure)
         {
             if (started && !AdaptationPaused && (newExposure || !adaptation.HasObserved(Phenomenon.UnlimitedVoid)))
                 adaptation.Observe(Phenomenon.UnlimitedVoid);
+        }
+
+        internal void BreakUnlimitedVoid(DuelDomain domain)
+        {
+            domainToBreak = domain;
+            Vector3 outward = Vector3.ProjectOnPlane(transform.position - domain.Center, Vector3.up);
+            if (outward.sqrMagnitude > .01f) transform.rotation = Quaternion.LookRotation(outward);
+            BeginStrike(VoidBreak, rightSlash, 0, 0f, SlashContactSeconds, Time.time);
+        }
+
+        internal void PresentAdaptedEnergy(bool active)
+        {
+            if (!active || adaptedBladePresented) return;
+            adaptedBladePresented = true;
+            var blade = Array.Find(GetComponentsInChildren<MeshRenderer>(true),
+                renderer => renderer.name == "Mahoraga_ExorcismBlade");
+            if (blade == null) return;
+            var properties = new MaterialPropertyBlock();
+            blade.GetPropertyBlock(properties);
+            var color = new Color(1f, .25f, .18f);
+            properties.SetColor("_BaseColor", color);
+            properties.SetColor("_Color", color);
+            blade.SetPropertyBlock(properties);
         }
 
         private void Update()
@@ -177,6 +212,7 @@ namespace JujutsuDuel.Prototype
                 if (adaptation.Tick(Time.deltaTime)) Health.Heal(Health.MaximumHealth);
                 if (wheel != null) wheel.SetSpin(WheelAngle);
             }
+            PresentAdaptedEnergy(BypassesInfinity);
             double regenTime = Time.timeAsDouble;
             if (regenTime >= nextRegenAt && Health.CurrentHealth < Health.MaximumHealth)
             {
@@ -186,6 +222,15 @@ namespace JujutsuDuel.Prototype
             }
 
             if (now < blackFlashRecoveryEndsAt || (combatMotion != null && combatMotion.BlocksMovement)) return;
+            if (domainToBreak != null)
+            {
+                if (now >= impactAt)
+                {
+                    domainToBreak.BreakForAdaptedSummon(owner);
+                    domainToBreak = null;
+                }
+                return;
+            }
             if (Health.ActionsLocked)
             {
                 pendingDamage = 0;
@@ -209,6 +254,8 @@ namespace JujutsuDuel.Prototype
                 SetPose(Idle);
             }
             if (pendingDamage > 0 && now >= impactAt) ResolveStrike(offset);
+            if (currentPose == WorldSlash && now < actionEndsAt) return;
+            if (TryStartWorldSlash(now)) return;
             float targetHeight = target.transform.position.y - transform.position.y;
             if (airPursuit || (targetHeight > 1.15f && offset.sqrMagnitude <= AirApproachRange * AirApproachRange
                 && controller.isGrounded && now >= firstAttackAt && now >= actionEndsAt && HasSight()))
@@ -297,8 +344,8 @@ namespace JujutsuDuel.Prototype
 
         private bool TryPursueSpell(float now)
         {
-            bool blue = adaptation.StageOf(Phenomenon.Blue) == 2;
-            bool red = adaptation.StageOf(Phenomenon.Red) == 2;
+            bool blue = adaptation.StageOf(Phenomenon.Blue) >= MahoragaAdaptation.OrbMastery;
+            bool red = adaptation.StageOf(Phenomenon.Red) >= MahoragaAdaptation.OrbMastery;
             if ((!blue && !red) || now < firstAttackAt) return false;
 
             Vector3 origin = transform.position + Vector3.up * (1.4f * BodyScale);
@@ -366,6 +413,11 @@ namespace JujutsuDuel.Prototype
             int damage = pendingDamage;
             pendingDamage = 0;
             slamWarning.enabled = false;
+            if (currentPose == WorldSlash)
+            {
+                slashSource?.FireWorldSlash(this, target, damage);
+                return;
+            }
             if (!ReferenceEquals(pendingInterception, null))
             {
                 SpellOrb orb = pendingInterception;
@@ -389,11 +441,22 @@ namespace JujutsuDuel.Prototype
                 || (currentPose != Slam && offset.sqrMagnitude > 0.01f
                     && Vector3.Dot(transform.forward, offset.normalized) < 0.55f)
                 || !HasSight()) return false;
-            if (target.TryGetComponent(out InfinityDefense infinity) && infinity.IsActive && !BypassesInfinity)
+            if (target.TryGetComponent(out InfinityDefense infinity) && infinity.IsActive && !CanUseWorldSlash)
                 adaptation.Observe(Phenomenon.Infinity, AdaptationPaused);
             Vector3 direction = offset.sqrMagnitude > .001f ? offset.normalized : transform.forward;
             if (target.ApplyDamage(AttackContext.Create(transform, AttackKind.MahoragaStrike, damage, direction)).Applied)
                 target.GetComponent<CombatMotion>()?.TryKnockback(direction, damage == SlamDamage ? 1.35f : 1f, .18f);
+            return true;
+        }
+
+        private bool TryStartWorldSlash(float now)
+        {
+            if (!CanUseWorldSlash || slashSource == null || now < firstAttackAt || now < actionEndsAt
+                || now < nextWorldSlashAt || !slashSource.CanFireWorldSlash(this, target)) return false;
+            Vector3 direction = Vector3.ProjectOnPlane(target.transform.position - transform.position, Vector3.up);
+            if (direction.sqrMagnitude > .01f) transform.rotation = Quaternion.LookRotation(direction);
+            nextWorldSlashAt = now + WorldSlashCooldown;
+            BeginStrike(WorldSlash, rightSlash, WorldSlashDamage, 0f, SlashContactSeconds, now);
             return true;
         }
 
@@ -417,6 +480,7 @@ namespace JujutsuDuel.Prototype
             {
                 pendingDamage = 0;
                 pendingInterception = null;
+                domainToBreak = null;
                 slamWarning.enabled = false;
                 airVelocity = Vector3.zero;
             }
@@ -435,7 +499,7 @@ namespace JujutsuDuel.Prototype
             airMotion?.SetMotion(pose == Flight, pose != Flight && pose != Idle && pose != Walk);
             bool parry = pose == AkaParry;
             animator.speed = pose == Leap ? LaunchPlaybackSpeed :
-                pose == Right || pose == Slam || pose == Left || parry ? AttackSpeed : 1f;
+                pose == Right || pose == Slam || pose == Left || pose == VoidBreak || pose == WorldSlash || parry ? AttackSpeed : 1f;
             int animatorState = AnimatorStateFor(pose);
             if (restart || previousState != animatorState)
                 animator.CrossFadeInFixedTime(animatorState, 0.08f, 0, parry ? ParryClipOffset : 0f);
@@ -444,7 +508,7 @@ namespace JujutsuDuel.Prototype
         private static int AnimatorStateFor(int pose)
         {
             if (pose == Flight) return Idle;
-            return pose == AkaParry ? Right : pose;
+            return pose == AkaParry || pose == VoidBreak || pose == WorldSlash ? Right : pose;
         }
 
         internal void Dismiss()

@@ -234,11 +234,9 @@ namespace JujutsuDuel.Diagnostics
             var redExposure = AttackContext.Create(gojo.transform, AttackKind.Aka, 1, Vector3.right);
             mahoraga.Health.ApplyDamage(blueExposure);
             mahoraga.Health.ApplyDamage(redExposure);
-            Time.timeScale = 4f;
-            float adaptBy = Time.time + 10f;
-            yield return new WaitUntil(() => mahoraga.WheelTurns >= 4 || Time.time > adaptBy);
-            Time.timeScale = 1f;
-            Check("Mahoraga completes Ao and Aka adaptation", mahoraga.WheelTurns >= 4 &&
+            for (int stage = 0; stage < MahoragaAdaptation.OrbMastery; stage++)
+                mahoraga.Adaptation.Tick(MahoragaAdaptation.StageSeconds);
+            Check("Mahoraga completes Ao and Aka adaptation", mahoraga.WheelTurns >= 6 &&
                 mahoraga.FilterDamage(blueExposure) == 0 && mahoraga.FilterDamage(redExposure) == 0);
 
             Place(gojo, Vector3.zero);

@@ -19,7 +19,8 @@ namespace JujutsuDuel.Prototype
         private Health health;
         private float nextFireAt;
 
-        public bool HasActiveShots => shots.Exists(shot => shot != null && shot.gameObject.activeInHierarchy);
+        public bool HasActiveShots => shots.Exists(shot => shot != null && shot.gameObject.activeInHierarchy
+            && shot.Kind == AttackKind.Dismantle);
         internal IReadOnlyList<SpellOrb> Shots => shots;
         internal Vector3 AimOrigin => castOrigin.position;
         internal float AimRange => slashPrefab.MaximumDistance;
@@ -66,13 +67,42 @@ namespace JujutsuDuel.Prototype
             }
 
             nextFireAt = Time.time + cooldown;
-            shots.RemoveAll(shot => shot == null);
-            var slash = Instantiate(slashPrefab, castOrigin.position, Quaternion.identity);
-            shots.Add(slash);
-            slash.Initialize(transform);
-            slash.Launch(direction, spatialAim);
+            LaunchSlash(transform, castOrigin.position, direction, spatialAim);
             SukunaTechniqueVoice.Play(transform, AttackKind.Dismantle);
             return true;
+        }
+
+        internal bool CanFireWorldSlash(MahoragaCombat source, Health target)
+        {
+            if (!isActiveAndEnabled || slashPrefab == null || target == null
+                || target.IsDefeated || target.IsDamageStopped) return false;
+            Vector3 origin = SlashOrigin(source);
+            Vector3 offset = TargetCenter(target) - origin;
+            float distance = offset.magnitude;
+            return distance > .1f && distance <= slashPrefab.MaximumDistance
+                && !Physics.SphereCast(origin, .2f, offset / distance, out _, distance,
+                    CityArena.GeometryMask, QueryTriggerInteraction.Ignore);
+        }
+
+        internal void FireWorldSlash(MahoragaCombat source, Health target, int damage)
+        {
+            if (!CanFireWorldSlash(source, target)) return;
+            Vector3 origin = SlashOrigin(source);
+            LaunchSlash(source.transform, origin, TargetCenter(target) - origin, true, damage);
+        }
+
+        private static Vector3 SlashOrigin(MahoragaCombat source) => source.GetComponent<CharacterController>().bounds.center;
+        private static Vector3 TargetCenter(Health target) => target.TryGetComponent(out CharacterController body)
+            ? body.bounds.center : target.transform.position + Vector3.up;
+
+        private void LaunchSlash(Transform source, Vector3 origin, Vector3 direction, bool spatialAim, int worldDamage = 0)
+        {
+            shots.RemoveAll(shot => shot == null);
+            var slash = Instantiate(slashPrefab, origin, Quaternion.identity);
+            if (worldDamage > 0) slash.ConfigureWorldSlash(worldDamage);
+            shots.Add(slash);
+            slash.Initialize(source);
+            slash.Launch(direction, spatialAim);
         }
 
         private void OnDisable()

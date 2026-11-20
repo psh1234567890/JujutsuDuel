@@ -102,6 +102,7 @@ namespace JujutsuDuel.Prototype
         public float Radius => HasClosedBarrier ? voidRadius : shrineRadius;
         public string DomainName => HasClosedBarrier ? "무량공처" : "복마어주자";
         internal Vector3 Center => IsActive || IsCasting ? castCenter : Vector3.zero;
+        internal Health Caster => caster;
         internal float ShrineYaw { get; private set; }
         internal Vector3 ShrinePosition => field != null ? field.ShrinePosition : Vector3.zero;
         internal Material LineMaterial => lineMaterial;
@@ -493,6 +494,13 @@ namespace JujutsuDuel.Prototype
             offset >= 0 ? $"복마어주자 경계까지 {offset}m" : $"복마어주자 범위 밖 {-offset}m";
 
         internal bool Threatens(Health actor) => IsActive && actor != caster && IsInRange(actor);
+        internal bool IsLocking(Health actor) => HasClosedBarrier && IsActive && RoundIsLive()
+            && lockedTargets.Contains(actor) && IsInRange(actor);
+
+        internal void BreakForAdaptedSummon(Health actor)
+        {
+            if (IsLocking(actor)) End(true);
+        }
 
         private static bool IsAlive(Health actor) => actor != null && actor.isActiveAndEnabled
             && !actor.IsDefeated && !actor.IsDamageStopped;
@@ -509,8 +517,9 @@ namespace JujutsuDuel.Prototype
                 if (!nextLocks.Add(target)) continue;
                 bool newExposure = !lockedTargets.Contains(target);
                 mahoraga?.ObserveUnlimitedVoid(newExposure);
+                if (target.TryGetComponent(out MahoragaSummon summoner))
+                    summoner.ObserveUnlimitedVoid(this, newExposure);
                 if (!newExposure) continue;
-                if (target.TryGetComponent(out MahoragaSummon summoner)) summoner.ObserveUnlimitedVoid();
                 target.SetDomainLock(this, true);
                 if (target.TryGetComponent(out PunchAttack punch) && punch.IsAttacking) punch.CancelAttack();
             }

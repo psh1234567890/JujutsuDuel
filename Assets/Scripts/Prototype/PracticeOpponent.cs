@@ -232,7 +232,7 @@ namespace JujutsuDuel.Prototype
             if (slashView == null || Camera.main is not Camera camera) return;
             foreach (var shot in dismantle.Shots)
                 if (shot != null && shot.IsAvailable && shot.IsLaunched)
-                    slashView.DrawSlash(camera, shot.transform.position);
+                    slashView.DrawSlash(camera, shot.transform.position, shot.Kind == AttackKind.MahoragaWorldSlash);
         }
 
         private void OnDestroy() => slashView?.Dispose();
