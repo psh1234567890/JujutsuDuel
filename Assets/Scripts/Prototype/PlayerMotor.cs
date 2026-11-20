@@ -28,7 +28,7 @@ namespace JujutsuDuel.Prototype
         internal const float AirCeiling = CityArena.FlightCeiling;
         internal const float AirborneHeight = 0.12f;
         internal float WalkSpeed => moveSpeed;
-        internal const float AirMoveMultiplier = 3f;
+        internal const float AirMoveMultiplier = 2f;
         internal const float VerticalSpeed = 28f;
         internal const float BlueTravelSpeed = 30f;
         private const float AoDashDuration = 0.2f;

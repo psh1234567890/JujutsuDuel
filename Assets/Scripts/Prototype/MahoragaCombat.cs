@@ -24,7 +24,8 @@ namespace JujutsuDuel.Prototype
         private static readonly int Head = Animator.StringToHash("Base Layer.05_HeadHit");
         private static readonly int Body = Animator.StringToHash("Base Layer.06_BodyHit");
         private const float SlamRadius = 2.6f;
-        internal const float AttackSpeed = 1.25f;
+        internal const float AttackSpeed = 1.5f;
+        private const float LaunchPlaybackSpeed = 1.25f;
         private const float RecoveryCutSeconds = .12f;
         private const float SlamContactSeconds = 35f / 30f;
         // Use the source clips' original impact times after trimming their recovery tails.
@@ -421,7 +422,8 @@ namespace JujutsuDuel.Prototype
             poseRevision++;
             airMotion?.SetMotion(pose == Flight, pose != Flight && pose != Idle && pose != Walk);
             bool parry = pose == AkaParry;
-            animator.speed = pose == Right || pose == Slam || pose == Left || pose == Leap || parry ? AttackSpeed : 1f;
+            animator.speed = pose == Leap ? LaunchPlaybackSpeed :
+                pose == Right || pose == Slam || pose == Left || parry ? AttackSpeed : 1f;
             int animatorState = AnimatorStateFor(pose);
             if (restart || previousState != animatorState)
                 animator.CrossFadeInFixedTime(animatorState, 0.08f, 0, parry ? ParryClipOffset : 0f);
