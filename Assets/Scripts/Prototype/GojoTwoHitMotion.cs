@@ -432,8 +432,8 @@ namespace JujutsuDuel.Prototype
                 float reverseLean = Mathf.Max(0f, -forward) * directionalWeight;
                 if (hips != null)
                     hips.position += actor.up * (GroundDashLift * groundDashWeight * poseVisibility - .065f * weight);
-                Turn(chest, actor.right, (12f + 5f * Mathf.Max(0f, forward) - 2f * rising) * weight - 29f * reverseLean);
-                Turn(chest, actor.forward, -sideways * (5f * weight + 9f * directionalWeight));
+                Turn(chest, actor.right, (12f + 5f * Mathf.Max(0f, forward) - 2f * rising) * weight);
+                Turn(chest, actor.forward, -sideways * 5f * (weight - directionalWeight));
                 const float leftShinBackSlope = 1.40f;
                 AimBone(leftThigh, leftShin, new Vector3(-.06f, -1f, .76f), weight);
                 AimBone(leftShin, leftFoot, new Vector3(-.06f, -1f, -leftShinBackSlope), weight);
@@ -442,7 +442,9 @@ namespace JujutsuDuel.Prototype
                 // Keep the foot perpendicular to the shin as seen from the side.
                 AimBone(leftFoot, leftToes, new Vector3(0f, -leftShinBackSlope, 1f), weight);
                 AimBone(rightFoot, rightToes, new Vector3(.09f, -.24f, 1f), weight);
-                Turn(hips, actor.right, 8f * weight - 13f * reverseLean);
+                // Tilt at the pelvis after posing the limbs so the whole rig follows.
+                Turn(hips, actor.right, 8f * weight - 42f * reverseLean);
+                Turn(hips, actor.forward, -sideways * 14f * directionalWeight);
                 return;
             }
             float sway = Mathf.Sin(Time.time * 3.5f) * 3f;
