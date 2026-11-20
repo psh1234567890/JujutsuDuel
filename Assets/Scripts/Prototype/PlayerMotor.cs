@@ -17,6 +17,7 @@ namespace JujutsuDuel.Prototype
 
         private CharacterController characterController;
         private SimpleDomain simpleDomain;
+        private CombatMotion combatMotion;
         private float verticalSpeed;
         private Vector3 dashDirection;
         private float dashTimeRemaining;
@@ -37,7 +38,8 @@ namespace JujutsuDuel.Prototype
         private const float SukunaDashSpeed = 12f / AoDashDuration;
 
         public bool IsAirborne => aerialCombat && IsAboveSurface(transform.position);
-        private bool MovementLocked => simpleDomain != null && simpleDomain.BlocksMovement;
+        private bool MovementLocked => (simpleDomain != null && simpleDomain.BlocksMovement)
+            || (combatMotion != null && combatMotion.BlocksMovement);
 
         internal static float HorizontalSpeed(float groundSpeed, bool airborne) =>
             airborne ? groundSpeed * AirMoveMultiplier : groundSpeed;
@@ -61,6 +63,7 @@ namespace JujutsuDuel.Prototype
         {
             characterController = GetComponent<CharacterController>();
             simpleDomain = GetComponent<SimpleDomain>();
+            combatMotion = GetComponent<CombatMotion>();
         }
 
         internal void EnableAerialCombat(CombatCharacter character)
@@ -177,7 +180,7 @@ namespace JujutsuDuel.Prototype
             Vector3 displacement = planarVelocity * deltaTime;
             displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
 
-            if (IsDashing && TryGetComponent(out CombatMotion motion) && motion.IsKnockedBack) CancelDash();
+            if (IsDashing && combatMotion != null && combatMotion.IsKnockedBack) CancelDash();
             if (IsDashing)
             {
                 DashedThisTick = true;

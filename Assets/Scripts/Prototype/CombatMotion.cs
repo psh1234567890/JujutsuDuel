@@ -7,16 +7,35 @@ namespace JujutsuDuel.Prototype
     [DefaultExecutionOrder(100)]
     public sealed class CombatMotion : MonoBehaviour
     {
+        private const float BlackFlashDistance = 1.5f; // Half the duel Aka orb's 3 m push.
+        private const float BlackFlashDuration = 0.2f;
         private Health health;
         private Vector3 pendingPull;
         private Vector3 knockbackVelocity;
         private float knockbackRemaining;
+        private bool lockMovementDuringKnockback;
 
         public bool IsKnockedBack => knockbackRemaining > 0f;
+        internal bool BlocksMovement => IsKnockedBack && lockMovementDuringKnockback;
 
         private void Awake()
         {
             health = GetComponent<Health>();
+            health.Damaged += OnDamaged;
+        }
+
+        private void OnDamaged(DamageResult result)
+        {
+            AttackContext attack = result.Attack;
+            if (attack.Kind != AttackKind.BlackFlash) return;
+            Vector3 direction = attack.Attacker != null
+                ? Vector3.ProjectOnPlane(transform.position - attack.Attacker.position, Vector3.up)
+                : attack.Direction;
+            if (direction.sqrMagnitude < .001f) direction = attack.Direction;
+            if (!TryKnockback(direction, BlackFlashDistance, BlackFlashDuration)) return;
+            lockMovementDuringKnockback = true;
+            GetComponent<PlayerMotor>()?.CancelDash();
+            if (TryGetComponent(out PunchAttack punch) && punch.IsAttacking) punch.CancelAttack();
         }
 
         public bool TryKnockback(Vector3 direction, float distance, float duration)
@@ -31,6 +50,7 @@ namespace JujutsuDuel.Prototype
             // A new accepted hit replaces the remaining burst; it does not stack distances.
             knockbackVelocity = direction.normalized * (distance / duration);
             knockbackRemaining = duration;
+            lockMovementDuringKnockback = false;
             return true;
         }
 
@@ -131,6 +151,11 @@ namespace JujutsuDuel.Prototype
         private void OnDisable()
         {
             ResetMotion();
+        }
+
+        private void OnDestroy()
+        {
+            if (health != null) health.Damaged -= OnDamaged;
         }
     }
 }

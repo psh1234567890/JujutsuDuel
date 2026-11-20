@@ -52,9 +52,10 @@ namespace JujutsuDuel.Prototype
         private System.Func<Health> retarget;
         private DomainAmplification amplification;
         private CharacterController controller;
+        private CombatMotion combatMotion;
         private CityPursuit pursuit;
         private MahoragaAirMotion airMotion;
-        private float firstAttackAt, impactAt, actionEndsAt;
+        private float firstAttackAt, impactAt, actionEndsAt, blackFlashRecoveryEndsAt;
         private double nextRegenAt;
         private int currentPose, moveIndex, pendingDamage;
         private int poseRevision, landingRevision;
@@ -89,6 +90,7 @@ namespace JujutsuDuel.Prototype
         {
             Health = GetComponent<Health>();
             controller = GetComponent<CharacterController>();
+            combatMotion = GetComponent<CombatMotion>();
             pursuit = new CityPursuit(controller);
             if (animator != null)
             {
@@ -183,6 +185,7 @@ namespace JujutsuDuel.Prototype
                 Health.Heal(RegenPerTick * ticks);
             }
 
+            if (now < blackFlashRecoveryEndsAt || (combatMotion != null && combatMotion.BlocksMovement)) return;
             if (Health.ActionsLocked)
             {
                 pendingDamage = 0;
@@ -408,9 +411,18 @@ namespace JujutsuDuel.Prototype
         private void React(DamageResult result)
         {
             nextRegenAt = Time.timeAsDouble + RegenDelay;
-            if (Health.IsDefeated || pendingDamage > 0 || Time.time < actionEndsAt) return;
-            bool heavy = result.Attack.Kind == AttackKind.BlackFlash || result.ActualDamage >= 30;
+            bool blackFlash = result.Attack.Kind == AttackKind.BlackFlash;
+            if (Health.IsDefeated || (!blackFlash && (pendingDamage > 0 || Time.time < actionEndsAt))) return;
+            if (blackFlash)
+            {
+                pendingDamage = 0;
+                pendingInterception = null;
+                slamWarning.enabled = false;
+                airVelocity = Vector3.zero;
+            }
+            bool heavy = blackFlash || result.ActualDamage >= 30;
             actionEndsAt = Time.time + Mathf.Min(0.5f, (heavy ? headHit : bodyHit).length);
+            if (blackFlash) blackFlashRecoveryEndsAt = actionEndsAt;
             SetPose(heavy ? Head : Body, true);
         }
 

@@ -43,18 +43,14 @@ namespace JujutsuDuel.Prototype
 
         private void OnDamaged(DamageResult result)
         {
-            if (!isActiveAndEnabled || health.IsDefeated) return;
-            // Combat has no head hitbox. This chooses a visual response by impact kind.
-            index = result.Attack.Kind == AttackKind.BlackFlash ? 2
-                : result.Attack.Kind == AttackKind.EmpoweredPunch ? 1 : 0;
-            startedAt = Time.time;
+            if (!health.IsDefeated) PlayHit(result.Attack.Kind);
         }
 
-        // Only visual feedback on NGO clients. Never applies damage or changes HP.
-        public void PlayNetworkHit()
+        internal void PlayHit(AttackKind kind = AttackKind.Unknown)
         {
-            if (!isActiveAndEnabled || !mixer.IsValid()) return;
-            index = 0;
+            // A generic replicated HP update can arrive after the strong-hit event.
+            if (!isActiveAndEnabled || !mixer.IsValid() || (index == 2 && kind != AttackKind.BlackFlash)) return;
+            index = kind == AttackKind.BlackFlash ? 2 : kind == AttackKind.EmpoweredPunch ? 1 : 0;
             startedAt = Time.time;
         }
 

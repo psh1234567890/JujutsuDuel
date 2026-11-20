@@ -225,6 +225,7 @@ namespace JujutsuDuel.NgoPrototype
                 Array.Fill(lastActionAt, float.NegativeInfinity);
                 if (domain != null) domain.SlashLanded += PresentDomainSlashRpc;
                 if (blackFlash != null) blackFlash.Landed += OnBlackFlashLanded;
+                if (Health != null) Health.Damaged += OnFighterDamaged;
                 if (Cleave != null) Cleave.Contact += OnCleaveContact;
                 BindPresentationEvents(true);
                 if (Motor != null)
@@ -279,6 +280,7 @@ namespace JujutsuDuel.NgoPrototype
             domain?.StopCastAudio();
             if (domain != null) domain.SlashLanded -= PresentDomainSlashRpc;
             if (blackFlash != null) blackFlash.Landed -= OnBlackFlashLanded;
+            if (IsServer && Health != null) Health.Damaged -= OnFighterDamaged;
             if (Cleave != null) Cleave.Contact -= OnCleaveContact;
             if (IsServer) BindPresentationEvents(false);
             HealthPoints.OnValueChanged -= OnProxyHealthChanged;
@@ -321,8 +323,22 @@ namespace JujutsuDuel.NgoPrototype
         {
             if (next >= previous) return;
             SuppressMovementPrediction();
-            var hitMotion = GetComponentInChildren<SukunaHitMotion>();
-            if (hitMotion != null) hitMotion.PlayNetworkHit();
+            GetComponentInChildren<SukunaHitMotion>()?.PlayHit();
+        }
+
+        private void OnFighterDamaged(DamageResult result)
+        {
+            if (result.Attack.Kind == AttackKind.BlackFlash && !result.Target.IsDefeated)
+                PresentBlackFlashHitRpc();
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void PresentBlackFlashHitRpc(RpcParams context = default)
+        {
+            if (context.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+            SuppressMovementPrediction();
+            punchMotion?.CancelNetworkStrike();
+            GetComponentInChildren<SukunaHitMotion>()?.PlayHit(AttackKind.BlackFlash);
         }
 
         private void DisableProxySimulation()
