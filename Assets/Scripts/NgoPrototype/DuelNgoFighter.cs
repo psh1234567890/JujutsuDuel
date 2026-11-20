@@ -68,6 +68,24 @@ namespace JujutsuDuel.NgoPrototype
         public AudioClip EmpoweredImpactClip;
         [Range(0f, 1f)] public float PunchImpactGain = 1f;
 
+        internal struct AoFlightState : INetworkSerializable, IEquatable<AoFlightState>
+        {
+            internal long Id;
+            internal SpellState Phase;
+            internal Vector3 Position;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref Id);
+                serializer.SerializeValue(ref Phase);
+                serializer.SerializeValue(ref Position);
+            }
+
+            public bool Equals(AoFlightState other) =>
+                Id == other.Id && Phase == other.Phase && Position.Equals(other.Position);
+        }
+
+        private NetworkList<AoFlightState> aoFlights;
         // Only the server writes gameplay state. NetworkTransform replicates the transform.
         public readonly NetworkVariable<int> HealthPoints = new NetworkVariable<int>(100);
         public readonly NetworkVariable<int> EnergyPoints = new NetworkVariable<int>(1000);
@@ -83,6 +101,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<byte> domainProgress = new NetworkVariable<byte>();
         private readonly NetworkVariable<byte> burnoutSeconds = new NetworkVariable<byte>();
         private readonly NetworkVariable<byte> healingOutput = new NetworkVariable<byte>(100);
+        private readonly NetworkVariable<bool> domainLocked = new NetworkVariable<bool>();
         private readonly NetworkVariable<byte> brainRepairs = new NetworkVariable<byte>();
         private readonly NetworkVariable<Vector3> domainCenter = new NetworkVariable<Vector3>();
         private readonly NetworkVariable<Vector3> shrinePosition = new NetworkVariable<Vector3>();
@@ -129,7 +148,10 @@ namespace JujutsuDuel.NgoPrototype
         private int lastMovementSnapshotTick;
         private bool receivedMovementSnapshot;
         private double suppressMovementUntil;
-        private DuelNgoOrbProxy blueProxy;
+        private DuelNgoOrbProxy heldBlueProxy;
+        private readonly Dictionary<long, DuelNgoOrbProxy> launchedBlueProxies = new Dictionary<long, DuelNgoOrbProxy>();
+        private readonly HashSet<long> shownBlueFlights = new HashSet<long>();
+        private readonly List<long> expiredBlueFlights = new List<long>();
         private DuelNgoOrbProxy redProxy;
         private DuelNgoOrbProxy purpleProxy;
         private DuelNgoLobby lobby;
@@ -173,6 +195,7 @@ namespace JujutsuDuel.NgoPrototype
         internal int BurnoutSeconds => burnoutSeconds.Value;
         internal int HealingOutput => healingOutput.Value;
         internal int BrainRepairs => brainRepairs.Value;
+        internal bool DomainLocked => domainLocked.Value;
         internal bool Defending => defenseActive.Value;
         internal byte SimpleIntegrity => simpleIntegrity.Value;
         internal int SummonHealth => summonHealth.Value;
@@ -197,6 +220,7 @@ namespace JujutsuDuel.NgoPrototype
         private void Awake()
         {
             dismantlePositions = new NetworkList<Vector3>();
+            aoFlights = new NetworkList<AoFlightState>();
             GetComponent<GojoTwoHitCombo>()?.EnableDuelCombo();
         }
 
@@ -288,10 +312,12 @@ namespace JujutsuDuel.NgoPrototype
             if (Cleave != null) Cleave.Contact -= OnCleaveContact;
             if (IsServer) BindPresentationEvents(false);
             HealthPoints.OnValueChanged -= OnProxyHealthChanged;
-            blueProxy?.Dispose();
+            heldBlueProxy?.Dispose();
+            foreach (DuelNgoOrbProxy proxy in launchedBlueProxies.Values) proxy.Dispose();
+            launchedBlueProxies.Clear();
             redProxy?.Dispose();
             purpleProxy?.Dispose();
-            blueProxy = redProxy = purpleProxy = null;
+            heldBlueProxy = redProxy = purpleProxy = null;
             if (domainView != null) Destroy(domainView.gameObject);
             if (domainPreview != null) Destroy(domainPreview.gameObject);
             pendingDomainSlashes.Clear();
@@ -438,7 +464,7 @@ namespace JujutsuDuel.NgoPrototype
             Vector3? orbTarget = null;
             if (Gojo && (serverFlags & ChaseAo) != 0 && (serverFlags & Descend) == 0)
             {
-                SpellOrb blue = Ao != null ? Ao.ActiveOrb : null;
+                SpellOrb blue = Ao?.LatestLaunchedAo;
                 if (blue != null && blue.Owner == transform && blue.IsLaunched &&
                     (!blue.IsPersistent || blue.PersistentSecondsRemaining > 0f))
                     orbTarget = blue.transform.position;
@@ -462,8 +488,7 @@ namespace JujutsuDuel.NgoPrototype
         private bool HoldsNetworkSpell => AoPhase.Value == (byte)SpellState.Holding ||
             AkaPhase.Value == (byte)SpellState.Holding || PurplePhase.Value == (byte)SpellState.Holding;
 
-        private Vector3? ConfirmedAoTarget => Gojo && ((SpellState)AoPhase.Value is SpellState.Flying or SpellState.Persistent)
-            ? AoPosition.Value : null;
+        private Vector3? ConfirmedAoTarget => aoFlights.Count > 0 ? aoFlights[aoFlights.Count - 1].Position : null;
 
         private void SetupMovementPrediction()
         {
@@ -1025,6 +1050,7 @@ namespace JujutsuDuel.NgoPrototype
                 EnergyPoints.Value = Energy.CurrentEnergy;
 
             ReadOrb(Ao, AoPhase, AoPosition);
+            ReadAoFlights();
             ReadOrb(Aka, AkaPhase, AkaPosition);
             akaStatus.Value = Aka?.AkaStatus ?? AkaAimStatus.None;
             ReadFusion(Fusion, PurplePhase, PurplePosition);
@@ -1044,6 +1070,7 @@ namespace JujutsuDuel.NgoPrototype
             domainProgress.Value = domain != null ? (byte)Mathf.RoundToInt(domain.CastProgress * 100f) : (byte)0;
             burnoutSeconds.Value = domain != null ? (byte)domain.BurnoutSeconds : (byte)0;
             healingOutput.Value = recovery != null ? (byte)recovery.OutputPercent : (byte)100;
+            domainLocked.Value = recovery != null && recovery.DomainLocked;
             brainRepairs.Value = recovery != null ? (byte)recovery.RepairCount : (byte)0;
             actionsLocked.Value = Health != null && Health.ActionsLocked;
             dashActive.Value = Round.Value == RoundState.Active && Health != null && !Health.IsDefeated
@@ -1188,17 +1215,73 @@ namespace JujutsuDuel.NgoPrototype
                 position.Value = orb.transform.position;
         }
 
+        private void ReadAoFlights()
+        {
+            if (Ao == null) return;
+            int index = 0;
+            foreach (SpellOrb flight in Ao.AoFlights)
+            {
+                if (flight == null || !flight.IsAvailable) continue;
+                while (index < aoFlights.Count && aoFlights[index].Id != flight.FlightId)
+                    aoFlights.RemoveAt(index);
+
+                var state = new AoFlightState
+                {
+                    Id = flight.FlightId,
+                    Phase = flight.FlightState,
+                    Position = flight.transform.position
+                };
+                if (index == aoFlights.Count) aoFlights.Add(state);
+                else
+                {
+                    AoFlightState previous = aoFlights[index];
+                    if (state.Phase != previous.Phase || (state.Position - previous.Position).sqrMagnitude >= .035f * .035f)
+                        aoFlights[index] = state;
+                }
+                index++;
+            }
+            while (aoFlights.Count > index) aoFlights.RemoveAt(aoFlights.Count - 1);
+        }
+
+        private void RefreshAoProxies()
+        {
+            bool holding = AoPhase.Value == (byte)SpellState.Holding;
+            if (holding && heldBlueProxy == null)
+                heldBlueProxy = new DuelNgoOrbProxy(AoVisualSource, "Held Ao", Color.cyan, false);
+            heldBlueProxy?.Render(holding ? (byte)SpellState.Holding : (byte)SpellState.Empty, AoPosition.Value,
+                spellHands?.AoHeldAnchor, spellHands?.AoHeldScale ?? 1f);
+
+            shownBlueFlights.Clear();
+            foreach (AoFlightState flight in aoFlights)
+            {
+                shownBlueFlights.Add(flight.Id);
+                if (!launchedBlueProxies.TryGetValue(flight.Id, out DuelNgoOrbProxy proxy))
+                {
+                    proxy = new DuelNgoOrbProxy(AoVisualSource, "Ao", Color.cyan, true);
+                    launchedBlueProxies.Add(flight.Id, proxy);
+                }
+                proxy.Render((byte)flight.Phase, flight.Position, null, 1f);
+            }
+
+            expiredBlueFlights.Clear();
+            foreach (var flight in launchedBlueProxies)
+            {
+                if (shownBlueFlights.Contains(flight.Key)) continue;
+                flight.Value.Dispose();
+                expiredBlueFlights.Add(flight.Key);
+            }
+            foreach (long id in expiredBlueFlights) launchedBlueProxies.Remove(id);
+        }
+
         private void RefreshProxyOrbs()
         {
             if (!Gojo) return;
-            if (AoPhase.Value != (byte)SpellState.Empty && blueProxy == null)
-                blueProxy = new DuelNgoOrbProxy(AoVisualSource, "Ao", Color.cyan, true);
+            RefreshAoProxies();
             if (AkaPhase.Value != (byte)SpellState.Empty && redProxy == null)
                 redProxy = new DuelNgoOrbProxy(AkaVisualSource, "Aka", Color.red, false);
             if (PurplePhase.Value != (byte)SpellState.Empty && purpleProxy == null)
                 purpleProxy = new DuelNgoOrbProxy(PurpleVisualSource, "Murasaki", Color.magenta, false);
 
-            blueProxy?.Render(AoPhase.Value, AoPosition.Value, spellHands?.AoHeldAnchor, spellHands?.AoHeldScale ?? 1f);
             redProxy?.Render(AkaPhase.Value, AkaPosition.Value, spellHands?.AkaHeldAnchor, spellHands?.AkaHeldScale ?? 1f);
             purpleProxy?.Render(PurplePhase.Value, PurplePosition.Value, spellHands?.PurpleHeldAnchor, spellHands?.PurpleHeldScale ?? 1f);
         }

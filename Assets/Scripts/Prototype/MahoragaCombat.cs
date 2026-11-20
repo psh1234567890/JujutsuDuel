@@ -43,7 +43,6 @@ namespace JujutsuDuel.Prototype
         private const float AirMoveSpeed = MoveSpeed * PlayerMotor.AirMoveMultiplier;
         private const int SlamDamage = 64;
         private const int SwingDamage = 32;
-        private const float AirApproachRange = 12f;
         private const float AirAcceleration = 105f;
         private const float AscendSpeed = 28f;
         private const float DescendSpeed = 18f;
@@ -257,12 +256,12 @@ namespace JujutsuDuel.Prototype
             if (currentPose == WorldSlash && now < actionEndsAt) return;
             if (TryStartWorldSlash(now)) return;
             float targetHeight = target.transform.position.y - transform.position.y;
-            if (airPursuit || (targetHeight > 1.15f && offset.sqrMagnitude <= AirApproachRange * AirApproachRange
-                && controller.isGrounded && now >= firstAttackAt && now >= actionEndsAt && HasSight()))
+            bool targetInAir = PlayerMotor.IsAboveSurface(target.transform.position);
+            if (airPursuit || (targetInAir && now >= actionEndsAt))
             {
                 if (!airPursuit) airStartedAt = now;
                 airPursuit = true;
-                FollowInAir(offset, targetHeight, now);
+                FollowInAir(offset, targetHeight, targetInAir, now);
                 return;
             }
             if (now < actionEndsAt)
@@ -303,11 +302,10 @@ namespace JujutsuDuel.Prototype
             return true;
         }
 
-        private void FollowInAir(Vector3 offset, float height, float now)
+        private void FollowInAir(Vector3 offset, float height, bool targetInAir, float now)
         {
             float dt = Time.deltaTime;
             float distance = offset.magnitude;
-            bool targetInAir = PlayerMotor.IsAboveSurface(target.transform.position);
             bool closeSwing = pendingDamage > 0 ? currentPose == Left : NextStrike == 2;
             bool detouring = pursuit.TryFlightDetour(target.transform.position, out Vector3 waypoint);
             Vector3 course = waypoint - transform.position;
@@ -318,12 +316,11 @@ namespace JujutsuDuel.Prototype
             float stopDistance = detouring ? 0f : (closeSwing ? 1.55f : 1.85f) * BodyScale;
             float remaining = course.magnitude;
             Vector3 heading = remaining > .05f ? course / remaining : detouring ? Vector3.zero : transform.forward;
-            Vector3 desired = Vector3.ClampMagnitude(heading * ((remaining - stopDistance) * 7f), AirMoveSpeed);
-            float heightSpeed = Mathf.Clamp(climb * 8f, -DescendSpeed, AscendSpeed);
-            float vertical = Mathf.MoveTowards(airVelocity.y, heightSpeed, AirAcceleration * dt);
-            airVelocity.y = 0f;
+            Vector3 desired = Vector3.ClampMagnitude((heading * (remaining - stopDistance) + Vector3.up * climb) * 7f,
+                AirMoveSpeed);
+            float verticalLimit = desired.y >= 0f ? AscendSpeed : DescendSpeed;
+            if (Mathf.Abs(desired.y) > verticalLimit) desired *= verticalLimit / Mathf.Abs(desired.y);
             airVelocity = Vector3.MoveTowards(airVelocity, desired, AirAcceleration * PlayerMotor.AirMoveMultiplier * dt);
-            airVelocity.y = vertical;
             Vector3 displacement = airVelocity * dt;
             displacement.y = Mathf.Min(displacement.y, Mathf.Max(0f, CityArena.FlightCeiling - transform.position.y));
             CollisionFlags contacts = controller.Move(displacement);
@@ -338,8 +335,8 @@ namespace JujutsuDuel.Prototype
             }
             if (now < actionEndsAt) return;
             if (!airPursuit) SetPose(Idle);
-            else if (!TryStrikeInReach(distance, height, now))
-                SetPose(now - airStartedAt < LaunchMotionSeconds ? Leap : Flight);
+            else if (now - airStartedAt < LaunchMotionSeconds) SetPose(Leap);
+            else if (!TryStrikeInReach(distance, height, now)) SetPose(Flight);
         }
 
         private bool TryPursueSpell(float now)

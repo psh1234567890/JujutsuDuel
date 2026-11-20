@@ -713,21 +713,23 @@ namespace JujutsuDuel.Diagnostics
                     Vector3.Distance(nav.player.transform.position, fieldPosition) < distance - 1.2f
                     && energy.CurrentEnergy == 975);
             }
-            // Verify an unobstructed Ao also stays in the air at its chosen range.
-            float waitForOldField = Time.time + 3.4f;
-            yield return new WaitUntil(() => heldAo.State == SpellState.Empty || Time.time >= waitForOldField);
-            CheckThat("Previous Ao field expires before a new cast", heldAo.State == SpellState.Empty);
-            if (heldAo.State == SpellState.Empty)
+            // An unobstructed second Ao can settle while the first field remains active.
+            bool preparedAgain = heldAo.TryToggle(nav.player.transform.position + Vector3.back * 19f);
+            CheckThat("A new Ao can be held while the previous field remains active",
+                preparedAgain && heldAo.State == SpellState.Holding && blue != null && blue.IsPersistent);
+            if (preparedAgain)
             {
-                heldAo.TryToggle(nav.player.transform.position + Vector3.back * 19f);
                 SpellOrb rangeOrb = heldAo.ActiveOrb;
+                float chantDeadline = Time.time + 4f;
+                yield return new WaitUntil(() => heldAo.ReadyToRelease || Time.time >= chantDeadline);
                 Vector3 rangeStart = rangeOrb != null ? rangeOrb.transform.position : Vector3.zero;
-                heldAo.TryToggle(nav.player.transform.position + Vector3.back * 19f);
+                bool launchedAgain = heldAo.TryToggle(nav.player.transform.position + Vector3.back * 19f);
                 float arrivalDeadline = Time.time + 1.8f;
                 yield return new WaitUntil(() => rangeOrb == null || rangeOrb.IsPersistent || Time.time >= arrivalDeadline);
                 CheckThat("Ao becomes an airborne field after its 14m range limit",
-                    rangeOrb != null && rangeOrb.IsPersistent
-                    && Mathf.Abs(Vector3.Distance(rangeStart, rangeOrb.transform.position) - 14f) < 0.45f);
+                    launchedAgain && rangeOrb != null && rangeOrb.IsPersistent
+                    && Mathf.Abs(Vector3.Distance(rangeStart, rangeOrb.transform.position) - 14f) < 0.45f
+                    && blue != null && blue.IsPersistent && blue.ConfiguredPullRadius == 15f);
             }
 
             StageAim(10f);

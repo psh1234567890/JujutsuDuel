@@ -77,8 +77,8 @@ namespace JujutsuDuel.Diagnostics
                 && jabTime >= 5f / 30f && Mathf.Abs(sampled - (Time.time - jabFrameTime) * 1.5f) < .045f))
                 yield break;
 
-            yield return Until(() => sukuna.HealthPoints.Value < 3000);
-            if (!Check("remote punch replicated", sukuna.HealthPoints.Value == 2980)) yield break;
+            yield return Until(() => sukuna.HealthPoints.Value < 2000);
+            if (!Check("remote punch replicated", sukuna.HealthPoints.Value == 1980)) yield break;
             yield return new WaitForSeconds(.9f);
             if (!host)
             {
@@ -150,8 +150,8 @@ namespace JujutsuDuel.Diagnostics
                 OwnFighter.Round.Value == DuelNgoFighter.RoundState.Active);
             if (!Check("next round resets health and energy", OwnFighter != null && OtherFighter != null &&
                 OwnFighter.Round.Value == DuelNgoFighter.RoundState.Active &&
-                OwnFighter.HealthPoints.Value == (host ? 3000 : 1000) &&
-                OtherFighter.HealthPoints.Value == (host ? 1000 : 3000) &&
+                OwnFighter.HealthPoints.Value == (host ? 2000 : 1000) &&
+                OtherFighter.HealthPoints.Value == (host ? 1000 : 2000) &&
                 OwnFighter.EnergyPoints.Value == (host ? 4000 : 1000))) yield break;
 
             gojo = host ? OtherFighter : OwnFighter;

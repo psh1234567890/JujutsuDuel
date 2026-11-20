@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace JujutsuDuel.Prototype
@@ -21,6 +22,18 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private MurasakiSpell fusionSpell;
 
         private SpellOrb orb;
+        private readonly List<SpellOrb> aoFlights = new List<SpellOrb>();
+
+        internal IReadOnlyList<SpellOrb> AoFlights => aoFlights;
+        internal SpellOrb LatestLaunchedAo
+        {
+            get
+            {
+                for (int i = aoFlights.Count - 1; i >= 0; i--)
+                    if (IsAvailable(aoFlights[i])) return aoFlights[i];
+                return null;
+            }
+        }
         internal const float AkaFireDelay = .5f;
         private const float MinimumRange = 4f;
         private const float RangeStep = 2f;
@@ -71,10 +84,17 @@ namespace JujutsuDuel.Prototype
         internal event System.Action<Vector3, bool> ReleaseQueued;
         public event System.Action<SpellOrb> Launched;
 
-        public SpellOrb ActiveOrb => orb != null && orb.IsAvailable ? orb : null;
-        public SpellState State => ActiveOrb == null ? SpellState.Empty
-            : orb.IsPersistent ? SpellState.Persistent
-            : orb.IsLaunched ? SpellState.Flying : SpellState.Holding;
+        private static bool IsAvailable(SpellOrb candidate) => candidate != null && candidate.IsAvailable;
+        internal bool CanPrepare => State == SpellState.Empty || Kind == AttackKind.Ao && State != SpellState.Holding;
+        public SpellOrb ActiveOrb => IsAvailable(orb) ? orb : LatestLaunchedAo;
+        public SpellState State
+        {
+            get
+            {
+                SpellOrb active = ActiveOrb;
+                return active == null ? SpellState.Empty : active.FlightState;
+            }
+        }
 
         public bool TryToggle(Vector3 aimPoint, bool spatialAim = false)
         {
@@ -98,7 +118,7 @@ namespace JujutsuDuel.Prototype
                 return true;
             }
 
-            if (State != SpellState.Empty || energy == null || handAnchor == null
+            if (!CanPrepare || energy == null || handAnchor == null
                 || orbPrefab == null || energy.CurrentEnergy < creationCost)
             {
                 return false;
@@ -117,6 +137,7 @@ namespace JujutsuDuel.Prototype
 
         private void Update()
         {
+            aoFlights.RemoveAll(candidate => !IsAvailable(candidate));
             if (!ReleasePending || Time.timeAsDouble < releasesAt || PracticeSessionControls.IsSimulationPaused(this)) return;
             if (State != SpellState.Holding)
             {
@@ -136,6 +157,7 @@ namespace JujutsuDuel.Prototype
         {
             Vector3 direction = SpellOrb.DirectionTo(orb.transform.position, aimPoint, spatialAim, transform.forward);
             orb.Launch(direction, spatialAim, selectedRange);
+            if (Kind == AttackKind.Ao && orb.IsLaunched && IsAvailable(orb)) aoFlights.Add(orb);
             Launched?.Invoke(orb);
         }
 
@@ -163,11 +185,15 @@ namespace JujutsuDuel.Prototype
         private void OnDisable()
         {
             CancelPreparation();
-            if (orb != null)
+            if (orb != null && !aoFlights.Contains(orb)) Destroy(orb.gameObject);
+            orb = null;
+            foreach (SpellOrb flight in aoFlights)
             {
-                Destroy(orb.gameObject);
-                orb = null;
+                if (flight == null) continue;
+                flight.gameObject.SetActive(false);
+                Destroy(flight.gameObject);
             }
+            aoFlights.Clear();
         }
     }
 }

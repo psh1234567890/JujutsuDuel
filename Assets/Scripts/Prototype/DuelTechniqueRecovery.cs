@@ -8,6 +8,10 @@ namespace JujutsuDuel.Prototype
         private const float BurnoutSeconds = 40f;
         private const int RepairLimit = 3;
         private const int HealingPerSecond = 30;
+        internal const int GojoMaximumHealth = 1000;
+        internal const int SukunaMaximumHealth = 2000;
+        private const double VoidDomainLockSeconds = 8d;
+        private const double VoidLethalSeconds = 20d;
         private Health health;
         private CursedEnergy energy;
         private CombatMotion motion;
@@ -17,10 +21,14 @@ namespace JujutsuDuel.Prototype
         private int energyPerSecond;
         private float burnoutUntil, healingTime, unspentHealing;
         private bool healingHeld, healingInterrupted;
+        private bool isSukuna;
+        private double voidExposure, voidLockedAt = -1d;
 
         internal int RepairCount { get; private set; }
         internal int OutputPercent { get; private set; } = 100;
-        internal bool DomainLocked => RepairCount >= RepairLimit;
+        private double VoidExposureSeconds => voidExposure
+            + (voidLockedAt >= 0d ? Time.timeAsDouble - voidLockedAt : 0d);
+        internal bool DomainLocked => RepairCount >= RepairLimit || VoidExposureSeconds >= VoidDomainLockSeconds;
         internal float BurnoutRemaining => Mathf.Max(0f, burnoutUntil - Time.time);
         internal bool IsBurnedOut => BurnoutRemaining > 0f;
 
@@ -35,12 +43,13 @@ namespace JujutsuDuel.Prototype
             state.flash = owner.GetComponent<BlackFlashPunch>();
             state.infinity = owner.GetComponent<InfinityDefense>();
             state.energyPerSecond = gojo ? 3 : 12;
+            state.isSukuna = !gojo;
             if (state.flash != null)
             {
                 state.flash.SetDuelFocusCost(gojo ? 2 : 10);
                 state.flash.Landed += state.RestoreOutput;
             }
-            owner.SetDuelMaximum(gojo ? 1000 : 3000);
+            owner.SetDuelMaximum(gojo ? GojoMaximumHealth : SukunaMaximumHealth);
             state.energy?.SetDuelMaximum(gojo ? 1000 : 4000);
             foreach (var spell in owner.GetComponents<HeldSpell>()) spell.SetDuelCost();
             if (gojo && owner.TryGetComponent<HeldSpell>(out _)) GojoSpellChant.GetOrAdd(owner.gameObject).Bind(owner);
@@ -62,11 +71,22 @@ namespace JujutsuDuel.Prototype
 
         internal bool TryRepair()
         {
-            if (!IsBurnedOut || DomainLocked || !CanAct() || !energy.TrySpend(energyPerSecond * 5)) return false;
+            if (!IsBurnedOut || RepairCount >= RepairLimit || !CanAct() || !energy.TrySpend(energyPerSecond * 5)) return false;
             InterruptHealing();
             burnoutUntil = 0f;
             if (++RepairCount >= RepairLimit) OutputPercent = 50;
             return true;
+        }
+
+        internal void TrackVoidLock(bool locked)
+        {
+            if (!isSukuna) return;
+            if (locked) voidLockedAt = Time.timeAsDouble;
+            else if (voidLockedAt >= 0d)
+            {
+                voidExposure = VoidExposureSeconds;
+                voidLockedAt = -1d;
+            }
         }
 
         internal void SetHealing(bool held)
@@ -88,6 +108,12 @@ namespace JujutsuDuel.Prototype
         private void Update()
         {
             if (PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (isSukuna && !health.IsDefeated && VoidExposureSeconds >= VoidLethalSeconds)
+            {
+                DuelDomain source = health.DomainLockSource;
+                Transform attacker = source != null && source.Caster != null ? source.Caster.transform : null;
+                health.ApplyDamage(AttackContext.Create(attacker, AttackKind.UnlimitedVoid, health.CurrentHealth, Vector3.zero));
+            }
             if (!CanAct())
             {
                 InterruptHealing();

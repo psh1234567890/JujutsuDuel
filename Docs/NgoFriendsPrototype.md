@@ -82,7 +82,7 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
   and cooldowns, keeping their selected character. New players can join
-  between rounds. Everyone in the room needs the same Unity NGO protocol 8 build.
+  between rounds. Everyone in the room needs the same Unity NGO build. The current gameplay protocol is 41.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
   descend and G to expand their domain. LMB advances the six-hit chain.
@@ -96,7 +96,7 @@ is incompatible with the v8 updater, connection protocol and binary.
   both orbs and press F to fuse them, then F again to launch Murasaki.
   Aka can also detonate an established Ao field for a remote Murasaki.
   Shift + wheel adjusts the held orb's range without zooming. Hold X to
-  chase launched Ao. V is a separate short Ao dash.
+  chase the most recently launched active Ao. Ao fields can coexist. V is a separate short Ao dash.
 - Sukuna uses Space to step, Q for Dismantle, E for Cleave, F to summon
   Mahoraga and C for Domain Amplification.
 - During a round, hold R to heal and use B to repair technique burnout.

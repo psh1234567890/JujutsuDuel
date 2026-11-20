@@ -41,7 +41,7 @@ namespace JujutsuDuel.Diagnostics
             yield return null;
             var nav = FindAnyObjectByType<LocalDuelNavigation>();
             DisableInputs(nav);
-            Check("Gojo and Sukuna duel health", nav.player.CurrentHealth == 1000 && nav.opponent.CurrentHealth == 3000);
+            Check("Gojo and Sukuna duel health", nav.player.CurrentHealth == 1000 && nav.opponent.CurrentHealth == 2000);
             Check("Gojo and Sukuna duel energy", Energy(nav.player).CurrentEnergy == 1000 && Energy(nav.opponent).CurrentEnergy == 4000);
             Place(nav.player, Vector3.zero);
             Place(nav.opponent, Vector3.forward * 5f);
@@ -76,10 +76,10 @@ namespace JujutsuDuel.Diagnostics
             var purple = hands.murasaki.ActiveOrb;
             Check("launch fused Murasaki", hands.murasaki.TryToggle(aim, true));
             float hitDeadline = Time.time + 0.85f;
-            yield return new WaitUntil(() => nav.opponent.CurrentHealth < 3000 || Time.time > hitDeadline);
-            Check("Murasaki pierces Sukuna for 200", nav.opponent.CurrentHealth == 2800 && purple != null && purple.IsAvailable);
+            yield return new WaitUntil(() => nav.opponent.CurrentHealth < 2000 || Time.time > hitDeadline);
+            Check("Murasaki pierces Sukuna for 200", nav.opponent.CurrentHealth == 1800 && purple != null && purple.IsAvailable);
             yield return new WaitForSeconds(0.12f);
-            Check("Murasaki damages Sukuna once", nav.opponent.CurrentHealth == 2800);
+            Check("Murasaki damages Sukuna once", nav.opponent.CurrentHealth == 1800);
             var motor = nav.player.GetComponent<PlayerMotor>();
             Vector3 before = nav.player.transform.position;
             Check("Ao dash starts without an orb", motor.TryAerialDash(Vector3.right));
@@ -148,9 +148,10 @@ namespace JujutsuDuel.Diagnostics
                 && beforeHealing - gojo.CurrentHealth >= 0 && beforeHealing - gojo.CurrentHealth <= 22);
             gojoRecovery.SetHealing(false);
             Place(gojo, Vector3.zero);
-            sukuna.ApplyDamage(749);
-            Check("Shrine survives below the damage threshold", shrine.IsActive);
             sukuna.ApplyDamage(1);
+            sukuna.ApplyDamage(AttackContext.Create(gojo.transform, AttackKind.BasicPunch, 199, Vector3.forward));
+            Check("Shrine survives below the damage threshold", shrine.IsActive);
+            sukuna.ApplyDamage(AttackContext.Create(gojo.transform, AttackKind.BasicPunch, 1, Vector3.forward));
             Check("Shrine collapses and the remaining Void locks Sukuna", !shrine.IsActive && voidDomain.IsActive
                 && shrine.BurnoutSeconds > 0 && sukuna.ActionsLocked);
             Place(sukuna, Vector3.right * (voidDomain.Radius + 4f));

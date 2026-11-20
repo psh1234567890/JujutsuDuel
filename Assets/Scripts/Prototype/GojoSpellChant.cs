@@ -146,7 +146,7 @@ namespace JujutsuDuel.Prototype
             HeldSpell next = queuedIngredient;
             queuedIngredient = null;
             // Creating an ingredient doesn't use aim; a later press supplies the release direction.
-            if (next.State == SpellState.Empty) next.TryToggle(Vector3.zero);
+            if (next.CanPrepare) next.TryToggle(Vector3.zero);
         }
 
         private void OnDamaged(DamageResult hit)

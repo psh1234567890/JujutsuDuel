@@ -920,9 +920,9 @@ namespace JujutsuDuel.Diagnostics
             while (hands.ao.ActiveOrb != null && !hands.ao.ActiveOrb.IsPersistent && Time.realtimeSinceStartupAsDouble < until) yield return null;
             yield return new WaitForEndOfFrame();
             var field = hands.ao.ActiveOrb;
-            AddCheck("Player real Ao hit retains40 damage25 cost and its5m field display", created && launched && field != null
+            AddCheck("Player real Ao hit retains40 damage25 cost and its 15m field display", created && launched && field != null
                 && field.IsPersistent && enemyHealth.CurrentHealth == 60 && energy.CurrentEnergy == 975
-                && ao.IsVisible && ao.DisplayedRadius == 5f && ao.GeneratedRendererCount == 4
+                && ao.IsVisible && ao.DisplayedRadius == 15f && ao.GeneratedRendererCount == 4
                 && aka.TotalEffectsStarted == 0 && purple.TotalHitsStarted == 0,
                 "hp=" + enemyHealth.CurrentHealth + ", ce=" + energy.CurrentEnergy + ", radius=" + ao.DisplayedRadius);
             if (field == null || ao.Boundary == null) throw new InvalidOperationException("Real Ao display staging failed.");

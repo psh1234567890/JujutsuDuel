@@ -195,7 +195,7 @@ MonoBehaviour:
   maximumDistance: 60
   radius: 0.24
   persistenceDuration: 8
-  pullRadius: 5
+  pullRadius: 15
   pullSpeed: 3
   knockbackDistance: 0
   knockbackDuration: 0

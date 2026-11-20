@@ -29,8 +29,21 @@ namespace JujutsuDuel.Prototype
 
         internal void SetDomainLock(DuelDomain domain, bool locked)
         {
+            bool wasLocked = DomainEffectLocked;
             if (locked) domainLocks.Add(domain);
             else domainLocks.Remove(domain);
+            if (DomainEffectLocked != wasLocked && TryGetComponent(out DuelTechniqueRecovery recovery))
+                recovery.TrackVoidLock(locked);
+        }
+
+        internal DuelDomain DomainLockSource
+        {
+            get
+            {
+                foreach (DuelDomain domain in domainLocks)
+                    if (domain != null) return domain;
+                return null;
+            }
         }
         public event Action Changed;
         public event Action<DamageResult> Damaged;

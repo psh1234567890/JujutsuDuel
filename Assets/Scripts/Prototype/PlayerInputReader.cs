@@ -171,7 +171,7 @@ namespace JujutsuDuel.Prototype
             {
                 bool descend = keyboard != null && (keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed);
                 if (keyboard != null && keyboard.vKey.wasPressedThisFrame) motor.TryAerialDash(movement);
-                var blue = aoSpell != null ? aoSpell.ActiveOrb : null;
+                var blue = aoSpell?.LatestLaunchedAo;
                 Vector3? blueTarget = !descend && character == CombatCharacter.Gojo && keyboard != null && keyboard.xKey.isPressed
                     && blue != null && blue.Owner == transform && blue.IsLaunched
                     && (blue.IsPersistent ? blue.PersistentSecondsRemaining > 0f : true)

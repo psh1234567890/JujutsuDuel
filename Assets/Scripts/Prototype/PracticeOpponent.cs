@@ -199,7 +199,7 @@ namespace JujutsuDuel.Prototype
         {
             if (range < 3f || range > 13f) return false;
             HeldSpell spell = prepareAka ? aka : ao;
-            if (spell == null || spell.State != SpellState.Empty || !spell.TryToggle(aim, true)) return false;
+            if (spell == null || !spell.CanPrepare || !spell.TryToggle(aim, true)) return false;
             spell.TryAdjustRange(1);
             prepareAka = !prepareAka;
             return true;

@@ -41,6 +41,9 @@ namespace JujutsuDuel.Prototype
         private int persistentFrame;
 
         public bool IsLaunched { get; private set; }
+        internal long FlightId => attack.AttackId;
+        internal SpellState FlightState => IsPersistent ? SpellState.Persistent
+            : IsLaunched ? SpellState.Flying : SpellState.Holding;
         public bool IsPersistent { get; private set; }
         public bool IsAvailable => !consumed && isActiveAndEnabled && gameObject.activeInHierarchy;
         public Transform Owner => owner;

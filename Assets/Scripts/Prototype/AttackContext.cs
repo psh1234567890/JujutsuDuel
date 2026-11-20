@@ -16,7 +16,8 @@ namespace JujutsuDuel.Prototype
         Cleave = 8,
         BlackFlash = 9,
         MahoragaStrike = 10,
-        MahoragaWorldSlash = 11
+        MahoragaWorldSlash = 11,
+        UnlimitedVoid = 12
     }
 
     public readonly struct AttackContext

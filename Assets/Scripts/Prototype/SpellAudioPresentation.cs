@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace JujutsuDuel.Prototype
@@ -15,7 +16,8 @@ namespace JujutsuDuel.Prototype
         public bool soundEnabled;
         [Range(0f, 0.5f)] public float volume = 0.18f;
 
-        private readonly SpellOrb[] tracked = new SpellOrb[3];
+        private readonly SpellOrb[] tracked = new SpellOrb[2];
+        private readonly HashSet<SpellOrb> trackedAo = new HashSet<SpellOrb>();
         private readonly AudioClip[] clips = new AudioClip[9];
         private readonly AudioSource[] voices = new AudioSource[VoiceCapacity];
         private GameObject ownedRoot;
@@ -42,18 +44,36 @@ namespace JujutsuDuel.Prototype
             RefreshTracked();
         }
 
-        private void AoCreated(SpellOrb orb) { Track(0, orb); Play(AttackKind.Ao, SpellAudioCue.Creation, orb.transform.position); }
-        private void AkaCreated(SpellOrb orb) { Track(1, orb); Play(AttackKind.Aka, SpellAudioCue.Creation, orb.transform.position); }
-        private void PurpleCreated(SpellOrb orb) { Track(2, orb); Play(AttackKind.Murasaki, SpellAudioCue.Creation, orb.transform.position); }
+        private void AoCreated(SpellOrb orb) { TrackAo(orb); Play(AttackKind.Ao, SpellAudioCue.Creation, orb.transform.position); }
+        private void AkaCreated(SpellOrb orb) { Track(0, orb); Play(AttackKind.Aka, SpellAudioCue.Creation, orb.transform.position); }
+        private void PurpleCreated(SpellOrb orb) { Track(1, orb); Play(AttackKind.Murasaki, SpellAudioCue.Creation, orb.transform.position); }
         private void AoLaunched(SpellOrb orb) => Play(AttackKind.Ao, SpellAudioCue.Launch, orb.transform.position);
         private void AkaLaunched(SpellOrb orb) => Play(AttackKind.Aka, SpellAudioCue.Launch, orb.transform.position);
         private void PurpleLaunched(SpellOrb orb) => Play(AttackKind.Murasaki, SpellAudioCue.Launch, orb.transform.position);
 
         private void RefreshTracked()
         {
-            Track(0, ao != null && ao.isActiveAndEnabled ? ao.ActiveOrb : null);
-            Track(1, aka != null && aka.isActiveAndEnabled ? aka.ActiveOrb : null);
-            Track(2, murasaki != null && murasaki.isActiveAndEnabled ? murasaki.ActiveOrb : null);
+            bool useAo = ao != null && ao.isActiveAndEnabled;
+            trackedAo.RemoveWhere(orb => RemoveAoIfInactive(orb, useAo));
+            if (useAo)
+            {
+                TrackAo(ao.ActiveOrb);
+                foreach (SpellOrb orb in ao.AoFlights) TrackAo(orb);
+            }
+            Track(0, aka != null && aka.isActiveAndEnabled ? aka.ActiveOrb : null);
+            Track(1, murasaki != null && murasaki.isActiveAndEnabled ? murasaki.ActiveOrb : null);
+        }
+
+        private void TrackAo(SpellOrb orb)
+        {
+            if (orb != null && orb.IsAvailable && trackedAo.Add(orb)) orb.HitApplied += OnHit;
+        }
+
+        private bool RemoveAoIfInactive(SpellOrb orb, bool useAo)
+        {
+            if (useAo && orb != null && orb.IsAvailable) return false;
+            orb.HitApplied -= OnHit;
+            return true;
         }
 
         private void Track(int index, SpellOrb orb)
@@ -170,6 +190,8 @@ namespace JujutsuDuel.Prototype
             if (ao != null) { ao.Created -= AoCreated; ao.Launched -= AoLaunched; }
             if (aka != null) { aka.Created -= AkaCreated; aka.Launched -= AkaLaunched; }
             if (murasaki != null) { murasaki.Fused -= PurpleCreated; murasaki.Launched -= PurpleLaunched; }
+            foreach (SpellOrb orb in trackedAo) orb.HitApplied -= OnHit;
+            trackedAo.Clear();
             for (int i = 0; i < tracked.Length; i++) Track(i, null);
             StopVoices();
         }

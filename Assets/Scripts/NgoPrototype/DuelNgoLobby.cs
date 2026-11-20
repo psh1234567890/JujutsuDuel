@@ -92,7 +92,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 40;
+            manager.NetworkConfig.ProtocolVersion = 41;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -618,6 +618,7 @@ namespace JujutsuDuel.NgoPrototype
                     }
                     if (shrineBoundary.HasValue) GUILayout.Label(DuelDomain.ShrineBoundaryLabel(shrineBoundary.Value));
                     if (localFighter.BurnoutSeconds > 0) GUILayout.Label($"술식 소진 {localFighter.BurnoutSeconds}초");
+                    if (localFighter.DomainLocked) GUILayout.Label("영역전개 불가");
                     if (round == DuelNgoFighter.RoundState.Active)
                         GUILayout.Label($"반전술식 {localFighter.HealingOutput}% · 뇌 수복 {localFighter.BrainRepairs}/3");
                     if (localFighter.HeldRange > 0f) GUILayout.Label($"Ao / Aka range: {localFighter.HeldRange:0} m");

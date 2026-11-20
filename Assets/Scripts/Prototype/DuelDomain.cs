@@ -34,7 +34,7 @@ namespace JujutsuDuel.Prototype
         private const float CounterCastGrace = 0.3f;
         private const float BarrierMaximum = 240f;
         private const float BarrierDamagePerSecond = 20f;
-        private const int ShrineCollapseDamage = 750;
+        private const int ShrineCollapseDamage = 200;
         private static readonly HashSet<DuelDomain> activeDomains = new HashSet<DuelDomain>();
         private static AudioClip gojoVoice, shrineVoice;
         private static AudioClip GojoVoice
@@ -409,7 +409,7 @@ namespace JujutsuDuel.Prototype
             if (!IsActive || HasClosedBarrier || !result.Applied) return;
             foreach (var other in activeDomains)
             {
-                if (!IsOpposing(other) || !other.HasClosedBarrier
+                if (!IsOpposing(other) || !other.HasClosedBarrier || result.Attack.Attacker != other.caster.transform
                     || !AreasOverlap(castCenter, Radius, other.castCenter, other.Radius)) continue;
                 clashDamage += result.ActualDamage;
                 break;
@@ -557,8 +557,10 @@ namespace JujutsuDuel.Prototype
 
         private void RefreshIdleStatus()
         {
-            SetStatus(BurnoutSeconds > 0 ? $"술식 소진  ·  {BurnoutSeconds}초  ·  B 뇌 수복"
-                : recovery != null && recovery.DomainLocked ? "영역전개 불가"
+            bool domainLocked = recovery != null && recovery.DomainLocked;
+            SetStatus(BurnoutSeconds > 0
+                ? $"술식 소진  ·  {BurnoutSeconds}초  ·  B 뇌 수복{(domainLocked ? "  ·  영역전개 불가" : "")}"
+                : domainLocked ? "영역전개 불가"
                 : $"G  {DomainName}  ·  주력 {energyCost}");
         }
 
