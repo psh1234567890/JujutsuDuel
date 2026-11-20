@@ -28,6 +28,7 @@ namespace JujutsuDuel.Prototype
         internal const float AirCeiling = CityArena.FlightCeiling;
         internal const float AirborneHeight = 0.12f;
         internal float WalkSpeed => moveSpeed;
+        internal const float AirMoveMultiplier = 3f;
         internal const float VerticalSpeed = 28f;
         internal const float BlueTravelSpeed = 30f;
         private const float AoDashDuration = 0.2f;
@@ -37,6 +38,9 @@ namespace JujutsuDuel.Prototype
 
         public bool IsAirborne => aerialCombat && IsAboveSurface(transform.position);
         private bool MovementLocked => simpleDomain != null && simpleDomain.BlocksMovement;
+
+        internal static float HorizontalSpeed(float groundSpeed, bool airborne) =>
+            airborne ? groundSpeed * AirMoveMultiplier : groundSpeed;
 
         internal static bool IsAboveSurface(Vector3 feet)
         {
@@ -167,8 +171,10 @@ namespace JujutsuDuel.Prototype
 
             movement.y = 0f;
             float height = transform.position.y;
-            float vertical = (descend ? -VerticalSpeed : ascend ? VerticalSpeed : IsAirborne ? 0f : -2f) * deltaTime;
-            Vector3 displacement = Vector3.ClampMagnitude(movement, 1f) * (moveSpeed * deltaTime);
+            bool airborne = IsAirborne;
+            float vertical = (descend ? -VerticalSpeed : ascend ? VerticalSpeed : airborne ? 0f : -2f) * deltaTime;
+            Vector3 planarVelocity = Vector3.ClampMagnitude(movement, 1f) * HorizontalSpeed(moveSpeed, airborne);
+            Vector3 displacement = planarVelocity * deltaTime;
             displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
 
             if (IsDashing && TryGetComponent(out CombatMotion motion) && motion.IsKnockedBack) CancelDash();
@@ -177,7 +183,7 @@ namespace JujutsuDuel.Prototype
                 DashedThisTick = true;
                 float dashStep = Mathf.Min(deltaTime, dashTimeRemaining);
                 displacement = dashDirection * (aerialDashSpeed * dashStep)
-                    + Vector3.ClampMagnitude(movement, 1f) * (moveSpeed * (deltaTime - dashStep));
+                    + planarVelocity * (deltaTime - dashStep);
                 displacement.y = Mathf.Min(vertical, Mathf.Max(0f, AirCeiling - height));
                 dashTimeRemaining -= dashStep;
             }

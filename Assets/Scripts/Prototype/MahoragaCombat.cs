@@ -37,6 +37,7 @@ namespace JujutsuDuel.Prototype
         private const double RegenInterval = 0.125d;
         private const int RegenPerTick = 8;
         private const float MoveSpeed = 18f;
+        private const float AirMoveSpeed = MoveSpeed * PlayerMotor.AirMoveMultiplier;
         private const int SlamDamage = 64;
         private const int SwingDamage = 32;
         private const float AirApproachRange = 12f;
@@ -266,9 +267,12 @@ namespace JujutsuDuel.Prototype
             float stopDistance = detouring ? 0f : (closeSwing ? 1.55f : 1.85f) * BodyScale;
             float remaining = course.magnitude;
             Vector3 heading = remaining > .05f ? course / remaining : detouring ? Vector3.zero : transform.forward;
-            Vector3 desired = Vector3.ClampMagnitude(heading * ((remaining - stopDistance) * 7f), MoveSpeed);
-            desired.y = Mathf.Clamp(climb * 8f, -DescendSpeed, AscendSpeed);
-            airVelocity = Vector3.MoveTowards(airVelocity, desired, AirAcceleration * dt);
+            Vector3 desired = Vector3.ClampMagnitude(heading * ((remaining - stopDistance) * 7f), AirMoveSpeed);
+            float heightSpeed = Mathf.Clamp(climb * 8f, -DescendSpeed, AscendSpeed);
+            float vertical = Mathf.MoveTowards(airVelocity.y, heightSpeed, AirAcceleration * dt);
+            airVelocity.y = 0f;
+            airVelocity = Vector3.MoveTowards(airVelocity, desired, AirAcceleration * PlayerMotor.AirMoveMultiplier * dt);
+            airVelocity.y = vertical;
             Vector3 displacement = airVelocity * dt;
             displacement.y = Mathf.Min(displacement.y, Mathf.Max(0f, CityArena.FlightCeiling - transform.position.y));
             CollisionFlags contacts = controller.Move(displacement);

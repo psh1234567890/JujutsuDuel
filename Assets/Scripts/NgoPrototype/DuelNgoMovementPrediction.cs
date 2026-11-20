@@ -92,8 +92,15 @@ namespace JujutsuDuel.NgoPrototype
         internal void Present(bool enabled, double now, Vector3? aoTarget)
         {
             Vector3 root = actor.position;
-            if (!enabled || !body.enabled || now - receivedAt > SnapshotTimeout ||
-                (serverPosition - root).sqrMagnitude > 4f)
+            bool canReplay = enabled && body.enabled && now - receivedAt <= SnapshotTimeout;
+            bool airborne = canReplay && PlayerMotor.IsAboveSurface(root);
+            Vector3 snapshotDelta = serverPosition - root;
+            if (airborne)
+            {
+                snapshotDelta.x /= PlayerMotor.AirMoveMultiplier;
+                snapshotDelta.z /= PlayerMotor.AirMoveMultiplier;
+            }
+            if (!canReplay || snapshotDelta.sqrMagnitude > 4f)
             {
                 Reset();
                 return;
@@ -117,13 +124,14 @@ namespace JujutsuDuel.NgoPrototype
             Vector3 offset;
             if (replayedChase)
             {
-                // Chase is faster than walking, so lead the replica by a shorter interval.
+                // Keep the shorter prediction window for the orb-following path.
                 offset = Vector3.ClampMagnitude(delta, PlayerMotor.BlueTravelSpeed * ChaseLeadSeconds);
             }
             else
             {
                 float verticalLimit = PlayerMotor.VerticalSpeed * (float)ReplaySeconds;
-                offset = Vector3.ClampMagnitude(new Vector3(delta.x, 0f, delta.z), speed * (float)ReplaySeconds);
+                float horizontalSpeed = PlayerMotor.HorizontalSpeed(speed, airborne || PlayerMotor.IsAboveSurface(corrected));
+                offset = Vector3.ClampMagnitude(new Vector3(delta.x, 0f, delta.z), horizontalSpeed * (float)ReplaySeconds);
                 offset.y = Mathf.Clamp(delta.y, -verticalLimit, verticalLimit);
             }
             // Resolve wall clearance before height, so touching a wall does not block an ascent.
@@ -146,7 +154,8 @@ namespace JujutsuDuel.NgoPrototype
                 replayedChase = true;
                 return position + chase;
             }
-            position += frame.Intent * (speed * duration);
+            float horizontalSpeed = PlayerMotor.HorizontalSpeed(speed, PlayerMotor.IsAboveSurface(position));
+            position += frame.Intent * (horizontalSpeed * duration);
             if (frame.Vertical != 0f)
             {
                 position.y = Mathf.Clamp(position.y + frame.Vertical * PlayerMotor.VerticalSpeed * duration,
