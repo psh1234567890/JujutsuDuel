@@ -105,7 +105,7 @@ namespace JujutsuDuel.Prototype
             hips.position += transform.up * (.024f * breath * weight);
             Rotate(Bone.Hips, hipLean, bank * .52f, weight);
             Rotate(Bone.Spine, spineLean + breath * 1.7f, bank * .48f, weight);
-            Rotate(Bone.Neck, -(hipLean + spineLean) * Mathf.Lerp(.45f, .18f, drive), -bank * .26f, weight);
+            Rotate(Bone.Neck, -(hipLean + spineLean) * Mathf.Lerp(.45f, .42f, drive), -bank * .26f, weight);
 
             // The legs trail during a rush, with the right knee tucked higher.
             Rotate(Bone.LeftUpLeg, Mathf.Lerp(-13f - 9f * rising + 19f * dropping, 17f, drive), -2f, weight);
@@ -124,10 +124,11 @@ namespace JujutsuDuel.Prototype
             if (spread <= 0f) return;
 
             Quaternion armFrame = transform.rotation * Quaternion.AngleAxis(bank, Vector3.forward);
-            ReachSideways(Bone.LeftArm, Bone.LeftForeArm, armFrame * new Vector3(-1f, -.12f, -.3f), spread);
-            ReachSideways(Bone.LeftForeArm, Bone.LeftHand, armFrame * new Vector3(-1f, -.32f, .05f), spread);
-            ReachSideways(Bone.RightArm, Bone.RightForeArm, armFrame * new Vector3(1f, .06f, -.07f), spread);
-            ReachSideways(Bone.RightForeArm, Bone.RightHand, armFrame * new Vector3(1f, -.12f, .03f), spread);
+            // Keep the sword arm wider, with the other elbow folding farther back.
+            ReachSideways(Bone.LeftArm, Bone.LeftForeArm, armFrame * new Vector3(-1f, -.20f, -.48f), spread);
+            ReachSideways(Bone.LeftForeArm, Bone.LeftHand, armFrame * new Vector3(-.77f, -.38f, .27f), spread);
+            ReachSideways(Bone.RightArm, Bone.RightForeArm, armFrame * new Vector3(1f, .04f, -.20f), spread);
+            ReachSideways(Bone.RightForeArm, Bone.RightHand, armFrame * new Vector3(1f, -.15f, .32f), spread);
         }
 
         private void ApplyLanding(float weight)
