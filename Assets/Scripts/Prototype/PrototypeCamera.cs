@@ -98,6 +98,9 @@ namespace JujutsuDuel.Prototype
             float blend = 1f - Mathf.Exp(-followSharpness * Time.deltaTime);
             if (UsesRearFollow)
             {
+                if (Application.isFocused && !PracticeSessionControls.BlocksInput(this)
+                    && Keyboard.current?.f4Key.wasPressedThisFrame == true)
+                    orbit.ClassicFraming = !orbit.ClassicFraming;
                 ReadZoom();
                 if (IsFirstPerson) ApplyFirstPersonPose();
                 else
@@ -227,7 +230,7 @@ namespace JujutsuDuel.Prototype
         private void ApplyRearPose(float dt)
         {
             currentFocus = target.position;
-            transform.SetPositionAndRotation(orbit.ViewPosition(currentFocus, currentDistance, dt), orbit.Orientation);
+            transform.SetPositionAndRotation(orbit.ViewPosition(currentFocus, currentDistance, dt, aka?.AkaStatus == AkaAimStatus.Aiming), orbit.Orientation);
         }
 
         private void ReadFirstPersonLook(Mouse mouse)

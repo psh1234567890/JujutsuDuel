@@ -22,6 +22,11 @@ namespace JujutsuDuel.Prototype
 
         private static PracticeOpponentOptions owner;
         private static PracticeOpponentMode selectedMode;
+
+        internal static void SelectStartingMode(PracticeOpponentMode mode)
+        {
+            selectedMode = mode;
+        }
         private bool originalPassive, appliedPassive, ownsPassive;
 
         public PracticeOpponent Opponent => opponent;

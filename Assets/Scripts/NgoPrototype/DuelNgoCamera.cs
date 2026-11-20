@@ -83,6 +83,8 @@ namespace JujutsuDuel.NgoPrototype
                 ApplyZoom(zoomNotches);
                 if (ownsCursor) delta = mouse.delta.ReadValue();
             }
+            if (Application.isFocused && AcceptsCombatMouse && Keyboard.current?.f4Key.wasPressedThisFrame == true)
+                orbit.ClassicFraming = !orbit.ClassicFraming;
             orbit.Step(owner.transform.eulerAngles.y, delta, IsFirstPerson, aiming,
                 Time.unscaledDeltaTime, Time.unscaledTime);
         }
@@ -117,7 +119,7 @@ namespace JujutsuDuel.NgoPrototype
         {
             Vector3 actor = owner.PresentationPosition;
             Vector3 position = IsFirstPerson ? actor + Vector3.up * eyeHeight
-                : orbit.ViewPosition(actor, requestedDistance, Time.unscaledDeltaTime);
+                : orbit.ViewPosition(actor, requestedDistance, Time.unscaledDeltaTime, owner.AkaStatus == AkaAimStatus.Aiming);
             transform.SetPositionAndRotation(position, orbit.Orientation);
         }
 

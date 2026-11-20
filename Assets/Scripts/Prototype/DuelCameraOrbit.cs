@@ -12,6 +12,10 @@ namespace JujutsuDuel.Prototype
         private const float AimHoldSeconds = .65f;
 
         private float yaw, pitch, distance;
+        private float framingScale;
+        private Vector3 previousActor;
+        private bool sampledActor;
+        internal bool ClassicFraming { get; set; }
         private float lastLookTime = float.NegativeInfinity;
 
         internal Quaternion Orientation => Quaternion.Euler(pitch, yaw, 0f);
@@ -22,7 +26,9 @@ namespace JujutsuDuel.Prototype
         {
             yaw = FacingYaw = bodyYaw;
             pitch = 0f;
-            distance = DefaultDistance;
+            framingScale = .68f;
+            distance = DefaultDistance * framingScale;
+            sampledActor = false;
             lastLookTime = float.NegativeInfinity;
         }
 
@@ -49,8 +55,20 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        internal Vector3 ViewPosition(Vector3 actor, float requestedDistance, float dt)
+        internal Vector3 ViewPosition(Vector3 actor, float requestedDistance, float dt, bool aimingAka)
         {
+            if (dt > 0f)
+            {
+                Vector3 step = sampledActor ? actor - previousActor : Vector3.zero;
+                previousActor = actor;
+                sampledActor = true;
+                float speed = step.magnitude / dt;
+                float flight = !aimingAka && speed > 12f && PlayerMotor.IsAboveSurface(actor)
+                    ? Mathf.InverseLerp(12f, 40f, speed) : 0f;
+                float desiredScale = ClassicFraming ? 1f : aimingAka ? .61f : Mathf.Lerp(.68f, 1.18f, flight);
+                framingScale = Mathf.Lerp(framingScale, desiredScale, 1f - Mathf.Exp(-6f * dt));
+            }
+            requestedDistance = Mathf.Max(1.8f, requestedDistance * framingScale);
             Vector3 pivot = AimOrigin(actor, Orientation);
             Vector3 clipped = CityArena.CameraPosition(pivot, pivot - Forward * requestedDistance);
             float available = Vector3.Distance(pivot, clipped);

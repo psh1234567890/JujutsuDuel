@@ -16,6 +16,32 @@ namespace JujutsuDuel.Prototype
         public TMP_Text status;
         public bool IsLoading { get; private set; }
 
+        private void Start()
+        {
+            if (status != null)
+            {
+                status.rectTransform.anchoredPosition += Vector2.down * 42f;
+                status.text = $"고죠 체력 {DuelTechniqueRecovery.GojoMaximumHealth:N0}  ·  스쿠나 체력 {DuelTechniqueRecovery.SukunaMaximumHealth:N0}  ·  F4 카메라 비교";
+            }
+            AddPracticeButton(gojoButton, CombatCharacter.Gojo, "고죠 자유 연습");
+            AddPracticeButton(sukunaButton, CombatCharacter.Sukuna, "스쿠나 자유 연습");
+        }
+
+        private void AddPracticeButton(Button source, CombatCharacter character, string caption)
+        {
+            if (source == null) return;
+            var button = Instantiate(source, source.transform.parent);
+            button.name = caption;
+            var rect = (RectTransform)button.transform;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -261f);
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, 50f);
+            var label = button.GetComponentInChildren<TMP_Text>();
+            label.text = caption;
+            label.rectTransform.sizeDelta = rect.sizeDelta;
+            button.onClick = new Button.ButtonClickedEvent();
+            button.onClick.AddListener(() => TryStart(character, PracticeOpponentMode.Stationary));
+        }
+
         private void OnEnable()
         {
             if (gojoButton != null) gojoButton.onClick.AddListener(ChooseGojo);
@@ -31,7 +57,9 @@ namespace JujutsuDuel.Prototype
         private void ChooseGojo() { TryStart(CombatCharacter.Gojo); }
         private void ChooseSukuna() { TryStart(CombatCharacter.Sukuna); }
 
-        public bool TryStart(CombatCharacter character)
+        public bool TryStart(CombatCharacter character) => TryStart(character, PracticeOpponentMode.Sparring);
+
+        private bool TryStart(CombatCharacter character, PracticeOpponentMode mode)
         {
             if (!isActiveAndEnabled || IsLoading
                 || (character != CombatCharacter.Gojo && character != CombatCharacter.Sukuna)) return false;
@@ -57,6 +85,7 @@ namespace JujutsuDuel.Prototype
                 Debug.LogWarning("Local duel start failed: " + error.Message, this);
                 return false;
             }
+            PracticeOpponentOptions.SelectStartingMode(mode);
             if (gojoButton != null) gojoButton.interactable = false;
             if (sukunaButton != null) sukunaButton.interactable = false;
             if (status != null) status.text = "대전을 준비하는 중...";
