@@ -96,6 +96,7 @@ namespace JujutsuDuel.NgoPrototype
         public readonly NetworkVariable<byte> PurplePhase = new NetworkVariable<byte>(0);
         public readonly NetworkVariable<Vector3> PurplePosition = new NetworkVariable<Vector3>(Vector3.zero);
         public readonly NetworkVariable<RoundState> Round = new NetworkVariable<RoundState>(RoundState.Waiting);
+        internal readonly NetworkVariable<int> ClashProgress = new NetworkVariable<int>();
         private readonly NetworkVariable<bool> domainActive = new NetworkVariable<bool>();
         private readonly NetworkVariable<bool> domainCasting = new NetworkVariable<bool>();
         private readonly NetworkVariable<byte> domainProgress = new NetworkVariable<byte>();
@@ -184,6 +185,7 @@ namespace JujutsuDuel.NgoPrototype
         private const float MaxFocusTransit = .060f;
 
         internal bool Locked => actionsLocked.Value;
+        internal bool ClosedDomain => domain != null && domain.HasClosedBarrier;
         internal bool CastingDomain => domainCasting.Value;
         internal bool DomainActive => domainActive.Value;
         internal int? ShrineBoundary(Vector3 bodyCenter) => DomainActive && domain != null && !domain.HasClosedBarrier
@@ -1066,6 +1068,7 @@ namespace JujutsuDuel.NgoPrototype
                 }
             }
             domainActive.Value = domain != null && domain.IsActive;
+            ClashProgress.Value = domainActive.Value ? domain.ClashProgress : 0;
             domainCasting.Value = domain != null && domain.IsCasting;
             domainProgress.Value = domain != null ? (byte)Mathf.RoundToInt(domain.CastProgress * 100f) : (byte)0;
             burnoutSeconds.Value = domain != null ? (byte)domain.BurnoutSeconds : (byte)0;

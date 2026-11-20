@@ -92,7 +92,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 41;
+            manager.NetworkConfig.ProtocolVersion = 42;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -605,6 +605,12 @@ namespace JujutsuDuel.NgoPrototype
                         if (player == null || !player.TryGetComponent(out DuelNgoFighter other)
                             || !localFighter.ClashesWith(other)) continue;
                         GUILayout.Label("영역 충돌 · 겹친 구역 필중 상쇄");
+                        if (localFighter.ClosedDomain != other.ClosedDomain)
+                        {
+                            var gojo = localFighter.ClosedDomain ? localFighter : other;
+                            var sukuna = localFighter.ClosedDomain ? other : localFighter;
+                            GUILayout.Label(DuelDomain.ClashLabel(gojo.ClashProgress.Value, sukuna.ClashProgress.Value));
+                        }
                         break;
                     }
                     Vector3 observer = localFighter.PresentationPosition + Vector3.up;

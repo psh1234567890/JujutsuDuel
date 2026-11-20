@@ -79,6 +79,10 @@ namespace JujutsuDuel.Prototype
         private int displayedSeconds = -1;
         private int displayedBoundary;
         private bool displayedClash;
+        private int displayedBarrier, displayedDamage;
+        internal int ClashProgress => HasClosedBarrier ? Mathf.Max(0, Mathf.CeilToInt(barrierHealth)) : clashDamage;
+        internal static string ClashLabel(int barrier, int damage) =>
+            $"고죠 결계 {barrier}/{BarrierMaximum:0}  ·  스쿠나 피해 {damage}/{ShrineCollapseDamage}";
 
         public bool IsActive => field != null;
         internal bool IsCasting => completesAt > 0f;
@@ -533,21 +537,28 @@ namespace JujutsuDuel.Prototype
         {
             if (status == null) return;
             int seconds = Mathf.CeilToInt(endsAt - Time.time);
+            int barrier = 0, damage = 0;
             bool clashing = false;
             foreach (var other in activeDomains)
             {
                 if (!IsOpposing(other) || !AreasOverlap(castCenter, Radius, other.castCenter, other.Radius)) continue;
+                if (HasClosedBarrier == other.HasClosedBarrier) continue;
                 clashing = true;
+                barrier = HasClosedBarrier ? ClashProgress : other.ClashProgress;
+                damage = HasClosedBarrier ? other.ClashProgress : ClashProgress;
                 break;
             }
             int boundary = HasClosedBarrier ? 0 : BoundaryOffset(castCenter, Radius, caster.transform.position + Vector3.up);
-            if (displayedSeconds == seconds && displayedClash == clashing && displayedBoundary == boundary) return;
+            if (displayedSeconds == seconds && displayedClash == clashing && displayedBoundary == boundary
+                && displayedBarrier == barrier && displayedDamage == damage) return;
+            displayedBarrier = barrier;
+            displayedDamage = damage;
             displayedBoundary = boundary;
             displayedSeconds = seconds;
             displayedClash = clashing;
-            string effect = clashing ? "겹친 구역 필중 상쇄" : HasClosedBarrier ? "결계" : "범위 참격";
+            string effect = HasClosedBarrier ? "결계" : "범위 참격";
             string marker = HasClosedBarrier ? DomainName : ShrineBoundaryLabel(boundary);
-            SetStatus($"{marker}  ·  {effect}  ·  {seconds}초");
+            SetStatus(clashing ? $"상쇄 {seconds}초 · {ClashLabel(barrier, damage)}" : $"{marker}  ·  {effect}  ·  {seconds}초");
         }
 
         private void SetStatus(string value)
