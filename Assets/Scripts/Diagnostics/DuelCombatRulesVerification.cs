@@ -188,7 +188,8 @@ namespace JujutsuDuel.Diagnostics
                 && Energy(sukuna).CurrentEnergy == 3985);
             yield return new WaitForSeconds(.2f);
             sukuna.transform.rotation = Quaternion.identity;
-            Place(gojo, Vector3.forward * .8f);
+            // Both controllers have a 0.45 m radius: leave a 0.40 m gap between their bodies.
+            Place(gojo, Vector3.forward * 1.30f);
             int cleaveDamage = 0;
             void TrackCleave(DamageResult result)
             {

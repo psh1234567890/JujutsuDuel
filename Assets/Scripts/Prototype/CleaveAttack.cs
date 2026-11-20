@@ -14,10 +14,10 @@ namespace JujutsuDuel.Prototype
         [SerializeField, Min(0.01f)] private float recovery = 0.45f;
         [SerializeField, Min(0f)] private float cooldown = 1f;
         [SerializeField] private Vector3 hitCenter = new Vector3(0f, 1.1f, 0.25f);
-        [SerializeField, Min(0.01f)] private float hitRadius = 0.6f;
         [SerializeField, Min(0.01f)] private float maximumReach = 0.5f;
 
         private Health health;
+        private float casterRadius;
         private float startedAt;
         private float nextAttackAt;
         private bool resolved;
@@ -27,15 +27,30 @@ namespace JujutsuDuel.Prototype
 
         internal float ApproachDistance(Health target)
         {
-            if (!target.TryGetComponent(out CharacterController body)) return maximumReach;
+            return maximumReach + casterRadius
+                + (target.TryGetComponent(out CharacterController body) ? WorldRadius(body) : 0f);
+        }
+
+        private static float WorldRadius(CharacterController body)
+        {
+            Vector3 scale = body.transform.lossyScale;
+            return body.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+        }
+
+        private static Vector3 ContactPoint(Collider candidate, Vector3 origin)
+        {
+            if (candidate is not CharacterController body) return candidate.ClosestPoint(origin);
             Bounds bounds = body.bounds;
-            Vector3 outside = bounds.center + Vector3.right * (bounds.extents.x + 1f);
-            float radius = body.ClosestPoint(outside).x - bounds.center.x;
-            return maximumReach + radius;
+            float radius = WorldRadius(body);
+            float halfAxis = Mathf.Max(0f, bounds.extents.y - radius);
+            Vector3 axis = bounds.center;
+            axis.y += Mathf.Clamp(origin.y - axis.y, -halfAxis, halfAxis);
+            return axis + Vector3.ClampMagnitude(origin - axis, radius);
         }
 
         private void Awake()
         {
+            casterRadius = TryGetComponent(out CharacterController body) ? WorldRadius(body) : 0f;
             health = GetComponent<Health>();
         }
 
@@ -101,7 +116,7 @@ namespace JujutsuDuel.Prototype
             Health nearest = null;
             Collider nearestCollider = null;
             float nearestDistance = float.PositiveInfinity;
-            foreach (var candidate in Physics.OverlapSphere(transform.TransformPoint(hitCenter), hitRadius,
+            foreach (var candidate in Physics.OverlapSphere(origin, maximumReach + casterRadius,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 var target = candidate.GetComponentInParent<Health>();
@@ -111,10 +126,10 @@ namespace JujutsuDuel.Prototype
                     continue;
                 }
 
-                Vector3 offset = candidate.ClosestPoint(origin) - origin;
+                Vector3 offset = ContactPoint(candidate, origin) - origin;
                 float distance = offset.magnitude;
-                Vector3 horizontal = Vector3.ProjectOnPlane(offset, Vector3.up);
-                if (distance <= 0.001f || distance > maximumReach || distance >= nearestDistance
+                Vector3 horizontal = Vector3.ProjectOnPlane(candidate.bounds.center - origin, Vector3.up);
+                if (distance > maximumReach + casterRadius || distance >= nearestDistance
                     || horizontal.sqrMagnitude <= 0.001f || Vector3.Dot(horizontal.normalized, transform.forward) < 0.5f)
                 {
                     continue;
@@ -161,7 +176,8 @@ namespace JujutsuDuel.Prototype
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(1f, 0.3f, 0.2f);
-            Gizmos.DrawWireSphere(transform.TransformPoint(hitCenter), hitRadius);
+            float radius = TryGetComponent(out CharacterController body) ? WorldRadius(body) : 0f;
+            Gizmos.DrawWireSphere(transform.position + Vector3.up * hitCenter.y, maximumReach + radius);
         }
     }
 }
