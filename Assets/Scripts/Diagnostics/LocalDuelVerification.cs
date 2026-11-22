@@ -892,6 +892,56 @@ namespace JujutsuDuel.Diagnostics
             Input(position: point); yield return null; yield return null;
         }
 
+        private static Rect ScreenRect(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(null, corners[0]);
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(null, corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private void CheckSelectionLayout(LocalDuelMenu menu)
+        {
+            Canvas.ForceUpdateCanvases();
+            var content = menu.transform.Find("Selection content");
+            var buttons = menu.GetComponentsInChildren<UnityEngine.UI.Button>();
+            string size = $"{Screen.width}x{Screen.height}";
+            CheckThat("Selection layout has four independent actions " + size,
+                content != null && buttons.Length == 4 && buttons.All(b => b.interactable));
+            if (content == null) return;
+            var elements = new List<RectTransform>();
+            foreach (Transform child in content)
+                if (child.GetComponent<TMP_Text>() != null || child.GetComponent<UnityEngine.UI.Button>() != null)
+                    elements.Add((RectTransform)child);
+
+            bool visible = elements.All(e =>
+            {
+                Rect rect = ScreenRect(e);
+                return rect.xMin >= -1f && rect.yMin >= -1f
+                    && rect.xMax <= Screen.width + 1f && rect.yMax <= Screen.height + 1f;
+            });
+            CheckThat("Selection content inside screen " + size, visible);
+            bool clear = true;
+            for (int i = 0; i < elements.Count; i++)
+                for (int j = i + 1; j < elements.Count; j++)
+                    clear &= !ScreenRect(elements[i]).Overlaps(ScreenRect(elements[j]));
+            CheckThat("Selection text and buttons do not overlap " + size, clear);
+            var oversized = new List<string>();
+            foreach (var label in content.GetComponentsInChildren<TMP_Text>())
+            {
+                Vector2 rect = label.rectTransform.rect.size;
+                Vector2 preferred = label.GetPreferredValues(label.text, rect.x, 0f);
+                if (preferred.y > rect.y + 2f)
+                    oversized.Add(label.name + ": " + preferred.y.ToString("F1") + " / " + rect.y.ToString("F1"));
+            }
+            CheckThat("Selection text fits assigned height " + size, oversized.Count == 0, string.Join("; ", oversized));
+            CheckThat("Selection has explicit focus links " + size,
+                menu.gojoButton.navigation.selectOnRight == menu.sukunaButton
+                && buttons.All(b => b.navigation.mode == UnityEngine.UI.Navigation.Mode.Explicit
+                    && (b.navigation.selectOnUp != null || b.navigation.selectOnDown != null)));
+        }
+
         private IEnumerator Run()
         {
             Input(); yield return null; yield return null;
@@ -905,10 +955,29 @@ namespace JujutsuDuel.Diagnostics
             yield return Snapshot("selection");
             var menu = FindAnyObjectByType<LocalDuelMenu>();
             CheckThat("Both selection buttons wired", menu != null && menu.gojoButton != null && menu.sukunaButton != null);
+            CheckThat("Selection opens with keyboard focus",
+                UnityEngine.EventSystems.EventSystem.current != null
+                && UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject == menu.gojoButton.gameObject);
+            CheckSelectionLayout(menu);
+            if (!Application.isEditor)
+            {
+                var initialSize = new Vector2Int(Screen.width, Screen.height);
+                var alternate = initialSize.x == 1280 && initialSize.y == 720
+                    ? new Vector2Int(1024, 768) : new Vector2Int(1280, 720);
+                Screen.SetResolution(alternate.x, alternate.y, FullScreenMode.Windowed);
+                yield return new WaitForSecondsRealtime(.6f);
+                CheckThat("Selection alternate desktop resolution applied",
+                    Screen.width == alternate.x && Screen.height == alternate.y, $"{Screen.width}x{Screen.height}");
+                CheckSelectionLayout(menu);
+                Screen.SetResolution(initialSize.x, initialSize.y, FullScreenMode.Windowed);
+                yield return new WaitForSecondsRealtime(.6f);
+            }
             // Hold the click and Q across the scene transition.
             Input(new[] { Key.Q, Key.G, Key.H }, true); yield return null;
             menu.gojoButton.onClick.Invoke();
             CheckThat("Duplicate start rejected", menu.IsLoading && !menu.TryStart(CombatCharacter.Sukuna));
+            CheckThat("Loading guards all four actions",
+                menu.GetComponentsInChildren<UnityEngine.UI.Button>().All(b => !b.interactable));
             yield return WaitScene(LocalDuelMenu.GojoScene);
             var nav = Nav(); QuietOpponent();
             CheckThat("Selection click and Q do not leak", nav.player.GetComponent<GojoTwoHitCombo>().StartedAttacks == 0
