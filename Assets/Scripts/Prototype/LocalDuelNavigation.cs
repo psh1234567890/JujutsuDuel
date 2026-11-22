@@ -21,6 +21,28 @@ namespace JujutsuDuel.Prototype
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() { current = null; }
 
+        private void Start()
+        {
+            if (player == null || opponent == null || !player.TryGetComponent(out PlayerInputReader input)) return;
+            bool gojo = input.Character == CombatCharacter.Gojo;
+            foreach (var bar in GetComponentsInChildren<DummyHealthBar>(true))
+            {
+                if (bar.Target == player) bar.ConfigureForDuel(true, gojo);
+                else if (bar.Target == opponent) bar.ConfigureForDuel(false, !gojo);
+            }
+            foreach (var bar in GetComponentsInChildren<CursedEnergyBar>(true)) bar.ConfigureForDuel();
+
+            MoveHudLabel("Match Name", -22f);
+            MoveHudLabel("Domain Status", -123f);
+            MoveHudLabel("Black Flash Banner", -146f);
+        }
+
+        private void MoveHudLabel(string name, float y)
+        {
+            if (transform.Find(name) is RectTransform rect)
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, y);
+        }
+
         public static bool BlocksInput(Component source)
         {
             return current != null && current.isActiveAndEnabled && source != null

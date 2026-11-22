@@ -137,6 +137,47 @@ namespace JujutsuDuel.Diagnostics
         private static LocalDuelNavigation Nav() { return FindAnyObjectByType<LocalDuelNavigation>(); }
         private static GojoSpellHands Hands() { return FindAnyObjectByType<GojoSpellHands>(); }
         private void QuietOpponent() { Nav().opponent.GetComponent<PracticeOpponent>().SetPassive(true); }
+        private void CheckVitals()
+        {
+            var nav = Nav();
+            var bars = nav.GetComponentsInChildren<DummyHealthBar>();
+            var own = bars.FirstOrDefault(b => b.Target == nav.player);
+            var enemy = bars.FirstOrDefault(b => b.Target == nav.opponent);
+            var ce = nav.GetComponentInChildren<CursedEnergyBar>();
+            bool present = own != null && enemy != null && ce != null;
+            CheckThat("Vitals have own HP, enemy HP and CE", present);
+            if (!present) return;
+            var energy = nav.player.GetComponent<CursedEnergy>();
+            bool Ratio(RectTransform fill, int current, int max) => fill != null
+                && Mathf.Abs(fill.anchorMax.x - (float)current / max) < .001f;
+            bool TextValue(TMP_Text value, int current, int max) => value != null && value.text == $"{current} / {max}";
+            CheckThat("Vitals initialize from authoritative local health and energy",
+                Ratio(own.GaugeFill, nav.player.CurrentHealth, nav.player.MaximumHealth)
+                && Ratio(enemy.GaugeFill, nav.opponent.CurrentHealth, nav.opponent.MaximumHealth)
+                && Ratio(ce.GaugeFill, energy.CurrentEnergy, energy.MaximumEnergy)
+                && TextValue(own.GaugeValue, nav.player.CurrentHealth, nav.player.MaximumHealth)
+                && TextValue(enemy.GaugeValue, nav.opponent.CurrentHealth, nav.opponent.MaximumHealth)
+                && TextValue(ce.GaugeValue, energy.CurrentEnergy, energy.MaximumEnergy));
+            Canvas.ForceUpdateCanvases();
+            var ownRect = ScreenRect((RectTransform)own.transform);
+            var ceRect = ScreenRect((RectTransform)ce.transform);
+            var enemyRect = ScreenRect((RectTransform)enemy.transform);
+            CheckThat("Vitals are grouped without overlap", !ownRect.Overlaps(ceRect)
+                && !ownRect.Overlaps(enemyRect) && !ceRect.Overlaps(enemyRect)
+                && Mathf.Abs(ownRect.xMin - ceRect.xMin) < 1f);
+            nav.player.ApplyDamage(nav.player.MaximumHealth * 4 / 5);
+            nav.opponent.ApplyDamage(10);
+            energy.TrySpend(energy.MaximumEnergy / 4);
+            CheckThat("Vitals react to damage and spending",
+                Ratio(own.GaugeFill, nav.player.CurrentHealth, nav.player.MaximumHealth)
+                && Ratio(enemy.GaugeFill, nav.opponent.CurrentHealth, nav.opponent.MaximumHealth)
+                && Ratio(ce.GaugeFill, energy.CurrentEnergy, energy.MaximumEnergy)
+                && TextValue(own.GaugeValue, nav.player.CurrentHealth, nav.player.MaximumHealth)
+                && TextValue(ce.GaugeValue, energy.CurrentEnergy, energy.MaximumEnergy));
+            CheckThat("Low health color is applied",
+                own.GaugeFill.GetComponent<UnityEngine.UI.Image>().color == CombatVitalsStyle.LowHealth);
+        }
+
         private void Fresh(CombatCharacter character)
         {
             var nav = Nav();
@@ -1152,6 +1193,7 @@ namespace JujutsuDuel.Diagnostics
                     CheckThat(character + " direct practice selects stationary target",
                         options != null && options.Mode == PracticeOpponentMode.Stationary && options.Opponent.IsPassive);
                     Fresh(character);
+                    CheckVitals();
                     Nav().controls.TrySetPaused(true);
                     Nav().pauseReturnButton.onClick.Invoke();
                     yield return WaitScene(LocalDuelMenu.SelectionScene);

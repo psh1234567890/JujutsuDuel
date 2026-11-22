@@ -10,6 +10,16 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private TMPro.TMP_Text valueLabel;
         [SerializeField] private TMPro.TMP_Text statusLabel;
 
+        internal RectTransform GaugeFill => fill;
+        internal TMPro.TMP_Text GaugeValue => valueLabel;
+
+        internal void ConfigureForDuel()
+        {
+            CombatVitalsStyle.Configure((RectTransform)transform, fill, statusLabel, valueLabel,
+                Vector2.zero, new Vector2(24f, 24f), CombatVitalsStyle.Energy);
+            if (energy != null) Refresh();
+        }
+
         private void OnEnable()
         {
             if (energy != null)
