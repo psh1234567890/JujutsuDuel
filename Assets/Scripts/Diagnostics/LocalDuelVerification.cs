@@ -30,7 +30,7 @@ namespace JujutsuDuel.Diagnostics
         private Keyboard keyboard => devices.TestKeyboard;
         private Mouse mouse => devices.TestMouse;
         private string output;
-        private bool quit, completed, checkSukunaMotion, checkMahoraga, simpleDomainOnly;
+        private bool quit, completed, checkSukunaMotion, checkMahoraga, simpleDomainOnly, skipScreenshots;
         private int errors, firstFrame;
         private float deadline;
 
@@ -71,6 +71,8 @@ namespace JujutsuDuel.Diagnostics
             var runner = host.AddComponent<LocalDuelVerification>();
             runner.output = Path.GetFullPath(path);
             runner.quit = quitWhenDone;
+            // Capture remains enabled by default for visual QA; opt out only for unattended functional QA.
+            runner.skipScreenshots = Array.IndexOf(Environment.GetCommandLineArgs(), "--local-duel-no-screenshots") >= 0;
             if (quitWhenDone) Application.runInBackground = true;
             runner.checkSukunaMotion = checkSukunaMotion;
             runner.checkMahoraga = checkMahoraga;
@@ -139,8 +141,16 @@ namespace JujutsuDuel.Diagnostics
         {
             var nav = Nav();
             CheckThat(character + " actual input loadout", nav.player.GetComponent<PlayerInputReader>().Character == character);
-            CheckThat("Fresh HP and energy", nav.player.CurrentHealth == 100 && nav.opponent.CurrentHealth == 100
-                && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 1000);
+            bool gojo = character == CombatCharacter.Gojo;
+            int playerHp = gojo ? 1000 : 2000, opponentHp = gojo ? 2000 : 1000;
+            int playerCe = gojo ? 1000 : 4000, opponentCe = gojo ? 4000 : 1000;
+            var pEnergy = nav.player.GetComponent<CursedEnergy>();
+            var oEnergy = nav.opponent.GetComponent<CursedEnergy>();
+            CheckThat("Fresh HP and energy", nav.player.CurrentHealth == playerHp && nav.player.MaximumHealth == playerHp
+                && nav.opponent.CurrentHealth == opponentHp && nav.opponent.MaximumHealth == opponentHp
+                && pEnergy.CurrentEnergy == playerCe && pEnergy.MaximumEnergy == playerCe
+                && oEnergy.CurrentEnergy == opponentCe && oEnergy.MaximumEnergy == opponentCe,
+                $"HP {nav.player.CurrentHealth}/{nav.opponent.CurrentHealth}; CE {pEnergy.CurrentEnergy}/{oEnergy.CurrentEnergy}");
             CheckThat("Fresh result and pause", nav.duel.Outcome == DuelOutcome.Fighting && !nav.controls.IsPaused
                 && Mathf.Approximately(Time.timeScale, 1f) && !AudioListener.pause);
             CheckThat("No old spell or area survived", FindObjectsByType<SpellOrb>().Length == 0 && FindObjectsByType<RemoteMurasaki>().Length == 0);
@@ -163,10 +173,16 @@ namespace JujutsuDuel.Diagnostics
             Place(nav.opponent.transform, new Vector3(0f, 0f, -2f + distance), Vector3.back);
             return Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
         }
+        private void CaptureSnapshot(string name)
+        {
+            if (!skipScreenshots)
+                ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(output), name + ".png"));
+        }
+
         private IEnumerator Snapshot(string name)
         {
             yield return null; yield return null;
-            ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(output), name + ".png"));
+            CaptureSnapshot(name);
             yield return null; yield return null;
         }
 
@@ -229,7 +245,7 @@ namespace JujutsuDuel.Diagnostics
                 punch.IsEmpowered && combo.CurrentClip.name == "Sukuna_HeavyHook" && motion.VisibleHook);
             Input(position: aim);
             yield return new WaitUntil(() => !punch.IsAttacking || punch.AttackElapsed >= punch.WindupDuration - 0.07f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(output), "sukuna-hook.png"));
+            CaptureSnapshot("sukuna-hook");
             yield return new WaitUntil(() => !punch.IsAttacking || punch.HasResolvedImpact);
             CheckThat("Hook hit follows its clip contact and spends one heavy cost",
                 Mathf.Abs(hookImpact - combo.hookContact * combo.empoweredHook.length) < 0.12f
@@ -910,8 +926,11 @@ namespace JujutsuDuel.Diagnostics
             yield return Snapshot("gojo-duel");
             yield return KeyPress(Key.Q); yield return KeyPress(Key.E);
             var hands = Hands();
-            CheckThat("Gojo Q and E create both held ingredients", hands.ao.State == SpellState.Holding
-                && hands.aka.State == SpellState.Holding && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 950);
+            float ingredientsDeadline = Time.realtimeSinceStartup + 15f;
+            yield return new WaitUntil(() => (hands.ao.ReadyToRelease && hands.aka.ReadyToRelease)
+                || Time.realtimeSinceStartup >= ingredientsDeadline);
+            CheckThat("Gojo Q and E create both held ingredients after chanting", hands.ao.ReadyToRelease
+                && hands.aka.ReadyToRelease && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 985);
             yield return KeyPress(Key.F);
             CheckThat("Gojo F combines Purple", hands.murasaki.State == SpellState.Holding);
             CheckThat("Held fusion staged for restart", hands.murasaki.State == SpellState.Holding
@@ -920,10 +939,10 @@ namespace JujutsuDuel.Diagnostics
             yield return KeyPress(Key.C);
             yield return new WaitForSeconds(2.25f);
             CheckThat("Gojo C keeps Infinity active without upkeep",
-                gojoInfinity.IsActive && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 940);
+                gojoInfinity.IsActive && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 983);
             yield return KeyPress(Key.C);
             CheckThat("Gojo C turns Infinity off without spending",
-                !gojoInfinity.IsActive && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 940);
+                !gojoInfinity.IsActive && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 983);
             nav.controls.TrySetPaused(true);
             int energyBefore = nav.player.GetComponent<CursedEnergy>().CurrentEnergy;
             yield return KeyPress(Key.E);
@@ -934,8 +953,12 @@ namespace JujutsuDuel.Diagnostics
             yield return WaitReplacement(previous);
             QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
             nav = Nav(); Input(position: StageAim(10f)); yield return null; yield return null;
-            yield return KeyPress(Key.Q); yield return KeyPress(Key.Q); yield return KeyPress(Key.E);
+            yield return KeyPress(Key.Q);
             hands = Hands();
+            float aoDeadline = Time.realtimeSinceStartup + 8f;
+            yield return new WaitUntil(() => hands.ao.ReadyToRelease || Time.realtimeSinceStartup >= aoDeadline);
+            CheckThat("Ao finishes its chant before launch", hands.ao.ReadyToRelease);
+            yield return KeyPress(Key.Q); yield return KeyPress(Key.E);
             CheckThat("Held Aka and active Ao staged for restart", hands.aka.State == SpellState.Holding
                 && (hands.ao.State == SpellState.Flying || hands.ao.State == SpellState.Persistent)
                 && FindObjectsByType<SpellOrb>().Length == 2,
@@ -945,22 +968,27 @@ namespace JujutsuDuel.Diagnostics
             QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
             nav = Nav();
             var combo = nav.player.GetComponent<GojoTwoHitCombo>();
-            combo.RequestPunch(); combo.RequestPunch();
-            CheckThat("Buffered two-hit chain staged", combo.FollowupBuffered);
+            var punch = nav.player.GetComponent<PunchAttack>();
+            CheckThat("First attack staged for restart", combo.RequestPunch());
+            float bufferDeadline = Time.realtimeSinceStartup + 3f;
+            yield return new WaitUntil(() => !punch.IsAttacking
+                || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= .27f
+                || Time.realtimeSinceStartup >= bufferDeadline);
+            CheckThat("Buffered six-hit followup staged", punch.IsAttacking && combo.RequestPunch() && combo.FollowupBuffered);
             nav.controls.TrySetPaused(true); previous = nav.player;
             nav.controls.RestartButton.onClick.Invoke(); yield return WaitReplacement(previous);
             QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
-            nav = Nav(); nav.opponent.ApplyDamage(1000); yield return null; yield return null;
+            nav = Nav(); nav.opponent.ApplyDamage(nav.opponent.MaximumHealth); yield return null; yield return null;
             CheckThat("Victory latches and blocks combat", nav.duel.Outcome == DuelOutcome.Victory
                 && !nav.player.GetComponent<PlayerInputReader>().enabled && nav.player.IsDamageStopped);
             yield return Snapshot("gojo-victory");
             previous = nav.player; nav.rematchButton.onClick.Invoke(); yield return WaitReplacement(previous);
             QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
-            nav = Nav(); nav.player.ApplyDamage(1000); yield return null; yield return null;
+            nav = Nav(); nav.player.ApplyDamage(nav.player.MaximumHealth); yield return null; yield return null;
             CheckThat("Defeat latches", nav.duel.Outcome == DuelOutcome.Defeat);
             previous = nav.player; yield return KeyPress(Key.R); yield return WaitReplacement(previous);
             QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
-            nav = Nav(); nav.player.ApplyDamage(1000); nav.opponent.ApplyDamage(1000); yield return null; yield return null;
+            nav = Nav(); nav.player.ApplyDamage(nav.player.MaximumHealth); nav.opponent.ApplyDamage(nav.opponent.MaximumHealth); yield return null; yield return null;
             CheckThat("Same-frame double KO draws", nav.duel.Outcome == DuelOutcome.Draw);
             nav.resultReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);
             CheckThat("Result return clears combat and time", FindAnyObjectByType<Health>() == null
@@ -970,7 +998,7 @@ namespace JujutsuDuel.Diagnostics
             yield return ClickButton(menu.sukunaButton, new[] { Key.Q });
             yield return WaitScene(LocalDuelMenu.SukunaScene);
             nav = Nav(); QuietOpponent();
-            CheckThat("Sukuna selection input does not leak", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 1000
+            CheckThat("Sukuna selection input does not leak", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 4000
                 && !nav.player.GetComponent<DismantleAttack>().HasActiveShots && !nav.player.GetComponent<PunchAttack>().IsAttacking);
             Input(); yield return null; yield return null; yield return null; Fresh(CombatCharacter.Sukuna);
             if (checkSukunaMotion) yield return VerifyReactions(nav.player);
@@ -981,19 +1009,23 @@ namespace JujutsuDuel.Diagnostics
             // Keep the explicit target position while injecting keyboard state.
             var aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
             Input(new[] { Key.Q }, position: aim); yield return null; yield return null;
-            CheckThat("Sukuna Q spends 15 CE", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 985);
+            CheckThat("Sukuna Q spends 15 CE", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 3985);
             var shots = FindObjectsByType<SpellOrb>();
             CheckThat("Dismantle has no globally visible or audible flight components", shots.Length > 0
                 && shots.All(s => s.GetComponentsInChildren<Renderer>(true).Length == 0
                 && s.GetComponentsInChildren<Light>(true).Length == 0 && s.GetComponentsInChildren<AudioSource>(true).Length == 0));
             Input(position: aim); yield return new WaitForSecondsRealtime(0.35f);
-            CheckThat("Dismantle deals existing 30 damage", nav.opponent.CurrentHealth == 70, nav.opponent.CurrentHealth);
-            Input(position: StageAim(1.35f)); yield return null; yield return null;
+            CheckThat("Dismantle deals existing 30 damage", nav.opponent.CurrentHealth == 970, nav.opponent.CurrentHealth);
+            // A 1.20 m centre distance leaves a 0.30 m gap between the two 0.45 m bodies.
+            Input(position: StageAim(1.20f)); yield return null; yield return null;
             aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
             Input(new[] { Key.E }, position: aim); yield return null; yield return null;
-            Input(position: aim); yield return new WaitForSecondsRealtime(0.3f);
-            CheckThat("Cleave deals 55 damage for 25 CE", nav.opponent.CurrentHealth == 15
-                && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 960, nav.opponent.CurrentHealth);
+            Input(position: aim);
+            float cleaveDeadline = Time.realtimeSinceStartup + .75f;
+            yield return new WaitUntil(() => nav.opponent.CurrentHealth < 970 || Time.realtimeSinceStartup >= cleaveDeadline);
+            CheckThat("Cleave deals 80 damage for 25 CE", nav.opponent.CurrentHealth == 890
+                && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 3960,
+                $"HP {nav.opponent.CurrentHealth}; CE {nav.player.GetComponent<CursedEnergy>().CurrentEnergy}");
             var cleaveEffects = nav.opponent.GetComponentsInChildren<CleaveHitVisual>();
             var contactSlashes = cleaveEffects.Length == 1
                 ? cleaveEffects[0].GetComponentsInChildren<LineRenderer>() : Array.Empty<LineRenderer>();
@@ -1002,10 +1034,11 @@ namespace JujutsuDuel.Diagnostics
                 && contactSlashes.All(line => line.positionCount == 2
                     && line.sharedMaterial != null && line.sharedMaterial.color == DuelAimVisuals.SukunaSlashColor),
                 cleaveEffects.Length + " effects / " + contactSlashes.Length + " red lines");
-            ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(output), "sukuna-cleave-triple.png"));
+            CaptureSnapshot("sukuna-cleave-triple");
             yield return new WaitForSecondsRealtime(0.4f);
             CheckThat("Cleave contact slashes expire after impact",
                 nav.opponent.GetComponentsInChildren<CleaveHitVisual>().Length == 0);
+            yield return new WaitUntil(() => !nav.player.GetComponent<CleaveAttack>().IsAttacking);
             yield return KeyPress(Key.C);
             var amplification = nav.player.GetComponent<DomainAmplification>();
             CheckThat("Sukuna C activates amplification", amplification.IsActive);
@@ -1036,6 +1069,25 @@ namespace JujutsuDuel.Diagnostics
                 && nav.player.GetComponent<InfinityDefense>().isActiveAndEnabled);
             if (checkSukunaMotion) yield return VerifyReactions(nav.opponent);
             nav.controls.TrySetPaused(true); nav.pauseReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);
+            if (!checkSukunaMotion && !checkMahoraga)
+            {
+                foreach (var character in new[] { CombatCharacter.Gojo, CombatCharacter.Sukuna })
+                {
+                    string buttonName = character == CombatCharacter.Gojo ? "고죠 자유 연습" : "스쿠나 자유 연습";
+                    var button = GameObject.Find(buttonName)?.GetComponent<UnityEngine.UI.Button>();
+                    CheckThat(character + " direct practice button exists", button != null);
+                    if (button == null) continue;
+                    button.onClick.Invoke();
+                    yield return WaitScene(character == CombatCharacter.Gojo ? LocalDuelMenu.GojoScene : LocalDuelMenu.SukunaScene);
+                    var options = FindAnyObjectByType<PracticeOpponentOptions>();
+                    CheckThat(character + " direct practice selects stationary target",
+                        options != null && options.Mode == PracticeOpponentMode.Stationary && options.Opponent.IsPassive);
+                    Fresh(character);
+                    Nav().controls.TrySetPaused(true);
+                    Nav().pauseReturnButton.onClick.Invoke();
+                    yield return WaitScene(LocalDuelMenu.SelectionScene);
+                }
+            }
             if (checkSukunaMotion)
             {
                 FindAnyObjectByType<LocalDuelMenu>().sukunaButton.onClick.Invoke();
