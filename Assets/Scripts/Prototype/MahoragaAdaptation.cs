@@ -83,6 +83,17 @@ namespace JujutsuDuel.Prototype
             return turned;
         }
 
+        internal bool TryLatestProgress(out int stage, out int limit, out float remaining)
+        {
+            stage = limit = 0;
+            remaining = 0f;
+            if (!analysis.TryGetValue(latest, out var entry)) return false;
+            stage = entry.Stage;
+            limit = StageLimit(latest);
+            remaining = stage >= limit ? 0f : Mathf.Max(0f, entry.CompleteAt - elapsed);
+            return true;
+        }
+
         internal string Status(bool paused)
         {
             if (paused) return "적응 일시 정지";

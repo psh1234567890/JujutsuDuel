@@ -34,7 +34,7 @@ namespace JujutsuDuel.Prototype
 
             MoveHudLabel("Match Name", -22f);
             MoveHudLabel("Domain Status", -123f);
-            MoveHudLabel("Black Flash Banner", -146f);
+            MoveHudLabel("Black Flash Banner", -256f);
         }
 
         private void MoveHudLabel(string name, float y)

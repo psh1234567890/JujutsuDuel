@@ -5,7 +5,7 @@ namespace JujutsuDuel.Prototype
     [DisallowMultipleComponent]
     internal sealed class DuelTechniqueRecovery : MonoBehaviour
     {
-        private const float BurnoutSeconds = 40f;
+        internal const float BurnoutSeconds = 40f;
         private const int RepairLimit = 3;
         private const int HealingPerSecond = 30;
         internal const int GojoMaximumHealth = 1000;

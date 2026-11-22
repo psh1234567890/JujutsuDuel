@@ -140,6 +140,84 @@ namespace JujutsuDuel.Diagnostics
         private static string SpellLabel(string name) => FindObjectsByType<TMP_Text>()
             .FirstOrDefault(t => t.name == name)?.text ?? "";
 
+        private IEnumerator VerifySpecialHud()
+        {
+            FindAnyObjectByType<LocalDuelMenu>().gojoButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.GojoScene);
+            QuietOpponent(); Input(); yield return null; yield return null; yield return null;
+            var nav = Nav();
+            StageAim(5f);
+            var own = nav.GetComponent<DuelDomain>();
+            var enemy = nav.opponent.GetComponent<DuelDomain>();
+            CheckThat("Domain HUD ready cost matches game", SpellLabel("Domain Status").Contains("50"));
+            bool ownStarted = false, enemyStarted = false;
+            if (own.CastSeconds >= enemy.CastSeconds)
+            {
+                ownStarted = own.TryExpand();
+                yield return new WaitForSeconds(Mathf.Max(0f, own.CastSeconds - enemy.CastSeconds));
+                enemyStarted = enemy.TryExpand();
+            }
+            else
+            {
+                enemyStarted = enemy.TryExpand();
+                yield return new WaitForSeconds(Mathf.Max(0f, enemy.CastSeconds - own.CastSeconds));
+                ownStarted = own.TryExpand();
+            }
+            yield return null; yield return null;
+            CheckThat("Domain HUD casting progress is visible", ownStarted && enemyStarted
+                && SpellLabel("Domain Detail HUD Row 0").Contains("s"));
+            float deadline = Time.realtimeSinceStartup + Mathf.Max(own.CastSeconds, enemy.CastSeconds) + 3f;
+            yield return new WaitUntil(() => own.IsActive && enemy.IsActive || Time.realtimeSinceStartup >= deadline);
+            yield return null; yield return null;
+            bool clash = own.TryClashValues(out int barrier, out int damage);
+            CheckThat("Domain HUD displays live clash and both numeric thresholds",
+                clash && SpellLabel("Domain Detail HUD Row 1").Contains("/240")
+                && SpellLabel("Domain Detail HUD Row 2").Contains("/200"),
+                $"active {own.IsActive}/{enemy.IsActive}; barrier {barrier}; damage {damage}");
+            var before = own.ActiveRemaining;
+            yield return new WaitForSeconds(.2f);
+            CheckThat("Domain timer decreases only with simulation", own.IsActive && own.ActiveRemaining < before);
+            nav.controls.TrySetPaused(true);
+            var paused = SpellLabel("Domain Detail HUD Row 0");
+            yield return new WaitForSecondsRealtime(.25f);
+            CheckThat("Domain HUD clock freezes during pause", paused == SpellLabel("Domain Detail HUD Row 0"));
+            nav.pauseReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);
+
+            FindAnyObjectByType<LocalDuelMenu>().sukunaButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.SukunaScene);
+            QuietOpponent(); Input(); yield return null; yield return null; yield return null;
+            nav = Nav(); StageAim(5f);
+            var summon = nav.player.GetComponent<MahoragaSummon>();
+            yield return KeyPress(Key.N);
+            CheckThat("Borrowed wheel HUD displays zero additional summon cost",
+                GameObject.Find("Mahoraga HUD").transform.Find("Status").GetComponent<TMP_Text>().text.Contains("0") &&
+                SpellLabel("Mahoraga Detail HUD Row 0").Contains("적응 대기"));
+            summon.ObserveBorrowedAttack(AttackContext.Create(nav.opponent.transform, AttackKind.Ao, 1, Vector3.back));
+            yield return null; yield return null;
+            CheckThat("Wheel HUD displays observed phenomenon and next stage clock",
+                SpellLabel("Mahoraga Detail HUD Row 0").Contains("0/3")
+                && SpellLabel("Mahoraga Detail HUD Row 1").Contains("s"));
+            yield return KeyPress(Key.C);
+            string frozen = SpellLabel("Mahoraga Detail HUD Row 1");
+            yield return new WaitForSecondsRealtime(.25f);
+            CheckThat("Wheel HUD reflects adaptation pause and freezes its timer",
+                frozen.Contains("일시 정지") && frozen == SpellLabel("Mahoraga Detail HUD Row 1"));
+            yield return KeyPress(Key.C);
+            yield return KeyPress(Key.F);
+            CheckThat("Summon HUD shows HP and inherited adaptation",
+                summon.Active != null && SpellLabel("Mahoraga Detail HUD Row 0").Contains("/400")
+                && SpellLabel("Mahoraga Detail HUD Row 1").Contains("0/3"));
+            if (summon.Active != null)
+            {
+                summon.Active.Adaptation.Tick(MahoragaAdaptation.StageSeconds);
+                yield return null; yield return null;
+                CheckThat("Summon HUD advances to actual adaptation stage",
+                    SpellLabel("Mahoraga Detail HUD Row 1").Contains("1/3"));
+            }
+            nav.controls.TrySetPaused(true);
+            nav.pauseReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);
+        }
+
         private void CheckSpellLayout(CombatCharacter character)
         {
             Canvas.ForceUpdateCanvases();
@@ -1250,6 +1328,7 @@ namespace JujutsuDuel.Diagnostics
                     yield return WaitScene(LocalDuelMenu.SelectionScene);
                 }
             }
+            if (!checkSukunaMotion && !checkMahoraga) yield return VerifySpecialHud();
             if (checkSukunaMotion)
             {
                 FindAnyObjectByType<LocalDuelMenu>().sukunaButton.onClick.Invoke();

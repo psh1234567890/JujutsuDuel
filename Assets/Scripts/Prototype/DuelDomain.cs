@@ -80,6 +80,27 @@ namespace JujutsuDuel.Prototype
         private int displayedBoundary;
         private bool displayedClash;
         private int displayedBarrier, displayedDamage;
+        private CombatStatusPanel statusPanel;
+        internal float ActiveRemaining => IsActive ? Mathf.Max(0f, endsAt - Time.time) : 0f;
+        internal float ActiveDuration => HasClosedBarrier ? voidDuration : shrineDuration;
+        internal float CastRemaining => IsCasting ? Mathf.Max(0f, completesAt - Time.time) : 0f;
+        internal const float BarrierCapacity = BarrierMaximum;
+        internal const int ShrineDamageLimit = ShrineCollapseDamage;
+
+        internal bool TryClashValues(out int barrier, out int damage)
+        {
+            barrier = damage = 0;
+            if (!IsActive) return false;
+            foreach (var other in activeDomains)
+            {
+                if (!IsOpposing(other) || HasClosedBarrier == other.HasClosedBarrier
+                    || !AreasOverlap(castCenter, Radius, other.castCenter, other.Radius)) continue;
+                barrier = HasClosedBarrier ? ClashProgress : other.ClashProgress;
+                damage = HasClosedBarrier ? other.ClashProgress : ClashProgress;
+                return true;
+            }
+            return false;
+        }
         internal int ClashProgress => HasClosedBarrier ? Mathf.Max(0, Mathf.CeilToInt(barrierHealth)) : clashDamage;
         internal static string ClashLabel(int barrier, int damage) =>
             $"고죠 결계 {barrier}/{BarrierMaximum:0}  ·  스쿠나 피해 {damage}/{ShrineCollapseDamage}";
@@ -128,6 +149,9 @@ namespace JujutsuDuel.Prototype
 
         private void Start()
         {
+            if (status != null && navigation != null && navigation.player == caster)
+                statusPanel = new CombatStatusPanel(status, "Domain Detail HUD",
+                    new Vector2(.5f, 1f), new Vector2(0f, -114f), 320f);
             if (navigation == null || navigation.player != caster
                 || !localTarget.TryGetComponent(out PracticeOpponent opponent)) return;
 
@@ -533,6 +557,55 @@ namespace JujutsuDuel.Prototype
             lockedTargets.UnionWith(nextLocks);
         }
 
+        private void LateUpdate()
+        {
+            if (statusPanel == null) return;
+            DuelDomain shown = this;
+            if (!IsActive && !IsCasting && localTarget != null
+                && localTarget.TryGetComponent(out DuelDomain enemy) && (enemy.IsActive || enemy.IsCasting))
+                shown = enemy;
+            string prefix = shown == this ? "" : "상대 ";
+            Color accent = CombatVitalsStyle.CharacterColor(shown.HasClosedBarrier);
+            if (shown.IsCasting)
+            {
+                statusPanel.Title(prefix + shown.DomainName + " / 전개 중", accent, 1);
+                statusPanel.Row(0, $"전개 {shown.CastRemaining:0.0}s", shown.CastProgress, accent);
+            }
+            else if (shown.IsActive)
+            {
+                bool clash = shown.TryClashValues(out int barrier, out int damage);
+                statusPanel.Title(prefix + shown.DomainName + (clash ? " / 영역 충돌" : " / 활성"), accent, clash ? 3 : 2);
+                statusPanel.Row(0, $"유지 {shown.ActiveRemaining:0.0}s / {shown.ActiveDuration:0}s",
+                    shown.ActiveRemaining / Mathf.Max(.01f, shown.ActiveDuration), accent);
+                if (clash)
+                {
+                    statusPanel.Row(1, $"고죠 결계 {barrier}/{BarrierMaximum:0}", barrier / BarrierMaximum, CombatVitalsStyle.CharacterColor(true));
+                    statusPanel.Row(2, $"스쿠나 누적 피해 {damage}/{ShrineCollapseDamage}",
+                        (float)damage / ShrineCollapseDamage, CombatVitalsStyle.CharacterColor(false));
+                }
+                else
+                {
+                    string detail = shown.HasClosedBarrier ? $"영역 반경 {shown.Radius:0}m"
+                        : ShrineBoundaryLabel(BoundaryOffset(shown.castCenter, shown.Radius, caster.transform.position + Vector3.up));
+                    statusPanel.Row(1, detail, -1f, Color.white);
+                }
+            }
+            else if (recovery != null && recovery.IsBurnedOut)
+            {
+                statusPanel.Title("술식 소진", CombatVitalsStyle.LowHealth, 2);
+                statusPanel.Row(0, $"회복 대기 {BurnoutSeconds}s", recovery.BurnoutRemaining / DuelTechniqueRecovery.BurnoutSeconds, CombatVitalsStyle.LowHealth);
+                statusPanel.Row(1, recovery.DomainLocked ? "영역전개 불가" : "B 술식 회복", -1f, Color.white);
+            }
+            else
+            {
+                bool locked = recovery != null && recovery.DomainLocked;
+                bool enough = energy != null && energy.CurrentEnergy >= energyCost;
+                statusPanel.Title(locked ? "영역전개 불가" : $"G  {DomainName} / 주력 {energyCost}",
+                    locked || !enough ? CombatVitalsStyle.LowHealth : accent, enough || locked ? 0 : 1);
+                if (!enough && !locked) statusPanel.Row(0, "주력 부족", -1f, Color.white);
+            }
+        }
+
         private void RefreshActiveStatus()
         {
             if (status == null) return;
@@ -563,7 +636,7 @@ namespace JujutsuDuel.Prototype
 
         private void SetStatus(string value)
         {
-            if (status != null) status.text = value;
+            if (status != null && statusPanel == null && status.text != value) status.text = value;
         }
 
         private void RefreshIdleStatus()
@@ -600,6 +673,103 @@ namespace JujutsuDuel.Prototype
         private void OnDestroy()
         {
             if (caster != null) caster.Damaged -= CountClashDamage;
+        }
+    }
+
+    internal sealed class CombatStatusPanel
+    {
+        private readonly RectTransform root;
+        private readonly TMP_Text heading;
+        private readonly TMP_Text[] labels = new TMP_Text[3];
+        private readonly RectTransform[] tracks = new RectTransform[3], fills = new RectTransform[3];
+        private readonly UnityEngine.UI.Image[] fillImages = new UnityEngine.UI.Image[3];
+        private readonly float width;
+
+        internal CombatStatusPanel(TMP_Text source, string name, Vector2 anchor, Vector2 position, float width, RectTransform existing = null)
+        {
+            this.width = width;
+            Transform parent = source.transform.parent;
+            int sibling = source.transform.GetSiblingIndex();
+            root = existing != null ? existing : Rect(name, parent, anchor, position, new Vector2(width, 34f));
+            if (existing == null) root.SetSiblingIndex(sibling);
+            var panel = root.GetComponent<UnityEngine.UI.Image>() ?? root.gameObject.AddComponent<UnityEngine.UI.Image>();
+            panel.color = CombatVitalsStyle.Panel;
+            panel.raycastTarget = false;
+            heading = source;
+            heading.transform.SetParent(root, false);
+            Place(heading.rectTransform, new Vector2(8f, -4f), new Vector2(width - 16f, 24f));
+            Style(heading, 16f);
+            for (int i = 0; i < labels.Length; i++)
+            {
+                labels[i] = UnityEngine.Object.Instantiate(source, root);
+                labels[i].name = name + " Row " + i;
+                Place(labels[i].rectTransform, new Vector2(8f, -30f - 34f * i), new Vector2(width - 16f, 22f));
+                Style(labels[i], 14f);
+                tracks[i] = Rect(name + " Track " + i, root, Vector2.up,
+                    new Vector2(8f, -53f - 34f * i), new Vector2(width - 16f, 6f));
+                var trackImage = tracks[i].gameObject.AddComponent<UnityEngine.UI.Image>();
+                trackImage.color = CombatVitalsStyle.Track;
+                trackImage.raycastTarget = false;
+                fills[i] = Rect(name + " Fill " + i, tracks[i], Vector2.zero, Vector2.zero, Vector2.zero);
+                fills[i].anchorMin = Vector2.zero;
+                fills[i].anchorMax = Vector2.one;
+                fills[i].offsetMin = fills[i].offsetMax = Vector2.zero;
+                fillImages[i] = fills[i].gameObject.AddComponent<UnityEngine.UI.Image>();
+                fillImages[i].raycastTarget = false;
+            }
+        }
+
+        private static RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size)
+        {
+            var r = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            r.SetParent(parent, false);
+            r.anchorMin = r.anchorMax = r.pivot = anchor;
+            r.anchoredPosition = pos;
+            r.sizeDelta = size;
+            return r;
+        }
+
+        private static void Place(RectTransform r, Vector2 pos, Vector2 size)
+        {
+            r.anchorMin = r.anchorMax = r.pivot = Vector2.up;
+            r.anchoredPosition = pos;
+            r.sizeDelta = size;
+            r.localScale = Vector3.one;
+        }
+
+        private static void Style(TMP_Text label, float fontSize)
+        {
+            label.fontSize = fontSize;
+            label.enableAutoSizing = false;
+            label.alignment = TextAlignmentOptions.Left;
+            label.margin = Vector4.zero;
+            label.raycastTarget = false;
+        }
+
+        internal void Title(string title, Color color, int rows)
+        {
+            if (heading.text != title) heading.text = title;
+            if (heading.color != color) heading.color = color;
+            root.sizeDelta = new Vector2(width, 34f + rows * 34f);
+            for (int i = 0; i < labels.Length; i++)
+                if (i >= rows)
+                {
+                    labels[i].gameObject.SetActive(false);
+                    tracks[i].gameObject.SetActive(false);
+                }
+        }
+
+        internal void Row(int i, string text, float ratio, Color color)
+        {
+            var label = labels[i];
+            if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
+            if (label.text != text) label.text = text;
+            if (label.color != Color.white) label.color = Color.white;
+            bool meter = ratio >= 0f;
+            if (tracks[i].gameObject.activeSelf != meter) tracks[i].gameObject.SetActive(meter);
+            if (!meter) return;
+            fills[i].anchorMax = new Vector2(Mathf.Clamp01(ratio), 1f);
+            if (fillImages[i].color != color) fillImages[i].color = color;
         }
     }
 }

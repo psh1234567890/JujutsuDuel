@@ -22,6 +22,7 @@ namespace JujutsuDuel.Prototype
         private DuelDomain voidExposure;
         private Func<Health> emergencyRetarget;
         private bool used;
+        private CombatStatusPanel statusPanel;
 
         public MahoragaCombat Active { get; private set; }
         internal string BorrowedStatus => borrowed?.Status(AdaptationPaused) ?? string.Empty;
@@ -180,11 +181,39 @@ namespace JujutsuDuel.Prototype
         private void LateUpdate()
         {
             if (status == null) return;
+            if (statusPanel == null)
+                statusPanel = new CombatStatusPanel(status, "Mahoraga Detail HUD",
+                    Vector2.one, new Vector2(-24f, -140f), 330f,
+                    status.transform.parent.name == "Mahoraga HUD" ? (RectTransform)status.transform.parent : null);
             if (Active != null && Active.isActiveAndEnabled)
-                status.text = $"마허라  {Active.Health.CurrentHealth} / {Active.Health.MaximumHealth}\n{Active.AdaptationStatus}";
+            {
+                var hp = Active.Health;
+                statusPanel.Title("마허라 / 소환 중", CombatVitalsStyle.CharacterColor(false), 3);
+                statusPanel.Row(0, $"HP {hp.CurrentHealth}/{hp.MaximumHealth}",
+                    (float)hp.CurrentHealth / hp.MaximumHealth, CombatVitalsStyle.CharacterColor(false));
+                ShowAdaptation(Active.Adaptation, Active.AdaptationStatus, 1);
+            }
             else if (borrowed != null)
-                status.text = $"법진  {BorrowedStatus}\nF  마허라 소환    주력 0";
-            else status.text = used ? "마허라 소환 종료" : $"F  마허라 소환  /  N  법진    주력 {cost}";
+            {
+                statusPanel.Title("법진 / F 소환 주력 0", CombatVitalsStyle.Energy, 2);
+                ShowAdaptation(borrowed, BorrowedStatus, 0);
+            }
+            else
+            {
+                bool enough = energy != null && energy.CurrentEnergy >= cost;
+                statusPanel.Title(used ? "마허라 소환 종료" : $"F 소환 / N 법진 / 주력 {cost}",
+                    used || !enough ? CombatVitalsStyle.LowHealth : Color.white, 0);
+            }
+        }
+
+        private void ShowAdaptation(MahoragaAdaptation model, string description, int row)
+        {
+            bool observed = model.TryLatestProgress(out int stage, out int limit, out float remaining);
+            statusPanel.Row(row, description, observed ? (float)stage / limit : -1f, CombatVitalsStyle.Energy);
+            string detail = !observed ? "관측 대기" : stage >= limit ? "적응 완료"
+                : AdaptationPaused ? $"일시 정지 / {remaining:0.0}s" : $"다음 단계 {remaining:0.0}s";
+            statusPanel.Row(row + 1, detail, observed && stage < limit
+                ? 1f - remaining / MahoragaAdaptation.StageSeconds : -1f, CombatVitalsStyle.LowHealth);
         }
 
         private void OnDisable()
