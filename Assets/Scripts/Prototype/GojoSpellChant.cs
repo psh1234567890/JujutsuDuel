@@ -54,6 +54,8 @@ namespace JujutsuDuel.Prototype
             return path != null ? Resources.Load<AudioClip>(path) : null;
         }
 
+        internal bool HasQueuedIngredient(HeldSpell spell) => queuedIngredient == spell;
+        internal bool Busy => IsChanting;
         internal bool CanBegin(AttackKind kind) => !IsChanting && !Interrupted && ClipFor(kind) != null;
         internal bool CanRelease(AttackKind kind) => !Interrupted && (preparing != kind || !IsChanting);
 

@@ -42,6 +42,7 @@ namespace JujutsuDuel.Prototype
         private Vector3 queuedAim;
         private bool queuedSpatialAim;
 
+        internal int CreationCost => creationCost;
         public float SelectedRange => selectedRange;
         internal AttackKind Kind => orbPrefab != null ? orbPrefab.Kind : AttackKind.Unknown;
         internal GojoSpellChant Chant { get; set; }

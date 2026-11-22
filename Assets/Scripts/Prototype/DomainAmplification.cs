@@ -20,6 +20,7 @@ namespace JujutsuDuel.Prototype
 
         // An unpaid interval never grants bypass, even before this frame's Update.
         public bool IsActive => active && CanAct() && Time.timeAsDouble < paidUntil;
+        internal int ActivationCost => Mathf.Max(1, costPerTick);
         public bool RestrictsTechniques => active && CanAct();
 
         private void Awake()

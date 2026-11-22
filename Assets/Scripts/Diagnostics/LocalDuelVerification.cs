@@ -137,6 +137,27 @@ namespace JujutsuDuel.Diagnostics
         private static LocalDuelNavigation Nav() { return FindAnyObjectByType<LocalDuelNavigation>(); }
         private static GojoSpellHands Hands() { return FindAnyObjectByType<GojoSpellHands>(); }
         private void QuietOpponent() { Nav().opponent.GetComponent<PracticeOpponent>().SetPassive(true); }
+        private static string SpellLabel(string name) => FindObjectsByType<TMP_Text>()
+            .FirstOrDefault(t => t.name == name)?.text ?? "";
+
+        private void CheckSpellLayout(CombatCharacter character)
+        {
+            Canvas.ForceUpdateCanvases();
+            string[] names = character == CombatCharacter.Gojo
+                ? new[] { "Ao State", "Aka State", "Purple State", "Defense State", "Punch Hint" }
+                : new[] { "Ao State", "Aka State", "Purple State", "Punch Hint" };
+            var labels = FindObjectsByType<TMP_Text>().Where(t => names.Contains(t.name)).ToArray();
+            CheckThat(character + " status rows fit screen and allocated text bounds",
+                labels.Length == names.Length && labels.All(t =>
+                {
+                    var rect = ScreenRect(t.rectTransform);
+                    var size = t.rectTransform.rect.size;
+                    return rect.xMin >= -1f && rect.yMin >= -1f && rect.xMax <= Screen.width + 1f
+                        && rect.yMax <= Screen.height + 1f
+                        && t.GetPreferredValues(t.text, size.x, 0f).y <= size.y + 2f;
+                }));
+        }
+
         private void CheckVitals()
         {
             var nav = Nav();
@@ -1034,15 +1055,28 @@ namespace JujutsuDuel.Diagnostics
             ai.SetPassive(true);
             Input(position: StageAim(5f)); yield return null; yield return null;
             yield return Snapshot("gojo-duel");
-            yield return KeyPress(Key.Q); yield return KeyPress(Key.E);
+            CheckThat("Gojo HUD uses actual ingredient costs", SpellLabel("Ao State").Contains("5")
+                && SpellLabel("Aka State").Contains("10"));
+            CheckSpellLayout(CombatCharacter.Gojo);
+            yield return KeyPress(Key.Q);
+            CheckThat("Ao HUD reports chanting, not launch-ready", SpellLabel("Ao State").Contains("영창 중"));
+            yield return KeyPress(Key.E);
             var hands = Hands();
             float ingredientsDeadline = Time.realtimeSinceStartup + 15f;
             yield return new WaitUntil(() => (hands.ao.ReadyToRelease && hands.aka.ReadyToRelease)
                 || Time.realtimeSinceStartup >= ingredientsDeadline);
             CheckThat("Gojo Q and E create both held ingredients after chanting", hands.ao.ReadyToRelease
                 && hands.aka.ReadyToRelease && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 985);
+            yield return null; yield return null;
+            CheckThat("Gojo HUD reports both release-ready and fusion-ready",
+                SpellLabel("Ao State").Contains("발사 가능")
+                && SpellLabel("Aka State").Contains("발사 가능")
+                && SpellLabel("Purple State").Contains("합성 가능"));
             yield return KeyPress(Key.F);
             CheckThat("Gojo F combines Purple", hands.murasaki.State == SpellState.Holding);
+            CheckThat("Fusion HUD reports chanting and prevents ingredient creation guidance",
+                SpellLabel("Purple State").Contains("영창 중")
+                && SpellLabel("Ao State").Contains("사용 중"));
             CheckThat("Held fusion staged for restart", hands.murasaki.State == SpellState.Holding
                 && FindObjectsByType<SpellOrb>().Length == 1);
             var gojoInfinity = nav.player.GetComponent<InfinityDefense>();
@@ -1053,10 +1087,13 @@ namespace JujutsuDuel.Diagnostics
             yield return KeyPress(Key.C);
             CheckThat("Gojo C turns Infinity off without spending",
                 !gojoInfinity.IsActive && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 983);
+            CheckThat("Infinity HUD displays actual remaining cooldown", gojoInfinity.CooldownRemaining > 0f
+                && SpellLabel("Defense State").Contains("대기"));
             nav.controls.TrySetPaused(true);
             int energyBefore = nav.player.GetComponent<CursedEnergy>().CurrentEnergy;
             yield return KeyPress(Key.E);
             CheckThat("Pause blocks spell input", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == energyBefore);
+            CheckThat("Paused HUD reports pause", SpellLabel("Ao State").Contains("일시정지"));
             yield return Snapshot("gojo-pause");
             var previous = nav.player;
             nav.controls.RestartButton.onClick.Invoke();
@@ -1112,6 +1149,9 @@ namespace JujutsuDuel.Diagnostics
                 && !nav.player.GetComponent<DismantleAttack>().HasActiveShots && !nav.player.GetComponent<PunchAttack>().IsAttacking);
             Input(); yield return null; yield return null; yield return null; Fresh(CombatCharacter.Sukuna);
             if (checkSukunaMotion) yield return VerifyReactions(nav.player);
+            CheckThat("Sukuna HUD displays actual 15 and 25 CE costs",
+                SpellLabel("Ao State").Contains("15") && SpellLabel("Aka State").Contains("25"));
+            CheckSpellLayout(CombatCharacter.Sukuna);
             CheckThat("Sukuna HUD has no Gojo technique instructions", FindObjectsByType<TMP_Text>()
                 .Where(t => t.name == "Ao State" || t.name == "Aka State" || t.name == "Purple State")
                 .All(t => !t.text.Contains("AO ") && !t.text.Contains("AKA ") && !t.text.Contains("PURPLE")));
@@ -1120,6 +1160,7 @@ namespace JujutsuDuel.Diagnostics
             var aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
             Input(new[] { Key.Q }, position: aim); yield return null; yield return null;
             CheckThat("Sukuna Q spends 15 CE", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 3985);
+            CheckThat("Dismantle HUD displays active cooldown", SpellLabel("Ao State").Contains("대기"));
             var shots = FindObjectsByType<SpellOrb>();
             CheckThat("Dismantle has no globally visible or audible flight components", shots.Length > 0
                 && shots.All(s => s.GetComponentsInChildren<Renderer>(true).Length == 0
@@ -1152,6 +1193,10 @@ namespace JujutsuDuel.Diagnostics
             yield return KeyPress(Key.C);
             var amplification = nav.player.GetComponent<DomainAmplification>();
             CheckThat("Sukuna C activates amplification", amplification.IsActive);
+            CheckThat("Amplification HUD shows why offensive techniques are blocked",
+                SpellLabel("Ao State").Contains("영역전연")
+                && SpellLabel("Aka State").Contains("영역전연")
+                && SpellLabel("Purple State").Contains("작동 중"));
             yield return KeyPress(Key.Q);
             CheckThat("Amplification blocks Dismantle", !nav.player.GetComponent<DismantleAttack>().HasActiveShots);
             yield return KeyPress(Key.C);
@@ -1194,6 +1239,12 @@ namespace JujutsuDuel.Diagnostics
                         options != null && options.Mode == PracticeOpponentMode.Stationary && options.Opponent.IsPassive);
                     Fresh(character);
                     CheckVitals();
+                    var ce = Nav().player.GetComponent<CursedEnergy>();
+                    ce.TrySpend(ce.CurrentEnergy);
+                    yield return null; yield return null;
+                    CheckThat(character + " HUD reports insufficient energy",
+                        SpellLabel("Ao State").Contains("주력 부족")
+                        && SpellLabel("Aka State").Contains("주력 부족"));
                     Nav().controls.TrySetPaused(true);
                     Nav().pauseReturnButton.onClick.Invoke();
                     yield return WaitScene(LocalDuelMenu.SelectionScene);

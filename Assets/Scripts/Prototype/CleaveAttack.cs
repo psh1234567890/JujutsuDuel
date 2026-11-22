@@ -24,6 +24,8 @@ namespace JujutsuDuel.Prototype
         private AttackContext attack;
 
         public bool IsAttacking { get; private set; }
+        internal int EnergyCost => energyCost;
+        internal float CooldownRemaining => Mathf.Max(0f, nextAttackAt - Time.time);
 
         internal float ApproachDistance(Health target)
         {

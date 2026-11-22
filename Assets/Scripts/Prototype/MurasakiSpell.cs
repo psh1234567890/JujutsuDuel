@@ -17,6 +17,8 @@ namespace JujutsuDuel.Prototype
         private bool launchSpatially;
         internal const float AimSeconds = .34f;
         internal bool ReleasePending => releaseAt > 0d;
+        internal bool ReadyToRelease => State == SpellState.Holding && !ReleasePending
+            && (Chant == null || Chant.CanRelease(AttackKind.Murasaki));
         internal GojoSpellChant Chant { get; set; }
 
         // Accepted actions only; observers do not own fusion, costs or flight timing.

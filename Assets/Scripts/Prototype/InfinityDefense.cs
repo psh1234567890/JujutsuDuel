@@ -16,6 +16,8 @@ namespace JujutsuDuel.Prototype
         private bool active;
         private float nextActivationAt;
 
+        internal int ActivationCost => activationCost;
+        internal float CooldownRemaining => Mathf.Max(0f, nextActivationAt - Time.time);
         public bool IsActive => active && CanAct();
 
         private void Awake()

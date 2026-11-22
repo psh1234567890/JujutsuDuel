@@ -24,6 +24,8 @@ namespace JujutsuDuel.Prototype
         internal IReadOnlyList<SpellOrb> Shots => shots;
         internal Vector3 AimOrigin => castOrigin.position;
         internal float AimRange => slashPrefab.MaximumDistance;
+        internal int EnergyCost => energyCost;
+        internal float CooldownRemaining => Mathf.Max(0f, nextFireAt - Time.time);
         internal bool CanPreview => CanFire() && energy.CurrentEnergy >= energyCost;
 
         private void Awake()

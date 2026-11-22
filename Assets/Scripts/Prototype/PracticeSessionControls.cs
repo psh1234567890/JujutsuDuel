@@ -34,6 +34,19 @@ namespace JujutsuDuel.Prototype
         private float lastAoRange = -1f, lastAkaRange = -1f;
         private HeldSpell lastSelectedRange;
         private bool duelMatch, lastAkaReady;
+        private Health hudOwner;
+        private CursedEnergy hudEnergy;
+        private PunchAttack hudPunch;
+        private DismantleAttack hudDismantle;
+        private CleaveAttack hudCleave;
+        private InfinityDefense hudInfinity;
+        private DuelTechniqueRecovery hudRecovery;
+        private TMP_Text defenseStatus;
+        private static readonly Color ReadyColor = new Color32(160, 225, 197, 255);
+        private static readonly Color BusyColor = new Color32(255, 208, 133, 255);
+        private static readonly Color BlockedColor = new Color32(255, 158, 174, 255);
+        private static readonly Color NeutralColor = new Color32(195, 205, 223, 255);
+
 
         public bool IsPaused => ownsPause;
         public GameObject PausePanel => pausePanel;
@@ -88,6 +101,46 @@ namespace JujutsuDuel.Prototype
             if (resumeButton != null) resumeButton.onClick.AddListener(Resume);
             if (restartButton != null) restartButton.onClick.AddListener(RestartPractice);
             lastAo = lastAka = lastFusion = (SpellState)(-1);
+            RefreshSpellStatus();
+        }
+
+        private void Start()
+        {
+            if (!duelMatch || !TryGetComponent(out LocalDuelNavigation nav) || nav.player == null) return;
+            hudOwner = nav.player;
+            hudEnergy = hudOwner.GetComponent<CursedEnergy>();
+            hudPunch = hudOwner.GetComponent<PunchAttack>();
+            hudDismantle = hudOwner.GetComponent<DismantleAttack>();
+            hudCleave = hudOwner.GetComponent<CleaveAttack>();
+            hudInfinity = hudOwner.GetComponent<InfinityDefense>();
+            hudRecovery = hudOwner.GetComponent<DuelTechniqueRecovery>();
+            if (punchHint != null && aoStatus != null && aoStatus.transform.parent is RectTransform panel)
+            {
+                panel.sizeDelta = new Vector2(340f, 145f);
+                if (panel.TryGetComponent(out UnityEngine.UI.Image bg))
+                {
+                    bg.color = CombatVitalsStyle.Panel;
+                    bg.raycastTarget = false;
+                }
+                if (character == CombatCharacter.Gojo)
+                {
+                    defenseStatus = Instantiate(aoStatus, panel);
+                    defenseStatus.name = "Defense State";
+                }
+                int row = 0;
+                foreach (var label in new[] { aoStatus, akaStatus, fusionStatus, defenseStatus, punchHint })
+                {
+                    if (label == null) continue;
+                    var rect = label.rectTransform;
+                    rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+                    rect.anchoredPosition = new Vector2(12f, -9f - row++ * 26f);
+                    rect.sizeDelta = new Vector2(316f, 25f);
+                    label.fontSize = 15f;
+                    label.enableAutoSizing = false;
+                    label.alignment = TextAlignmentOptions.Left;
+                    label.raycastTarget = false;
+                }
+            }
             RefreshSpellStatus();
         }
 
@@ -167,6 +220,11 @@ namespace JujutsuDuel.Prototype
 
         private void RefreshSpellStatus()
         {
+            if (duelMatch && hudOwner != null)
+            {
+                RefreshDuelSpellStatus();
+                return;
+            }
             if (character == CombatCharacter.Sukuna)
             {
                 if (aoStatus != null) aoStatus.text = duelMatch ? "Q  해    주력 30" : "Q  해    주력 15";
@@ -200,6 +258,133 @@ namespace JujutsuDuel.Prototype
             if (punchHint != null)
                 punchHint.text = a == SpellState.Holding || b == SpellState.Holding || f == SpellState.Holding
                     ? "술식 보유 중에는 펀치 불가" : PunchHint();
+        }
+
+        private string ActionBlock()
+        {
+            if (duel != null && duel.Outcome != DuelOutcome.Fighting) return "대전 종료";
+            if (ownsPause) return "일시정지";
+            if (hudOwner.IsDefeated || hudOwner.IsDamageStopped) return "전투 중지";
+            if (hudOwner.ActionsLocked) return "행동 제한";
+            if (LocalDuelNavigation.BlocksInput(hudOwner)) return "준비 중";
+            return null;
+        }
+
+        private string InnateBlock()
+        {
+            string common = ActionBlock();
+            if (common != null) return common;
+            if (hudRecovery != null && hudRecovery.IsBurnedOut)
+                return $"술식 소진 {Mathf.CeilToInt(hudRecovery.BurnoutRemaining)}s";
+            if (amplification != null && amplification.RestrictsTechniques) return "영역전연 사용 중";
+            if (hudPunch != null && hudPunch.IsAttacking) return "콤보 진행 중";
+            return null;
+        }
+
+        private static void Paint(TMP_Text label, string text, Color color)
+        {
+            if (label == null) return;
+            if (label.text != text) label.text = text;
+            if (label.color != color) label.color = color;
+        }
+
+        private void Blocked(TMP_Text label, string title, string reason)
+            => Paint(label, title + "  |  " + reason, BlockedColor);
+
+        private bool CostOrCooldown(TMP_Text label, string title, int cost, float cooldown)
+        {
+            if (hudEnergy == null) { Blocked(label, title, "사용 불가"); return true; }
+            if (cooldown > 0f)
+            {
+                Paint(label, title + $"  |  대기 {Mathf.Ceil(cooldown * 10f) / 10f:0.0}s", BusyColor);
+                return true;
+            }
+            if (hudEnergy.CurrentEnergy < cost)
+            {
+                Blocked(label, title, $"주력 부족 ({cost})");
+                return true;
+            }
+            return false;
+        }
+
+        private void Ingredient(TMP_Text label, string title, HeldSpell spell, string block)
+        {
+            if (spell == null || !spell.isActiveAndEnabled) { Blocked(label, title, "미지정"); return; }
+            if (block != null) { Blocked(label, title, block); return; }
+            if (fusion != null && fusion.State != SpellState.Empty)
+            { Blocked(label, title, "무라사키 사용 중"); return; }
+            if (spell.State == SpellState.Holding)
+            {
+                string state = spell.ReleasePending ? "조준 중"
+                    : spell.ReadyToRelease ? "발사 가능" : "영창 중";
+                Paint(label, $"{title}  |  {state} / {spell.SelectedRange:0}m",
+                    spell.ReadyToRelease ? ReadyColor : BusyColor);
+                return;
+            }
+            if (spell.Chant != null && spell.Chant.HasQueuedIngredient(spell))
+            { Paint(label, title + "  |  영창 예약", BusyColor); return; }
+            if (!spell.CanPrepare)
+            { Paint(label, title + "  |  " + StateLabel(spell.State), BusyColor); return; }
+            if (CostOrCooldown(label, title, spell.CreationCost, 0f)) return;
+            if (spell.Chant != null && spell.Chant.Busy)
+            { Paint(label, title + "  |  다른 영창 진행 중", BusyColor); return; }
+            Paint(label, title + $"  |  생성 / 주력 {spell.CreationCost}", ReadyColor);
+        }
+
+        private void RefreshDuelSpellStatus()
+        {
+            string block = InnateBlock();
+            string action = ActionBlock();
+            if (character == CombatCharacter.Gojo)
+            {
+                Ingredient(aoStatus, "Q  아오", ao, block);
+                Ingredient(akaStatus, "E  아카", aka, block);
+                const string purple = "F  무라사키";
+                if (block != null) Blocked(fusionStatus, purple, block);
+                else if (fusion == null || !fusion.isActiveAndEnabled) Blocked(fusionStatus, purple, "미지정");
+                else if (fusion.State == SpellState.Holding)
+                    Paint(fusionStatus, purple + "  |  " + (fusion.ReleasePending ? "조준 중"
+                        : fusion.ReadyToRelease ? "발사 가능" : "영창 중"),
+                        fusion.ReadyToRelease ? ReadyColor : BusyColor);
+                else if (fusion.State != SpellState.Empty) Paint(fusionStatus, purple + "  |  " + StateLabel(fusion.State), BusyColor);
+                else if (ao != null && aka != null && ao.ReadyToRelease && aka.ReadyToRelease
+                    && (fusion.Chant == null || !fusion.Chant.Busy)) Paint(fusionStatus, purple + "  |  합성 가능", ReadyColor);
+                else Blocked(fusionStatus, purple, "아오·아카 준비 필요");
+
+                const string defense = "C  무하한";
+                if (action != null) Blocked(defenseStatus, defense, action);
+                else if (hudInfinity == null || !hudInfinity.isActiveAndEnabled) Blocked(defenseStatus, defense, "미지정");
+                else if (hudInfinity.IsActive) Paint(defenseStatus, defense + "  |  작동 중 / 해제", ReadyColor);
+                else if (hudRecovery != null && hudRecovery.IsBurnedOut) Blocked(defenseStatus, defense, "술식 소진");
+                else if (!CostOrCooldown(defenseStatus, defense, hudInfinity.ActivationCost, hudInfinity.CooldownRemaining))
+                    Paint(defenseStatus, defense + $"  |  활성화 / 주력 {hudInfinity.ActivationCost}", ReadyColor);
+                bool holding = ao != null && ao.State == SpellState.Holding
+                    || aka != null && aka.State == SpellState.Holding || fusion != null && fusion.State == SpellState.Holding;
+                Paint(punchHint, holding ? "술식 보유 중 펀치 불가" : PunchHint(), NeutralColor);
+            }
+            else
+            {
+                const string q = "Q  해", e = "E  팔", c = "C  영역전연";
+                bool cleaving = hudCleave != null && hudCleave.IsAttacking;
+                if (block != null) Blocked(aoStatus, q, block);
+                else if (hudDismantle == null || !hudDismantle.isActiveAndEnabled) Blocked(aoStatus, q, "미지정");
+                else if (cleaving) Blocked(aoStatus, q, "팔 진행 중");
+                else if (!CostOrCooldown(aoStatus, q, hudDismantle.EnergyCost, hudDismantle.CooldownRemaining))
+                    Paint(aoStatus, q + $"  |  준비 / 주력 {hudDismantle.EnergyCost}", ReadyColor);
+                if (block != null) Blocked(akaStatus, e, block);
+                else if (hudCleave == null || !hudCleave.isActiveAndEnabled) Blocked(akaStatus, e, "미지정");
+                else if (cleaving) Paint(akaStatus, e + "  |  기술 진행 중", BusyColor);
+                else if (!CostOrCooldown(akaStatus, e, hudCleave.EnergyCost, hudCleave.CooldownRemaining))
+                    Paint(akaStatus, e + $"  |  근거리 / 주력 {hudCleave.EnergyCost}", ReadyColor);
+                if (action != null) Blocked(fusionStatus, c, action);
+                else if (amplification == null || !amplification.isActiveAndEnabled) Blocked(fusionStatus, c, "미지정");
+                else if (amplification.RestrictsTechniques) Paint(fusionStatus, c + "  |  작동 중 / 해제", ReadyColor);
+                else if (cleaving || hudDismantle != null && hudDismantle.HasActiveShots)
+                    Blocked(fusionStatus, c, "술식 진행 중");
+                else if (!CostOrCooldown(fusionStatus, c, amplification.ActivationCost, 0f))
+                    Paint(fusionStatus, c + "  |  활성화", ReadyColor);
+                Paint(punchHint, PunchHint(), NeutralColor);
+            }
         }
 
         private string PunchHint() => duelMatch ? "좌클릭  6연타  |  우클릭  주력 주입"
