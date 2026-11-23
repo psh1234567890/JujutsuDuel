@@ -511,6 +511,9 @@ namespace JujutsuDuel.NgoPrototype
 
         private void Update()
         {
+            // Apply UI actions outside OnGUI to avoid IMGUI layout/repaint
+            // mismatches when the network state changes after a button press.
+            if (pendingUiAction != LobbyAction.None) RunUiAction();
             if (manager.IsServer)
             {
                 SendPendingCityState();
@@ -524,164 +527,412 @@ namespace JujutsuDuel.NgoPrototype
             lastRttMs = transport.GetCurrentRtt(Unity.Netcode.NetworkManager.ServerClientId);
         }
 
-        private static readonly Rect HudBounds = new Rect(15, 15, 420, 485);
+        private static Rect hudBounds = new Rect(12f, 12f, 480f, 580f);
+        private bool expandWhileFighting, showNetwork, showControls;
+        private Vector2 scrollPosition;
+        private readonly List<DuelNgoFighter> uiRoster = new List<DuelNgoFighter>();
+
+        private enum LobbyAction : byte
+        {
+            None, Host, Join, CancelJoin, Disconnect, StartRound,
+            Expand, Minimize, RefreshAdapters
+        }
+
+        private LobbyAction pendingUiAction;
+
+        private void RunUiAction()
+        {
+            LobbyAction action = pendingUiAction;
+            pendingUiAction = LobbyAction.None;
+            switch (action)
+            {
+                case LobbyAction.Host: StartHost(); break;
+                case LobbyAction.Join: StartClient(); break;
+                case LobbyAction.CancelJoin:
+                    cancelingJoin = true;
+                    status = "Join canceled.";
+                    if (manager.IsListening) manager.Shutdown();
+                    else joiningEndpoint = null;
+                    break;
+                case LobbyAction.Disconnect:
+                    manager.Shutdown();
+                    status = "Disconnected";
+                    expandWhileFighting = false;
+                    break;
+                case LobbyAction.StartRound: StartRound(); break;
+                case LobbyAction.Expand: expandWhileFighting = true; break;
+                case LobbyAction.Minimize: expandWhileFighting = false; break;
+                case LobbyAction.RefreshAdapters: RefreshHostAddresses(); break;
+            }
+        }
+        private GUIStyle titleStyle, subStyle, sectionStyle, stateStyle, fineStyle, actionStyle, smallButtonStyle;
+
+        // Calculated in actual screen pixels; the scroll area absorbs long rosters.
+        internal static Rect LayoutBounds(int width, int height, bool compact)
+        {
+            float w = Mathf.Min(compact ? 370f : 480f, Mathf.Max(1f, width - 24f));
+            float h = Mathf.Min(compact ? 188f : 628f, Mathf.Max(1f, height - 24f));
+            return new Rect(12f, 12f, w, h);
+        }
 
         internal static bool BlocksPointer(Vector2 pointer) =>
-            HudBounds.Contains(new Vector2(pointer.x, Screen.height - pointer.y));
+            hudBounds.Contains(new Vector2(pointer.x, Screen.height - pointer.y));
+
+        private static void Paint(Rect rect, Color tint)
+        {
+            Color previous = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private void Styles()
+        {
+            if (titleStyle != null) return;
+            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold,
+                normal = { textColor = new Color32(239, 245, 255, 255) } };
+            subStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true,
+                normal = { textColor = new Color32(180, 196, 216, 255) } };
+            sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold,
+                normal = { textColor = new Color32(140, 199, 255, 255) } };
+            stateStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true,
+                normal = { textColor = new Color32(235, 243, 252, 255) } };
+            fineStyle = new GUIStyle(subStyle) { fontSize = 13 };
+            actionStyle = new GUIStyle(GUI.skin.button) { fixedHeight = 40, fontSize = 15 };
+            smallButtonStyle = new GUIStyle(GUI.skin.button) { fixedHeight = 30, fontSize = 13 };
+        }
+
+        private static bool IsStatusError(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            return value.StartsWith("Could not", StringComparison.OrdinalIgnoreCase)
+                || value.StartsWith("Enter", StringComparison.OrdinalIgnoreCase)
+                || value.StartsWith("Missing", StringComparison.OrdinalIgnoreCase)
+                || value.StartsWith("Invalid", StringComparison.OrdinalIgnoreCase)
+                || value.IndexOf("full", StringComparison.OrdinalIgnoreCase) >= 0
+                || value.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static string PlayerState(DuelNgoFighter fighter)
+        {
+            if (fighter == null) return "CONNECTING";
+            return fighter.Round.Value switch
+            {
+                DuelNgoFighter.RoundState.Active when fighter.HealthPoints.Value <= 0 => "ELIMINATED",
+                DuelNgoFighter.RoundState.Active => "FIGHTING",
+                DuelNgoFighter.RoundState.Won => "WINNER",
+                DuelNgoFighter.RoundState.Lost => "DEFEATED",
+                DuelNgoFighter.RoundState.Draw => "DRAW",
+                _ => "CONNECTED"
+            };
+        }
+
+        private GUIStyle vitalsLabel;
+
+        private static void FillVitalsRect(Rect rect, Color color)
+        {
+            Color previous = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private void DrawCombatVitals(DuelNgoFighter fighter)
+        {
+            if (fighter == null || !fighter.IsSpawned || fighter.Round.Value != DuelNgoFighter.RoundState.Active
+                || Event.current.type != EventType.Repaint) return;
+            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1280f, Screen.height / 720f), .65f, 1.5f);
+            Matrix4x4 previous = GUI.matrix;
+            try
+            {
+                GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+                var bounds = new Rect(Screen.width / scale - 344f, Screen.height / scale - 118f, 320f, 94f);
+                vitalsLabel ??= new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold,
+                    normal = { textColor = Color.white } };
+                FillVitalsRect(bounds, CombatVitalsStyle.Panel);
+                int maxHp = fighter.Gojo ? DuelTechniqueRecovery.GojoMaximumHealth : DuelTechniqueRecovery.SukunaMaximumHealth;
+                int maxCe = fighter.Gojo ? 1000 : 4000;
+                float hp = Mathf.Clamp01((float)fighter.HealthPoints.Value / maxHp);
+                float ce = Mathf.Clamp01((float)fighter.EnergyPoints.Value / maxCe);
+                DrawVital(bounds.x + 12f, bounds.y + 5f, "HP", fighter.HealthPoints.Value, maxHp, hp,
+                    hp <= .25f ? CombatVitalsStyle.LowHealth : CombatVitalsStyle.CharacterColor(fighter.Gojo));
+                DrawVital(bounds.x + 12f, bounds.y + 48f, "CE", fighter.EnergyPoints.Value, maxCe, ce, CombatVitalsStyle.Energy);
+            }
+            finally { GUI.matrix = previous; }
+        }
+
+        private void DrawVital(float x, float y, string title, int value, int maximum, float ratio, Color color)
+        {
+            GUI.Label(new Rect(x, y, 296f, 24f), $"{title}   {value:N0} / {maximum:N0}", vitalsLabel);
+            FillVitalsRect(new Rect(x, y + 25f, 296f, 12f), CombatVitalsStyle.Track);
+            if (ratio > 0f) FillVitalsRect(new Rect(x, y + 25f, 296f * ratio, 12f), color);
+        }
 
         private void OnGUI()
         {
             if (manager == null) return;
-            var players = manager.SpawnManager?.PlayerObjects ?? Array.Empty<NetworkObject>();
-            var style = new GUIStyle(GUI.skin.box);
-            style.fontSize = 14;
-            style.alignment = TextAnchor.UpperLeft;
-            GUILayout.BeginArea(HudBounds, style);
-            GUILayout.Label("JUJUTSU DUEL - LAN / Protocol " + manager.NetworkConfig.ProtocolVersion);
-            GUILayout.Label("Status: " + status, new GUIStyle(GUI.skin.label) { wordWrap = true });
-            GUILayout.Label("Clients: " + players.Count + " / " + maxPlayers);
+            DuelNgoFighter fighter = manager.LocalClient?.PlayerObject?.GetComponent<DuelNgoFighter>();
+            bool fighting = manager.IsListening && fighter != null &&
+                fighter.Round.Value == DuelNgoFighter.RoundState.Active;
+            bool compact = fighting && !expandWhileFighting;
+            hudBounds = LayoutBounds(Screen.width, Screen.height, compact);
+            Styles();
+            Paint(hudBounds, new Color32(10, 17, 30, 239));
+            Paint(new Rect(hudBounds.x, hudBounds.y, hudBounds.width, 4), new Color32(100, 180, 255, 255));
 
-            if (!manager.IsListening)
-            {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label("Host IP:port", GUILayout.Width(80));
-                address = GUILayout.TextField(address, 256, GUILayout.Width(210));
-                GUILayout.Label("UDP");
-                portInput = GUILayout.TextField(portInput, 5, GUILayout.Width(55));
-                GUILayout.EndHorizontal();
-                GUILayout.Label("Character");
-                characterChoice = (CharacterChoice)GUILayout.SelectionGrid((int)characterChoice,
-                    CharacterLabels, CharacterLabels.Length);
-                GUILayout.Label("Join test delay per direction");
-                joinDelayChoice = GUILayout.SelectionGrid(joinDelayChoice, JoinDelayLabels, JoinDelayLabels.Length);
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Host")) StartHost();
-                if (GUILayout.Button("Join")) StartClient();
-                GUILayout.EndHorizontal();
-            }
-            else if (joiningEndpoint != null)
-            {
-                if (GUILayout.Button("Cancel Join"))
-                {
-                    cancelingJoin = true;
-                    status = "Join canceled.";
-                    manager.Shutdown();
-                }
-            }
-            else
-            {
-                if (GUILayout.Button("Disconnect")) manager.Shutdown();
-                var localFighter = manager.LocalClient?.PlayerObject?.GetComponent<DuelNgoFighter>();
-                var round = localFighter != null ? localFighter.Round.Value : DuelNgoFighter.RoundState.Waiting;
-                GUILayout.Label(round switch
-                {
-                    DuelNgoFighter.RoundState.Active when localFighter.HealthPoints.Value <= 0 =>
-                        "Eliminated. Round still in progress",
-                    DuelNgoFighter.RoundState.Active => "Round in progress",
-                    DuelNgoFighter.RoundState.Won => "You win",
-                    DuelNgoFighter.RoundState.Lost => "You lost",
-                    DuelNgoFighter.RoundState.Draw => "Draw",
-                    _ => manager.IsHost && slots.Count < 2 ? "Waiting for at least two players"
-                        : "Waiting for host to start a round"
-                });
-                if (manager.IsHost && !roundActive && slots.Count >= 2 &&
-                    GUILayout.Button(roundNumber == 0 ? "Start Round" : "Start Next Round"))
-                    StartRound();
-                if (manager.IsHost && !roundActive) DrawHostInvite();
-                if (localFighter != null)
-                {
-                    if (!manager.IsServer)
-                    {
-                        string latency = lastRttMs > 0 ? lastRttMs + " ms" : "measuring";
-                        string delay = activeJoinDelayMs > 0 ? "  |  Test +" + activeJoinDelayMs + " ms each way" : "";
-                        GUILayout.Label("RTT: " + latency + delay);
-                    }
-                    if (localFighter.HasMovementPrediction)
-                        GUILayout.Label("Movement prediction: " + (PredictLocalMovement ? "ON" : "OFF") + "  (F2)");
-                    if (localFighter.CastingDomain) GUILayout.Label("영역 전개 중");
-                    else if (localFighter.Locked) GUILayout.Label("무량공처 · 행동 불가");
-                    foreach (NetworkObject player in players)
-                    {
-                        if (player == null || !player.TryGetComponent(out DuelNgoFighter other)
-                            || !localFighter.ClashesWith(other)) continue;
-                        GUILayout.Label("영역 충돌 · 겹친 구역 필중 상쇄");
-                        if (localFighter.ClosedDomain != other.ClosedDomain)
-                        {
-                            var gojo = localFighter.ClosedDomain ? localFighter : other;
-                            var sukuna = localFighter.ClosedDomain ? other : localFighter;
-                            GUILayout.Label(DuelDomain.ClashLabel(gojo.ClashProgress.Value, sukuna.ClashProgress.Value));
-                        }
-                        break;
-                    }
-                    Vector3 observer = localFighter.PresentationPosition + Vector3.up;
-                    int? shrineBoundary = null;
-                    foreach (NetworkObject player in players)
-                    {
-                        if (player == null) continue;
-                        int? offset = player.GetComponent<DuelNgoFighter>()?.ShrineBoundary(observer);
-                        if (offset.HasValue && (!shrineBoundary.HasValue || offset.Value > shrineBoundary.Value))
-                            shrineBoundary = offset;
-                    }
-                    if (shrineBoundary.HasValue) GUILayout.Label(DuelDomain.ShrineBoundaryLabel(shrineBoundary.Value));
-                    if (localFighter.BurnoutSeconds > 0) GUILayout.Label($"술식 소진 {localFighter.BurnoutSeconds}초");
-                    if (localFighter.DomainLocked) GUILayout.Label("영역전개 불가");
-                    if (round == DuelNgoFighter.RoundState.Active)
-                        GUILayout.Label($"반전술식 {localFighter.HealingOutput}% · 뇌 수복 {localFighter.BrainRepairs}/3");
-                    if (localFighter.HeldRange > 0f) GUILayout.Label($"Ao / Aka range: {localFighter.HeldRange:0} m");
-                }
-                // All peers should see the same authoritative health and energy,
-                // not only the local player's HUD. Useful for LAN parity testing.
-                foreach (NetworkObject player in players)
-                {
-                    if (player == null || !player.TryGetComponent(out DuelNgoFighter fighter) || !fighter.IsSpawned) continue;
-                    GUILayout.Label((fighter.IsOwner ? "[You] " : "") +
-                        (fighter.Gojo ? "Gojo " : "Sukuna ") + fighter.OwnerClientId +
-                        "  HP: " + fighter.HealthPoints.Value +
-                        "  Energy: " + fighter.EnergyPoints.Value +
-                        (fighter.Defending ? fighter.Gojo ? "  무하한" : "  영역전연" : "") +
-                        (fighter.SimpleIntegrity > 0 ? "  간이영역 " + fighter.SimpleIntegrity + "%" : "") +
-                        (fighter.SummonHealth > 0 ? "  마허라 HP " + fighter.SummonHealth : "") +
-                        (fighter.BlackFlashCount > 0 ? "  흑섬 " + fighter.BlackFlashCount : ""));
-                    string wheelStatus = fighter.BorrowedWheelStatus;
-                    if (wheelStatus.Length != 0) GUILayout.Label("  법진  " + wheelStatus);
-                }
-            }
+            GUILayout.BeginArea(hudBounds);
+            GUILayout.BeginVertical();
+            GUILayout.Space(8);
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(10);
+            GUILayout.Label("JUJUTSU  DUEL", titleStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("LAN  /  P" + manager.NetworkConfig.ProtocolVersion, fineStyle);
+            GUILayout.Space(10);
+            GUILayout.EndHorizontal();
 
-            GUILayout.Label("WASD move | Mouse look | SPACE up | ALT down | V dash");
-            GUILayout.Label("Wheel zoom / first person | Esc frees cursor");
-            GUILayout.Label("Click outside the panel to resume mouse look");
-            GUILayout.Label("Q/E spells | F fusion / Mahoraga | N Sukuna wheel");
-            GUILayout.Label("C defense | G domain");
-            GUILayout.Label("Gojo: H simple domain | X chase Ao");
-            GUILayout.Label("R heal | B repair burnout | Shift + wheel range");
-            GUILayout.Label("LMB combo | RMB during strike: energy infusion / Black Flash");
-            GUILayout.Label("LAN ONLY - prototype, not for public hosting");
+            if (compact) DrawCompact(fighter);
+            else DrawRoom(fighter, fighting);
+            GUILayout.EndVertical();
             GUILayout.EndArea();
+            if (manager.IsListening) DrawCombatVitals(fighter);
+        }
+
+        private void DrawCompact(DuelNgoFighter fighter)
+        {
+            GUILayout.Space(8);
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(12);
+            GUILayout.Label((fighter.Gojo ? "GOJO" : "SUKUNA") + " / " + PlayerState(fighter),
+                sectionStyle);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(12);
+            GUILayout.Label("HP  " + fighter.HealthPoints.Value + "     CE  " + fighter.EnergyPoints.Value,
+                stateStyle);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(12);
+            if (GUILayout.Button("SHOW ROOM DETAILS", actionStyle)) pendingUiAction = LobbyAction.Expand;
+            GUILayout.Space(12);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Esc: free cursor  /  Click outside panel to aim", fineStyle);
+        }
+
+        private void DrawRoom(DuelNgoFighter fighter, bool fighting)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(12);
+            GUILayout.Label(joiningEndpoint != null ? "CONNECTING TO HOST"
+                : !manager.IsListening ? "CREATE OR JOIN A ROOM"
+                : manager.IsHost ? "HOST ROOM" : "CLIENT ROOM", sectionStyle);
+            GUILayout.FlexibleSpace();
+            if (fighting && GUILayout.Button("MINIMIZE", smallButtonStyle, GUILayout.Width(115)))
+                pendingUiAction = LobbyAction.Minimize;
+            GUILayout.Space(12);
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(12);
+            var previous = stateStyle.normal.textColor;
+            stateStyle.normal.textColor = IsStatusError(status)
+                ? new Color32(255, 156, 177, 255) : new Color32(207, 226, 241, 255);
+            GUILayout.Label(status, stateStyle, GUILayout.MinHeight(32), GUILayout.ExpandWidth(true));
+            stateStyle.normal.textColor = previous;
+            GUILayout.Space(12);
+            GUILayout.EndHorizontal();
+
+            if (joiningEndpoint != null)
+            {
+                GUILayout.Space(20);
+                GUILayout.Label("Waiting for UDP connection approval and host response.", subStyle);
+                if (GUILayout.Button("CANCEL JOIN", actionStyle))
+                    pendingUiAction = LobbyAction.CancelJoin;
+                GUILayout.Label("No internet matchmaking. Both machines must be on the same LAN.", fineStyle);
+                return;
+            }
+            if (!manager.IsListening) DrawJoinForm();
+            else DrawConnectedRoom(fighter, fighting);
+        }
+
+        private void DrawJoinForm()
+        {
+            float scrollHeight = Mathf.Max(70f, hudBounds.height - 200f);
+            scrollPosition = GUILayout.BeginScrollView(scrollPosition, false, true, GUILayout.Height(scrollHeight));
+            GUILayout.Label("HOST ADDRESS / UDP PORT", sectionStyle);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("IP:port", fineStyle, GUILayout.Width(52));
+            GUI.SetNextControlName("NgoHostIp");
+            address = GUILayout.TextField(address, 256, GUILayout.ExpandWidth(true));
+            GUILayout.Label("UDP", fineStyle, GUILayout.Width(32));
+            portInput = GUILayout.TextField(portInput, 5, GUILayout.Width(63));
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Paste IP:port from the host or enter a local address.", fineStyle);
+            GUILayout.Space(16);
+            GUILayout.Label("CHOOSE CHARACTER", sectionStyle);
+            characterChoice = (CharacterChoice)GUILayout.SelectionGrid((int)characterChoice,
+                CharacterLabels, CharacterLabels.Length);
+            GUILayout.Label("Auto alternates Gojo/Sukuna. Duplicates are allowed.", fineStyle);
+            GUILayout.Space(16);
+            GUILayout.Label("OPTIONAL NETWORK DELAY TEST", sectionStyle);
+            joinDelayChoice = GUILayout.SelectionGrid(joinDelayChoice,
+                JoinDelayLabels, JoinDelayLabels.Length);
+            GUILayout.Label("Off for normal games; +40/85/150ms each direction for tests.", fineStyle);
+            GUILayout.Space(16);
+            GUILayout.Label("1. Create the host room.  2. Copy its LAN address.\n3. Other players join.  4. Host starts at 2+ players.", subStyle);
+            GUILayout.EndScrollView();
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(12);
+            if (GUILayout.Button("CREATE ROOM", actionStyle)) pendingUiAction = LobbyAction.Host;
+            if (GUILayout.Button("JOIN ROOM", actionStyle)) pendingUiAction = LobbyAction.Join;
+            GUILayout.Space(12);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("PRIVATE LAN ONLY / NO PUBLIC PORT FORWARDING", fineStyle);
+        }
+
+        private void DrawConnectedRoom(DuelNgoFighter fighter, bool fighting)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(12);
+            GUILayout.Label("PLAYERS  " + (manager.IsHost ? slots.Count
+                : manager.SpawnManager?.PlayerObjects.Count ?? 0) + "/" + maxPlayers, sectionStyle);
+            GUILayout.EndHorizontal();
+            float scrollHeight = Mathf.Max(70f, hudBounds.height - (manager.IsHost ? 236f : 213f));
+            scrollPosition = GUILayout.BeginScrollView(scrollPosition, false, true, GUILayout.Height(scrollHeight));
+            DrawRoster();
+            GUILayout.Space(10);
+            if (fighter != null)
+            {
+                GUILayout.Label("YOUR FIGHTER: " + (fighter.Gojo ? "GOJO" : "SUKUNA")
+                    + " / " + PlayerState(fighter), sectionStyle);
+                if (!manager.IsServer)
+                    GUILayout.Label("RTT: " + (lastRttMs > 0 ? lastRttMs + "ms" : "measuring")
+                        + " / test delay: +" + activeJoinDelayMs + "ms per direction", fineStyle);
+            }
+            if (manager.IsHost && !roundActive)
+            {
+                GUILayout.Space(10);
+                DrawHostInvite();
+            }
+            else if (!manager.IsHost && !fighting)
+                GUILayout.Label("Waiting for host to start the round.", subStyle);
+            GUILayout.Space(12);
+            showNetwork = GUILayout.Toggle(showNetwork, "NETWORK / COMBAT DETAILS", GUI.skin.button);
+            if (showNetwork) DrawNetworkDetails(fighter);
+            showControls = GUILayout.Toggle(showControls, "CONTROLS REFERENCE", GUI.skin.button);
+            if (showControls) DrawControls();
+            GUILayout.EndScrollView();
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(12);
+            if (manager.IsHost && !roundActive)
+            {
+                bool old = GUI.enabled;
+                GUI.enabled = slots.Count >= 2 && !manager.ShutdownInProgress;
+                if (GUILayout.Button(roundNumber == 0 ? "START ROUND" : "NEXT ROUND", actionStyle))
+                    pendingUiAction = LobbyAction.StartRound;
+                GUI.enabled = old;
+            }
+            else if (fighting)
+            {
+                if (GUILayout.Button("MINIMIZE", actionStyle)) pendingUiAction = LobbyAction.Minimize;
+            }
+            else GUILayout.Label("WAITING FOR HOST / NEXT ROUND", fineStyle);
+            if (GUILayout.Button("DISCONNECT", actionStyle, GUILayout.Width(130)))
+                pendingUiAction = LobbyAction.Disconnect;
+            GUILayout.Space(12);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("FRIENDS-ONLY LAN / NO MATCHMAKING OR READY CHECK", fineStyle);
+        }
+
+        private void DrawRoster()
+        {
+            var collection = manager.SpawnManager?.PlayerObjects;
+            if (collection == null || collection.Count == 0)
+            {
+                GUILayout.Label("Waiting for players to spawn...", fineStyle);
+                return;
+            }
+            uiRoster.Clear();
+            foreach (NetworkObject item in collection)
+                if (item != null && item.IsSpawned && item.TryGetComponent(out DuelNgoFighter f))
+                    uiRoster.Add(f);
+            uiRoster.Sort((a, b) => a.OwnerClientId.CompareTo(b.OwnerClientId));
+            for (int i = 0; i < uiRoster.Count && i < maxPlayers; i++)
+            {
+                DuelNgoFighter f = uiRoster[i];
+                GUILayout.BeginHorizontal(GUI.skin.box);
+                GUILayout.Label((i + 1).ToString("00") + (f.IsOwner ? " [YOU]" : ""),
+                    fineStyle, GUILayout.Width(92));
+                GUILayout.Label(f.Gojo ? "GOJO" : "SUKUNA", sectionStyle, GUILayout.Width(85));
+                GUILayout.Label(PlayerState(f), fineStyle);
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.Label("CONNECTED does not mean READY. Host starts manually.", fineStyle);
+        }
+
+        private void DrawNetworkDetails(DuelNgoFighter local)
+        {
+            if (local == null) return;
+            if (local.HasMovementPrediction)
+                GUILayout.Label("Prediction " + (PredictLocalMovement ? "ON" : "OFF") + " (F2)", fineStyle);
+            if (local.CastingDomain) GUILayout.Label("Domain expanding", fineStyle);
+            if (local.Locked) GUILayout.Label("Domain lock: actions blocked", fineStyle);
+            if (local.BurnoutSeconds > 0) GUILayout.Label("Burnout " + local.BurnoutSeconds + "s", fineStyle);
+            if (local.DomainLocked) GUILayout.Label("Domain expansion unavailable", fineStyle);
+            GUILayout.Label("Healing output " + local.HealingOutput + "% / repairs " + local.BrainRepairs + "/3", fineStyle);
+            foreach (NetworkObject o in manager.SpawnManager?.PlayerObjects ?? Array.Empty<NetworkObject>())
+            {
+                if (o == null || !o.TryGetComponent(out DuelNgoFighter f)) continue;
+                GUILayout.Label((f.IsOwner ? "YOU " : "") + (f.Gojo ? "Gojo " : "Sukuna ")
+                    + f.OwnerClientId + " HP:" + f.HealthPoints.Value + " CE:" + f.EnergyPoints.Value,
+                    fineStyle);
+                if (f.SummonHealth > 0) GUILayout.Label("Mahoraga HP " + f.SummonHealth, fineStyle);
+                if (f.BorrowedWheelStatus.Length > 0) GUILayout.Label("Wheel " + f.BorrowedWheelStatus, fineStyle);
+                if (!local.ClashesWith(f)) continue;
+                GUILayout.Label("Domain clash: overlapping sure-hit cancels", fineStyle);
+                if (local.ClosedDomain != f.ClosedDomain)
+                    GUILayout.Label(DuelDomain.ClashLabel(local.ClosedDomain ? local.ClashProgress.Value : f.ClashProgress.Value,
+                        local.ClosedDomain ? f.ClashProgress.Value : local.ClashProgress.Value), fineStyle);
+            }
+        }
+
+        private void DrawControls()
+        {
+            GUILayout.Label("WASD move / Mouse aim / Space up / Alt down / V dash", fineStyle);
+            GUILayout.Label("Wheel zoom / Esc release cursor / F2 prediction", fineStyle);
+            GUILayout.Label("Q/E spells / F fusion or Mahoraga / N wheel", fineStyle);
+            GUILayout.Label("C defense / G domain / H simple domain", fineStyle);
+            GUILayout.Label("R heal / B repair / X chase Ao / Shift+Wheel range", fineStyle);
+            GUILayout.Label("LMB combo / RMB infused strike / Black Flash", fineStyle);
         }
 
         private void DrawHostInvite()
         {
             if (hostAddresses == null || hostAddresses.Count == 0)
             {
-                GUILayout.Label("No private LAN IPv4 found. Same PC: " + FormatEndpoint("127.0.0.1", port));
-                if (GUILayout.Button("Refresh Adapters")) RefreshHostAddresses();
+                GUILayout.Label("No private LAN IPv4 detected. Same PC: " +
+                    FormatEndpoint("127.0.0.1", port), fineStyle);
+                if (GUILayout.Button("REFRESH ADAPTERS", smallButtonStyle)) pendingUiAction = LobbyAction.RefreshAdapters;
                 return;
             }
-            var entry = hostAddresses[hostAddressIndex];
+            int index = Mathf.Clamp(hostAddressIndex, 0, hostAddresses.Count - 1);
+            var entry = hostAddresses[index];
             string invite = FormatEndpoint(entry.Address, port);
-            GUILayout.Label("Invite: " + invite + " (" + entry.Adapter + ")");
+            GUILayout.Label("SHARE LAN ADDRESS", sectionStyle);
+            GUILayout.Label(invite, stateStyle);
+            GUILayout.Label("Adapter: " + entry.Adapter, fineStyle);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(inviteCopied ? "Copied" : "Copy Invite"))
+            if (GUILayout.Button(inviteCopied ? "COPIED" : "COPY INVITE", smallButtonStyle))
             {
                 GUIUtility.systemCopyBuffer = invite;
                 inviteCopied = true;
             }
-            if (hostAddresses.Count > 1 && GUILayout.Button("Next Adapter"))
+            if (hostAddresses.Count > 1 && GUILayout.Button("NEXT ADAPTER", smallButtonStyle))
             {
-                hostAddressIndex = (hostAddressIndex + 1) % hostAddresses.Count;
+                hostAddressIndex = (index + 1) % hostAddresses.Count;
                 inviteCopied = false;
             }
-            if (GUILayout.Button("Refresh Adapters")) RefreshHostAddresses();
+            if (GUILayout.Button("REFRESH", smallButtonStyle)) pendingUiAction = LobbyAction.RefreshAdapters;
             GUILayout.EndHorizontal();
         }
 

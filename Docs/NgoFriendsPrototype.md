@@ -82,7 +82,7 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
   and cooldowns, keeping their selected character. New players can join
-  between rounds. Everyone in the room needs the same Unity NGO build. The current gameplay protocol is 41.
+  between rounds. Everyone in the room needs the same Unity NGO build. The current gameplay protocol is **42**.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
   descend and G to expand their domain. LMB advances the six-hit chain.
@@ -117,6 +117,31 @@ is incompatible with the v8 updater, connection protocol and binary.
 - For a local comparison, start the host and a second game window on the
   same PC. Join `127.0.0.1:27889` from the second window, with a test delay
   selected. Command-line clients can set the preset with `--ngo-delay-ms=85`.
+
+## Updated LAN lobby screen (2026-11-24)
+
+- The **CREATE ROOM / JOIN ROOM** form keeps IP:port, UDP port, chosen
+  character (Auto, Gojo, Sukuna), and artificial one-way delay presets in
+  separate rows. A failed connection shows the real failure reason, not a
+  false claim that a connection succeeded.
+- The host's lobby shows **COPY INVITE**, **NEXT ADAPTER** and **REFRESH**.
+  Other clients paste that LAN address; they must use the same protocol/build.
+- The room roster shows connected network player objects, their character and
+  round state, up to the existing 8-player connection cap. **CONNECTED is not
+  READY:** there is currently no separate player-ready network protocol.
+  The host may start a round once 2 or more participants have joined.
+- While fighting, the lobby shrinks to the upper-left status strip, leaving
+  the combat view visible. Click **SHOW ROOM DETAILS** to inspect the room,
+  and **MINIMIZE** to collapse it again. Advanced network diagnostics and
+  the controls list are optional expandable sections.
+- The existing transport remains **Unity NGO UDP, protocol 42**. The lobby
+  changes are UI-only; character choice and round rules are unchanged.
+  An earlier uncommitted NGO HP/CE overlay is integrated alongside the lobby
+  and displays the owner's replicated vitals only while in a round.
+- The panel uses screen-relative safe bounds and a scroll area for large
+  rosters. Automated layout checks cover 800x600, 1024x768, 1280x720,
+  1920x1080 and 2560x1080. Final artistic review and two-physical-PC
+  input/visibility QA are separate from these automated checks.
 
 ## Limits and safety
 
