@@ -8,7 +8,10 @@ namespace JujutsuDuel.Prototype
         DisplaySync,
         Limit60,
         Limit120,
-        Unlimited
+        Unlimited,
+        Limit30,
+        Limit144,
+        Limit240
     }
 
     // Opt-in for this practice scene, not a permanent ProjectSettings edit.
@@ -19,6 +22,12 @@ namespace JujutsuDuel.Prototype
     {
         [SerializeField] private UnityEngine.UI.Button modeButton;
         [SerializeField] private TMP_Text modeLabel;
+        private static readonly PracticeFrameMode[] Order =
+        {
+            PracticeFrameMode.DisplaySync, PracticeFrameMode.Limit30, PracticeFrameMode.Limit60,
+            PracticeFrameMode.Limit120, PracticeFrameMode.Limit144, PracticeFrameMode.Limit240,
+            PracticeFrameMode.Unlimited
+        };
         private static PracticeFramePacing owner;
         private static PracticeFrameMode selectedMode;
         private int previousTarget, previousVsync, appliedTarget, appliedVsync;
@@ -55,26 +64,42 @@ namespace JujutsuDuel.Prototype
 
         public void CycleMode()
         {
-            TrySetMode((PracticeFrameMode)(((int)selectedMode + 1) % 4));
+            int index = System.Array.IndexOf(Order, selectedMode);
+            var next = Order[(index + 1) % Order.Length];
+            if (TrySetMode(next)) LocalDuelSettingsMenu.SaveFrameMode(next);
         }
 
         public bool TrySetMode(PracticeFrameMode mode)
         {
-            if (!isActiveAndEnabled || !IsOwner || (int)mode < 0 || (int)mode > 3) return false;
+            if (!isActiveAndEnabled || !IsOwner || (int)mode < 0 || (int)mode > (int)PracticeFrameMode.Limit240) return false;
             selectedMode = mode;
             appliedVsync = mode == PracticeFrameMode.DisplaySync ? 1 : 0;
-            appliedTarget = mode == PracticeFrameMode.Limit60 ? 60
-                : mode == PracticeFrameMode.Limit120 ? 120 : -1;
+            appliedTarget = mode switch
+            {
+                PracticeFrameMode.Limit30 => 30,
+                PracticeFrameMode.Limit60 => 60,
+                PracticeFrameMode.Limit120 => 120,
+                PracticeFrameMode.Limit144 => 144,
+                PracticeFrameMode.Limit240 => 240,
+                _ => -1
+            };
             QualitySettings.vSyncCount = appliedVsync;
             Application.targetFrameRate = appliedTarget;
             if (modeLabel != null)
-            {
-                modeLabel.text = "화면 설정: " + (mode == PracticeFrameMode.DisplaySync ? "수직 동기화"
-                    : mode == PracticeFrameMode.Limit60 ? "초당 60프레임 제한"
-                    : mode == PracticeFrameMode.Limit120 ? "초당 120프레임 제한" : "프레임 제한 없음");
-            }
+                modeLabel.text = "화면 설정: " + ModeName(mode);
             return true;
         }
+
+        internal static string ModeName(PracticeFrameMode mode) => mode switch
+        {
+            PracticeFrameMode.DisplaySync => "수직 동기화",
+            PracticeFrameMode.Limit30 => "30 FPS",
+            PracticeFrameMode.Limit60 => "60 FPS",
+            PracticeFrameMode.Limit120 => "120 FPS",
+            PracticeFrameMode.Limit144 => "144 FPS",
+            PracticeFrameMode.Limit240 => "240 FPS",
+            _ => "제한 없음"
+        };
 
         private void OnDisable()
         {

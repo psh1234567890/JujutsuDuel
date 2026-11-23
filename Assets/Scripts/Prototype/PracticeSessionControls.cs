@@ -42,6 +42,8 @@ namespace JujutsuDuel.Prototype
         private InfinityDefense hudInfinity;
         private DuelTechniqueRecovery hudRecovery;
         private TMP_Text defenseStatus;
+        private LocalDuelSettingsMenu settingsMenu;
+        internal LocalDuelSettingsMenu SettingsMenu => settingsMenu;
         private static readonly Color ReadyColor = new Color32(160, 225, 197, 255);
         private static readonly Color BusyColor = new Color32(255, 208, 133, 255);
         private static readonly Color BlockedColor = new Color32(255, 158, 174, 255);
@@ -142,6 +144,11 @@ namespace JujutsuDuel.Prototype
                 }
             }
             RefreshSpellStatus();
+            if (pausePanel != null)
+            {
+                settingsMenu = gameObject.AddComponent<LocalDuelSettingsMenu>();
+                settingsMenu.Configure(this, pausePanel, resumeButton);
+            }
         }
 
         private void Update()
@@ -165,6 +172,11 @@ namespace JujutsuDuel.Prototype
 
         public void TogglePause()
         {
+            if (settingsMenu != null && settingsMenu.IsOpen)
+            {
+                settingsMenu.Close();
+                return;
+            }
             TrySetPaused(!ownsPause);
         }
 
@@ -195,9 +207,12 @@ namespace JujutsuDuel.Prototype
                 Time.timeScale = 0f;
                 AudioListener.pause = true;
                 if (pausePanel != null) pausePanel.SetActive(true);
+                if (resumeButton != null)
+                    UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(resumeButton.gameObject);
             }
             else
             {
+                if (settingsMenu != null) settingsMenu.Close();
                 ReleasePause();
                 // A Resume button click / Esc+Q must not also punch or cast in
                 // the same input frame. Already-held keys require no new action.
@@ -215,7 +230,13 @@ namespace JujutsuDuel.Prototype
                 if (AudioListener.pause) AudioListener.pause = savedAudioPause;
                 ownsPause = false;
             }
-            if (pausePanel != null) pausePanel.SetActive(false);
+            if (pausePanel != null)
+            {
+                var selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+                if (selected != null && selected.transform.IsChildOf(pausePanel.transform))
+                    UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+                pausePanel.SetActive(false);
+            }
         }
 
         private void RefreshSpellStatus()
@@ -399,6 +420,7 @@ namespace JujutsuDuel.Prototype
 
         private void OnDisable()
         {
+            if (settingsMenu != null) settingsMenu.Close();
             if (helpButton != null) helpButton.onClick.RemoveListener(TogglePause);
             if (resumeButton != null) resumeButton.onClick.RemoveListener(Resume);
             if (restartButton != null) restartButton.onClick.RemoveListener(RestartPractice);

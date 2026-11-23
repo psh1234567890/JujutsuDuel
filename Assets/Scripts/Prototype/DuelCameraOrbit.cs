@@ -11,6 +11,16 @@ namespace JujutsuDuel.Prototype
         private const float ShoulderHeight = 1.5f;
         private const float AimHoldSeconds = .65f;
 
+        private static float sensitivityScale = 1f;
+        internal static float SensitivityScale
+        {
+            get => sensitivityScale;
+            set => sensitivityScale = Mathf.Clamp(value, .4f, 2f);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSensitivity() => sensitivityScale = 1f;
+
         private float yaw, pitch, distance;
         private float framingScale;
         private Vector3 previousActor;
@@ -36,7 +46,7 @@ namespace JujutsuDuel.Prototype
         {
             if (mouseDelta.sqrMagnitude > .001f)
             {
-                float sensitivity = firstPerson ? .12f : .16f;
+                float sensitivity = (firstPerson ? .12f : .16f) * sensitivityScale;
                 yaw = Mathf.Repeat(yaw + mouseDelta.x * sensitivity, 360f);
                 pitch -= mouseDelta.y * sensitivity;
                 lastLookTime = time;

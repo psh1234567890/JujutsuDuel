@@ -31,6 +31,7 @@ namespace JujutsuDuel.Diagnostics
         private Mouse mouse => devices.TestMouse;
         private string output;
         private bool quit, completed, checkSukunaMotion, checkMahoraga, simpleDomainOnly, skipScreenshots;
+        private bool settingsPersistence;
         private int errors, firstFrame;
         private float deadline;
 
@@ -38,6 +39,16 @@ namespace JujutsuDuel.Diagnostics
         private static void InstallStandalone()
         {
             if (Application.isEditor) return;
+            const string persistencePrefix = "--settings-persistence-qa=";
+            var persistence = Environment.GetCommandLineArgs().FirstOrDefault(a =>
+                a.StartsWith(persistencePrefix, StringComparison.Ordinal));
+            if (persistence != null)
+            {
+                if (!Environment.GetCommandLineArgs().Contains("--settings-verify"))
+                    LocalDuelSettingsMenu.ClearTestPreferences();
+                Begin(persistence.Substring(persistencePrefix.Length), true, settingsPersistence: true);
+                return;
+            }
             const string simplePrefix = "--simple-domain-qa=";
             var simpleArgument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith(simplePrefix, StringComparison.Ordinal));
             if (simpleArgument != null)
@@ -64,7 +75,8 @@ namespace JujutsuDuel.Diagnostics
             if (argument != null) Begin(argument.Substring(prefix.Length), true);
         }
 
-        public static void Begin(string path, bool quitWhenDone, bool checkSukunaMotion = false, bool checkMahoraga = false, bool simpleDomainOnly = false)
+        public static void Begin(string path, bool quitWhenDone, bool checkSukunaMotion = false,
+            bool checkMahoraga = false, bool simpleDomainOnly = false, bool settingsPersistence = false)
         {
             var host = new GameObject("Opt-in Local Duel verification");
             DontDestroyOnLoad(host);
@@ -77,6 +89,7 @@ namespace JujutsuDuel.Diagnostics
             runner.checkSukunaMotion = checkSukunaMotion;
             runner.checkMahoraga = checkMahoraga;
             runner.simpleDomainOnly = simpleDomainOnly;
+            runner.settingsPersistence = settingsPersistence;
             Directory.CreateDirectory(Path.GetDirectoryName(runner.output));
             runner.devices = new DuelVerificationInput();
             runner.firstFrame = Time.frameCount; runner.deadline = Time.realtimeSinceStartup + 90f;
@@ -234,6 +247,184 @@ namespace JujutsuDuel.Diagnostics
                         && rect.yMax <= Screen.height + 1f
                         && t.GetPreferredValues(t.text, size.x, 0f).y <= size.y + 2f;
                 }));
+        }
+
+        private IEnumerator VerifySettingsPersistence()
+        {
+            bool verification = Environment.GetCommandLineArgs().Contains("--settings-verify");
+            var menu = FindAnyObjectByType<LocalDuelMenu>();
+            if (menu == null)
+            {
+                CheckThat("Persistence begins from selection", false);
+                if (verification) LocalDuelSettingsMenu.ClearTestPreferences();
+                yield break;
+            }
+            if (verification)
+            {
+                CheckThat("Fresh process restores preferences on selection screen",
+                    Application.targetFrameRate == 60 && QualitySettings.vSyncCount == 0
+                    && Mathf.Abs(AudioListener.volume - .65f) < .001f
+                    && Mathf.Abs(DuelCameraOrbit.SensitivityScale - 1.4f) < .001f);
+            }
+            menu.gojoButton.onClick.Invoke();
+            yield return WaitScene(LocalDuelMenu.GojoScene);
+            Input(); yield return null; yield return null; yield return null;
+            var nav = Nav();
+            var panel = nav.controls.SettingsMenu;
+            var pacing = nav.GetComponent<PracticeFramePacing>();
+            CheckThat("Persistence menu and frame controller loaded",
+                panel != null && pacing != null);
+            if (panel == null || pacing == null)
+            {
+                if (verification) LocalDuelSettingsMenu.ClearTestPreferences();
+                yield break;
+            }
+            if (!verification)
+            {
+                nav.controls.TrySetPaused(true);
+                panel.OpenButton.onClick.Invoke();
+                CheckThat("Persistence phase opened settings", panel.IsOpen);
+                yield return Snapshot("settings-menu");
+                // Exercise native window mode transitions without affecting
+                // normal combat regression or the user's saved preferences.
+                panel.DisplayButton.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(1f);
+                CheckThat("Borderless fullscreen applied",
+                    Screen.fullScreenMode == FullScreenMode.FullScreenWindow && panel.DisplayIndex == 0);
+                panel.DisplayButton.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(1f);
+                CheckThat("Exclusive fullscreen applies or reports native fallback",
+                    Screen.fullScreenMode == FullScreenMode.ExclusiveFullScreen && panel.DisplayIndex == 1
+                    || Screen.fullScreenMode == FullScreenMode.FullScreenWindow && panel.DisplayIndex == 0,
+                    Screen.fullScreenMode);
+                int attempts = 0;
+                while (panel.DisplayIndex != 2 && attempts++ < 3)
+                    panel.DisplayButton.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(1f);
+                CheckThat("Windowed mode applied after fullscreen test",
+                    Screen.fullScreenMode == FullScreenMode.Windowed && panel.DisplayIndex == 2,
+                    Screen.fullScreenMode);
+                panel.FrameButton.onClick.Invoke();
+                panel.FrameButton.onClick.Invoke();
+                panel.VolumeSlider.value = .65f;
+                panel.SensitivitySlider.value = 1.4f;
+                panel.Close(); // Flushes the coalesced float preference writes.
+                CheckThat("Persistence phase saved test-only frame and sliders",
+                    PlayerPrefs.GetInt("JujutsuDuel.Local.TestSettings.Frame", -1) == (int)PracticeFrameMode.Limit60
+                    && Mathf.Abs(PlayerPrefs.GetFloat("JujutsuDuel.Local.TestSettings.Volume", -1) - .65f) < .001f
+                    && Mathf.Abs(PlayerPrefs.GetFloat("JujutsuDuel.Local.TestSettings.Sensitivity", -1) - 1.4f) < .001f);
+                CheckThat("Persistence settings applied before process exit",
+                    pacing.Mode == PracticeFrameMode.Limit60
+                    && Mathf.Abs(AudioListener.volume - .65f) < .001f
+                    && Mathf.Abs(DuelCameraOrbit.SensitivityScale - 1.4f) < .001f);
+            }
+            else
+            {
+                CheckThat("Fresh process restored frame policy",
+                    pacing.Mode == PracticeFrameMode.Limit60
+                    && Application.targetFrameRate == 60 && QualitySettings.vSyncCount == 0);
+                CheckThat("Fresh process restored audio volume",
+                    Mathf.Abs(AudioListener.volume - .65f) < .001f);
+                CheckThat("Fresh process restored camera sensitivity",
+                    Mathf.Abs(DuelCameraOrbit.SensitivityScale - 1.4f) < .001f);
+                LocalDuelSettingsMenu.ClearTestPreferences();
+                CheckThat("Test-only preferences cleaned after verification",
+                    !PlayerPrefs.HasKey("JujutsuDuel.Local.TestSettings.Frame")
+                    && !PlayerPrefs.HasKey("JujutsuDuel.Local.TestSettings.Volume")
+                    && !PlayerPrefs.HasKey("JujutsuDuel.Local.TestSettings.Sensitivity"));
+            }
+        }
+
+        private IEnumerator VerifySettingsMenu()
+        {
+            var nav = Nav();
+            var controls = nav.controls;
+            var settings = controls.SettingsMenu;
+            var pacing = nav.GetComponent<PracticeFramePacing>();
+            CheckThat("Local settings menu installed", settings != null
+                && settings.OpenButton != null && settings.BackButton != null && pacing != null);
+            if (settings == null || pacing == null) yield break;
+
+            float initialVolume = AudioListener.volume;
+            float initialSensitivity = DuelCameraOrbit.SensitivityScale;
+            var initialMode = pacing.Mode;
+            int initialQuality = QualitySettings.GetQualityLevel();
+            bool hadFrameSetting = PlayerPrefs.HasKey("JujutsuDuel.Local.Settings.Frame");
+            int originalSavedFrame = PlayerPrefs.GetInt("JujutsuDuel.Local.Settings.Frame", -42);
+            CheckThat("Settings expose supported resolutions", settings.ResolutionCount >= 1);
+            CheckThat("Game can enter pause before settings", controls.TrySetPaused(true)
+                && Mathf.Approximately(Time.timeScale, 0f) && AudioListener.pause);
+            settings.OpenButton.onClick.Invoke();
+            CheckThat("Settings cover guide while keeping the simulation paused",
+                settings.IsOpen && controls.IsPaused && !controls.PausePanel.transform.Find("Pause Guide").gameObject.activeSelf);
+            Canvas.ForceUpdateCanvases();
+            var card = GameObject.Find("Settings Card")?.GetComponent<RectTransform>();
+            CheckThat("Settings card remains on screen at active resolution",
+                card != null && ScreenRect(card).xMin >= -1f && ScreenRect(card).yMin >= -1f
+                && ScreenRect(card).xMax <= Screen.width + 1f && ScreenRect(card).yMax <= Screen.height + 1f);
+            CheckThat("Settings initially focus a real control",
+                UnityEngine.EventSystems.EventSystem.current != null
+                && UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject == settings.DisplayButton.gameObject);
+
+            var modes = new[] { PracticeFrameMode.Limit30, PracticeFrameMode.Limit60,
+                PracticeFrameMode.Limit120, PracticeFrameMode.Limit144, PracticeFrameMode.Limit240,
+                PracticeFrameMode.Unlimited, PracticeFrameMode.DisplaySync };
+            foreach (var mode in modes)
+            {
+                settings.FrameButton.onClick.Invoke();
+                int expected = mode switch
+                {
+                    PracticeFrameMode.Limit30 => 30,
+                    PracticeFrameMode.Limit60 => 60,
+                    PracticeFrameMode.Limit120 => 120,
+                    PracticeFrameMode.Limit144 => 144,
+                    PracticeFrameMode.Limit240 => 240,
+                    _ => -1
+                };
+                CheckThat("Settings apply " + mode + " FPS policy",
+                    pacing.Mode == mode && Application.targetFrameRate == expected
+                    && QualitySettings.vSyncCount == (mode == PracticeFrameMode.DisplaySync ? 1 : 0));
+            }
+
+            if (QualitySettings.names.Length > 1)
+            {
+                settings.QualityButton.onClick.Invoke();
+                CheckThat("Quality selector updates Unity quality and preserves FPS policy",
+                    QualitySettings.GetQualityLevel() != initialQuality
+                    && pacing.Mode == PracticeFrameMode.DisplaySync && QualitySettings.vSyncCount == 1);
+                for (int i = 1; i < QualitySettings.names.Length; i++) settings.QualityButton.onClick.Invoke();
+                CheckThat("Quality selector cycles back to initial quality",
+                    QualitySettings.GetQualityLevel() == initialQuality);
+            }
+            settings.VolumeSlider.value = .4f;
+            settings.SensitivitySlider.value = 1.35f;
+            CheckThat("Settings sliders apply real audio and look sensitivity",
+                Mathf.Abs(AudioListener.volume - .4f) < .001f
+                && Mathf.Abs(DuelCameraOrbit.SensitivityScale - 1.35f) < .001f);
+            CheckThat("Automated settings do not overwrite existing personal frame preferences",
+                PlayerPrefs.HasKey("JujutsuDuel.Local.Settings.Frame") == hadFrameSetting
+                && PlayerPrefs.GetInt("JujutsuDuel.Local.Settings.Frame", -42) == originalSavedFrame);
+
+            controls.TogglePause();
+            CheckThat("Esc from settings closes page but does not resume combat",
+                !settings.IsOpen && controls.IsPaused && Mathf.Approximately(Time.timeScale, 0f)
+                && AudioListener.pause);
+            controls.TogglePause();
+            CheckThat("Esc from guide resumes simulation", !controls.IsPaused
+                && Mathf.Approximately(Time.timeScale, 1f) && !AudioListener.pause);
+            CheckThat("Settings changes did not disturb health or energy",
+                nav.player.CurrentHealth == nav.player.MaximumHealth
+                && nav.player.GetComponent<CursedEnergy>().CurrentEnergy == nav.player.GetComponent<CursedEnergy>().MaximumEnergy);
+
+            pacing.TrySetMode(initialMode);
+            AudioListener.volume = initialVolume;
+            DuelCameraOrbit.SensitivityScale = initialSensitivity;
+            if (QualitySettings.GetQualityLevel() != initialQuality)
+            {
+                QualitySettings.SetQualityLevel(initialQuality, true);
+                pacing.TrySetMode(initialMode);
+            }
+            yield return null;
         }
 
         private void CheckVitals()
@@ -1085,6 +1276,12 @@ namespace JujutsuDuel.Diagnostics
         private IEnumerator Run()
         {
             Input(); yield return null; yield return null;
+            if (settingsPersistence)
+            {
+                yield return VerifySettingsPersistence();
+                Finish(true, null);
+                yield break;
+            }
             if (simpleDomainOnly)
             {
                 yield return VerifySimpleDomain();
@@ -1126,6 +1323,7 @@ namespace JujutsuDuel.Diagnostics
                 && (!nav.TryGetComponent(out DuelDomain domain) || !domain.IsActive));
             Input(); yield return null; yield return null; yield return null;
             Fresh(CombatCharacter.Gojo);
+            yield return VerifySettingsMenu();
             var ai = nav.opponent.GetComponent<PracticeOpponent>();
             Vector3 initial = nav.opponent.transform.position;
             ai.SetPassive(false); yield return new WaitForSecondsRealtime(1.4f);

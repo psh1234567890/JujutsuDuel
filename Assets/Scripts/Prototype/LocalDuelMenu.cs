@@ -25,6 +25,7 @@ namespace JujutsuDuel.Prototype
 
         private void Start()
         {
+            LocalDuelSettingsMenu.ApplyStartupPreferences();
             if (gojoButton == null || sukunaButton == null || status == null)
                 return;
 
