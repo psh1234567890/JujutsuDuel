@@ -197,6 +197,7 @@ namespace JujutsuDuel.NgoPrototype
         internal int BurnoutSeconds => burnoutSeconds.Value;
         internal int HealingOutput => healingOutput.Value;
         internal int BrainRepairs => brainRepairs.Value;
+        internal bool Dashing => dashActive.Value;
         internal bool DomainLocked => domainLocked.Value;
         internal bool Defending => defenseActive.Value;
         internal byte SimpleIntegrity => simpleIntegrity.Value;

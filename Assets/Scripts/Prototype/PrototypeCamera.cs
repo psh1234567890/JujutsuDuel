@@ -25,6 +25,12 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private bool rearFollow;
 
         private readonly DuelCameraOrbit orbit = new DuelCameraOrbit();
+        private readonly DuelCameraJuice juice = new DuelCameraJuice();
+        private PlayerMotor cameraMotor;
+        private DuelDomain cameraDomain;
+        private Health impactOpponent;
+        private float originalFieldOfView;
+        internal float CinematicFieldOfView => viewCamera != null ? viewCamera.fieldOfView : 0f;
         private Health playerHealth;
         private Camera viewCamera;
         private PlayerInputReader playerInput;
@@ -57,6 +63,16 @@ namespace JujutsuDuel.Prototype
                 playerHealth = target.GetComponent<Health>();
                 if (UsesRearFollow)
                 {
+                    originalFieldOfView = viewCamera != null ? viewCamera.fieldOfView : 62f;
+                    juice.Reset(originalFieldOfView, target.position);
+                    cameraMotor = target.GetComponent<PlayerMotor>();
+                    cameraDomain = target.GetComponent<DuelDomain>();
+                    if (cameraMotor != null) cameraMotor.DashStarted += OnCameraDash;
+                    if (playerHealth != null) playerHealth.Damaged += OnCameraDamageTaken;
+                    var navigation = FindAnyObjectByType<LocalDuelNavigation>();
+                    impactOpponent = navigation != null ? navigation.opponent : null;
+                    if (impactOpponent != null && impactOpponent != playerHealth)
+                        impactOpponent.Damaged += OnCameraDamageDealt;
                     blackFlash = target.GetComponent<BlackFlashPunch>();
                     foreach (var spell in target.GetComponents<HeldSpell>())
                         if (spell.Kind == AttackKind.Aka) aka = spell;
@@ -89,7 +105,18 @@ namespace JujutsuDuel.Prototype
         {
             if (IsFirstPerson && (playerInput == null || !playerInput.isActiveAndEnabled)) SetFirstPerson(false);
             UpdateCursor();
-            if (PracticeSessionControls.IsSimulationPaused(this)) return;
+            if (PracticeSessionControls.IsSimulationPaused(this))
+            {
+                if (UsesRearFollow)
+                {
+                    if (IsFirstPerson) ApplyFirstPersonPose();
+                    else ApplyRearPose(0f);
+                    juice.Step(target.position, orbit.Orientation, 0f, IsFirstPerson,
+                        false, false, false, false, true);
+                    if (viewCamera != null) viewCamera.fieldOfView = juice.FieldOfView;
+                }
+                return;
+            }
             if (target == null)
             {
                 return;
@@ -108,6 +135,7 @@ namespace JujutsuDuel.Prototype
                     currentDistance = Mathf.Lerp(currentDistance, requestedDistance, blend);
                     ApplyRearPose(Time.deltaTime);
                 }
+                ApplyCinematicPose(Time.unscaledDeltaTime);
                 return;
             }
             if (duelFraming || allowZoom)
@@ -133,6 +161,37 @@ namespace JujutsuDuel.Prototype
                 transform.position, target.position + offset, blend);
             currentFocus = target.position;
             LookAt(currentFocus);
+        }
+
+        private void OnCameraDash() => juice.Dash();
+
+        private void OnCameraDamageTaken(DamageResult result)
+        {
+            if (result.Applied) juice.Hit(result.ActualDamage, true);
+        }
+
+        private void OnCameraDamageDealt(DamageResult result)
+        {
+            if (result.Applied && result.Attack.Attacker == target)
+                juice.Hit(result.ActualDamage, false);
+        }
+
+        private void ApplyCinematicPose(float dt)
+        {
+            if (viewCamera == null || target == null) return;
+            bool aiming = aka != null && aka.AkaStatus == AkaAimStatus.Aiming;
+            juice.Step(target.position, orbit.Orientation, dt, IsFirstPerson, aiming,
+                cameraDomain != null && cameraDomain.IsCasting,
+                cameraDomain != null && cameraDomain.IsActive,
+                cameraMotor != null && cameraMotor.IsDashing, false);
+            viewCamera.fieldOfView = juice.FieldOfView;
+            Vector3 offset = juice.PositionOffset;
+            transform.position = !IsFirstPerson
+                ? CityArena.CameraPosition(DuelCameraOrbit.AimOrigin(target.position, orbit.Orientation),
+                    transform.position + offset)
+                : transform.position + offset;
+            if (!IsFirstPerson && juice.Roll != 0f)
+                transform.rotation *= Quaternion.AngleAxis(juice.Roll, Vector3.forward);
         }
 
         private Vector3 DesiredFocus()
@@ -297,6 +356,12 @@ namespace JujutsuDuel.Prototype
 
         private void OnDisable()
         {
+            if (cameraMotor != null) cameraMotor.DashStarted -= OnCameraDash;
+            if (playerHealth != null) playerHealth.Damaged -= OnCameraDamageTaken;
+            if (impactOpponent != null && impactOpponent != playerHealth)
+                impactOpponent.Damaged -= OnCameraDamageDealt;
+            if (viewCamera != null && UsesRearFollow)
+                viewCamera.fieldOfView = originalFieldOfView;
             SetFirstPerson(false);
             ReleaseCursor();
         }

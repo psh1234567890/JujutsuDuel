@@ -11,6 +11,10 @@ namespace JujutsuDuel.NgoPrototype
         private const float MaximumDistance = 18f;
         private const float ZoomStep = 1f;
         private readonly DuelCameraOrbit orbit = new DuelCameraOrbit();
+        private readonly DuelCameraJuice juice = new DuelCameraJuice();
+        private float defaultFieldOfView;
+        private bool previousDash;
+        internal float CinematicFieldOfView => view != null ? view.fieldOfView : 0f;
 
         private DuelNgoFighter owner;
         private Camera view;
@@ -36,6 +40,13 @@ namespace JujutsuDuel.NgoPrototype
             follow.ReleaseCursor();
             follow.owner = fighter;
             follow.view = camera;
+            follow.defaultFieldOfView = camera.fieldOfView;
+            if (!Application.isBatchMode && !System.Array.Exists(System.Environment.GetCommandLineArgs(),
+                arg => arg.Contains("smoke") || arg.Contains("qa")))
+                DuelCameraJuice.MotionScale = Mathf.Clamp01(PlayerPrefs.GetFloat("JujutsuDuel.Local.Settings.Motion", 1f));
+            follow.juice.Reset(follow.defaultFieldOfView, fighter.PresentationPosition);
+            follow.previousDash = false;
+            fighter.HealthPoints.OnValueChanged += follow.OnOwnerHealthChanged;
             follow.thirdPersonNearClip = camera.nearClipPlane;
             follow.eyeHeight = EyeHeight(fighter.GetComponent<CharacterController>());
             follow.body = fighter.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -52,6 +63,8 @@ namespace JujutsuDuel.NgoPrototype
             if (owner != fighter) return;
             SetFirstPerson(false);
             ReleaseCursor();
+            fighter.HealthPoints.OnValueChanged -= OnOwnerHealthChanged;
+            if (view != null) view.fieldOfView = defaultFieldOfView;
             owner = null;
             body = null;
             previousBodyVisibility = null;
@@ -115,12 +128,33 @@ namespace JujutsuDuel.NgoPrototype
             if (owner != null) UpdateView();
         }
 
+        private void OnOwnerHealthChanged(int before, int after)
+        {
+            if (after < before) juice.Hit(before - after, true);
+        }
+
         private void UpdateView()
         {
             Vector3 actor = owner.PresentationPosition;
+            float dt = Time.unscaledDeltaTime;
             Vector3 position = IsFirstPerson ? actor + Vector3.up * eyeHeight
-                : orbit.ViewPosition(actor, requestedDistance, Time.unscaledDeltaTime, owner.AkaStatus == AkaAimStatus.Aiming);
-            transform.SetPositionAndRotation(position, orbit.Orientation);
+                : orbit.ViewPosition(actor, requestedDistance, dt, owner.AkaStatus == AkaAimStatus.Aiming);
+            Quaternion orientation = orbit.Orientation;
+            bool dash = owner.Dashing;
+            if (dash && !previousDash) juice.Dash();
+            previousDash = dash;
+            juice.Step(actor, orientation, dt, IsFirstPerson,
+                owner.AkaStatus == AkaAimStatus.Aiming, owner.CastingDomain,
+                owner.DomainActive, dash, !HasActiveOwner);
+            Vector3 cameraPosition = !IsFirstPerson
+                ? CityArena.CameraPosition(DuelCameraOrbit.AimOrigin(actor, orientation),
+                    position + juice.PositionOffset)
+                : position + juice.PositionOffset;
+            transform.SetPositionAndRotation(cameraPosition,
+                !IsFirstPerson && juice.Roll != 0f
+                    ? orientation * Quaternion.AngleAxis(juice.Roll, Vector3.forward)
+                    : orientation);
+            if (view != null) view.fieldOfView = juice.FieldOfView;
         }
 
         internal static float EyeHeight(CharacterController capsule)
@@ -173,6 +207,12 @@ namespace JujutsuDuel.NgoPrototype
 
         private void OnDisable()
         {
+            if (owner != null)
+            {
+                owner.HealthPoints.OnValueChanged -= OnOwnerHealthChanged;
+                owner = null;
+            }
+            if (view != null) view.fieldOfView = defaultFieldOfView;
             SetFirstPerson(false);
             ReleaseCursor();
         }

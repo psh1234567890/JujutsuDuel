@@ -23,7 +23,7 @@ namespace JujutsuDuel.Prototype
         internal static void ClearTestPreferences()
         {
             if (!PersistenceVerification) return;
-            foreach (string name in new[] { "Display", "Width", "Height", "Frame", "Quality", "Volume", "Sensitivity" })
+            foreach (string name in new[] { "Display", "Width", "Height", "Frame", "Quality", "Volume", "Sensitivity", "Motion" })
                 PlayerPrefs.DeleteKey(TestKeyPrefix + name);
             PlayerPrefs.Save();
         }
@@ -50,8 +50,8 @@ namespace JujutsuDuel.Prototype
         private TMP_FontAsset font;
         private GameObject guide, returnButton, page;
         private Button openButton, displayButton, resolutionButton, frameButton, qualityButton, backButton;
-        private Slider volumeSlider, sensitivitySlider;
-        private TMP_Text volumeValue, sensitivityValue, footnote;
+        private Slider volumeSlider, sensitivitySlider, motionSlider;
+        private TMP_Text volumeValue, sensitivityValue, motionValue, footnote;
         private readonly List<Vector2Int> resolutions = new List<Vector2Int>();
         private int displayIndex, resolutionIndex, qualityIndex, originalQuality;
         private bool configured;
@@ -69,6 +69,7 @@ namespace JujutsuDuel.Prototype
         internal Button QualityButton => qualityButton;
         internal Slider VolumeSlider => volumeSlider;
         internal Slider SensitivitySlider => sensitivitySlider;
+        internal Slider MotionSlider => motionSlider;
         internal int DisplayIndex => displayIndex;
         internal int ResolutionCount => resolutions.Count;
 
@@ -94,6 +95,7 @@ namespace JujutsuDuel.Prototype
                 ? Mathf.Clamp01(PlayerPrefs.GetFloat(KeyPrefix + "Volume")) : 1f;
             DuelCameraOrbit.SensitivityScale = PlayerPrefs.HasKey(KeyPrefix + "Sensitivity")
                 ? PlayerPrefs.GetFloat(KeyPrefix + "Sensitivity") : 1f;
+            DuelCameraJuice.MotionScale = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyPrefix + "Motion", 1f));
 
             int selected = PlayerPrefs.GetInt(KeyPrefix + "Frame", (int)PracticeFrameMode.DisplaySync);
             if (selected < 0 || selected > (int)PracticeFrameMode.Limit240)
@@ -223,6 +225,7 @@ namespace JujutsuDuel.Prototype
                 AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyPrefix + "Volume"));
             if (PlayerPrefs.HasKey(KeyPrefix + "Sensitivity"))
                 DuelCameraOrbit.SensitivityScale = PlayerPrefs.GetFloat(KeyPrefix + "Sensitivity");
+            DuelCameraJuice.MotionScale = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyPrefix + "Motion", 1f));
             if (PlayerPrefs.HasKey(KeyPrefix + "Frame"))
             {
                 int frame = PlayerPrefs.GetInt(KeyPrefix + "Frame");
@@ -366,19 +369,19 @@ namespace JujutsuDuel.Prototype
             root.offsetMin = root.offsetMax = Vector2.zero;
             Image(root, new Color(0f, 0f, 0f, .68f), true);
 
-            var card = Rect("Settings Card", root, Vector2.zero, new Vector2(660f, 606f));
+            var card = Rect("Settings Card", root, Vector2.zero, new Vector2(660f, 700f));
             Image(card, Ink, true);
-            var stripe = Rect("Settings Accent", card, new Vector2(0f, 302f), new Vector2(660f, 4f));
+            var stripe = Rect("Settings Accent", card, new Vector2(0f, 348f), new Vector2(660f, 4f));
             Image(stripe, Accent);
-            Text("Settings Heading", card, new Vector2(0f, 257f), new Vector2(590f, 49f),
+            Text("Settings Heading", card, new Vector2(0f, 307f), new Vector2(590f, 49f),
                 "환경설정", 35f);
-            Text("Settings Subtitle", card, new Vector2(0f, 223f), new Vector2(590f, 24f),
+            Text("Settings Subtitle", card, new Vector2(0f, 271f), new Vector2(590f, 24f),
                 "로컬 대전 · 변경 즉시 적용", 15f, Muted);
-            float[] ys = { 159f, 96f, 33f, -30f, -93f, -156f };
+            float[] ys = { 215f, 154f, 93f, 32f, -29f, -90f, -151f };
             string[] names =
             {
                 "화면 모드", "해상도", "FPS / VSync",
-                "그래픽 품질", "전체 음량", "마우스 감도"
+                "그래픽 품질", "전체 음량", "마우스 감도", "카메라 역동성"
             };
             for (int i = 0; i < ys.Length; i++)
                 Text("Settings Row " + i, card, new Vector2(-192f, ys[i]),
@@ -393,17 +396,21 @@ namespace JujutsuDuel.Prototype
                 AudioListener.volume, SetVolume);
             sensitivitySlider = Slider("Sensitivity", card, new Vector2(103f, ys[5]), .4f, 2f,
                 DuelCameraOrbit.SensitivityScale, SetSensitivity);
+            motionSlider = Slider("Camera Motion", card, new Vector2(103f, ys[6]), 0f, 1f,
+                DuelCameraJuice.MotionScale, SetMotion);
             volumeValue = Text("Volume Value", card, new Vector2(274f, ys[4]),
                 new Vector2(68f, 30f), "", 16f);
             sensitivityValue = Text("Sensitivity Value", card, new Vector2(274f, ys[5]),
                 new Vector2(68f, 30f), "", 16f);
+            motionValue = Text("Camera Motion Value", card, new Vector2(274f, ys[6]),
+                new Vector2(68f, 30f), "", 16f);
 
-            footnote = Text("Settings Footnote", card, new Vector2(0f, -206f),
+            footnote = Text("Settings Footnote", card, new Vector2(0f, -218f),
                 new Vector2(590f, 29f), "", 15f, Muted);
 
-            var reset = Button("Settings Defaults", card, new Vector2(-157f, -261f),
+            var reset = Button("Settings Defaults", card, new Vector2(-157f, -291f),
                 new Vector2(286f, 46f), "기본값 복원", Card);
-            backButton = Button("Settings Back", card, new Vector2(157f, -261f),
+            backButton = Button("Settings Back", card, new Vector2(157f, -291f),
                 new Vector2(286f, 46f), "일시정지 메뉴로", new Color32(33, 84, 123, 255));
 
             displayButton.onClick.AddListener(CycleDisplay);
@@ -500,13 +507,20 @@ namespace JujutsuDuel.Prototype
             Refresh();
         }
 
+        private void SetMotion(float value)
+        {
+            DuelCameraJuice.MotionScale = Mathf.Clamp01(value);
+            SaveFloat("Motion", DuelCameraJuice.MotionScale);
+            Refresh();
+        }
+
         private void ResetDefaults()
         {
             floatingSavePending = false;
             // Delete before changing options: Reset returns to installation defaults.
             if (!AutomatedRun)
             {
-                foreach (string key in new[] { "Display", "Width", "Height", "Frame", "Quality", "Volume", "Sensitivity" })
+                foreach (string key in new[] { "Display", "Width", "Height", "Frame", "Quality", "Volume", "Sensitivity", "Motion" })
                     PlayerPrefs.DeleteKey(KeyPrefix + key);
                 PlayerPrefs.Save();
             }
@@ -518,6 +532,7 @@ namespace JujutsuDuel.Prototype
             pacing.TrySetMode(PracticeFrameMode.DisplaySync);
             AudioListener.volume = 1f;
             DuelCameraOrbit.SensitivityScale = 1f;
+            DuelCameraJuice.MotionScale = 1f;
             Refresh();
         }
 
@@ -535,8 +550,10 @@ namespace JujutsuDuel.Prototype
                 ? QualitySettings.names[Mathf.Clamp(qualityIndex, 0, QualitySettings.names.Length - 1)] : "-";
             if (volumeSlider != null) volumeSlider.SetValueWithoutNotify(AudioListener.volume);
             if (sensitivitySlider != null) sensitivitySlider.SetValueWithoutNotify(DuelCameraOrbit.SensitivityScale);
+            if (motionSlider != null) motionSlider.SetValueWithoutNotify(DuelCameraJuice.MotionScale);
             if (volumeValue != null) volumeValue.text = Mathf.RoundToInt(AudioListener.volume * 100f) + "%";
             if (sensitivityValue != null) sensitivityValue.text = DuelCameraOrbit.SensitivityScale.ToString("0.00") + "x";
+            if (motionValue != null) motionValue.text = Mathf.RoundToInt(DuelCameraJuice.MotionScale * 100f) + "%";
             if (footnote != null)
                 footnote.text = DisplayModes[displayIndex] == FullScreenMode.FullScreenWindow
                     ? "테두리 없는 전체 화면은 모니터 해상도를 사용해"

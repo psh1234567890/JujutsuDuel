@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using JujutsuDuel.NgoPrototype;
+using JujutsuDuel.Prototype;
 using UnityEngine;
 
 namespace JujutsuDuel.Diagnostics
@@ -93,6 +94,30 @@ namespace JujutsuDuel.Diagnostics
                 };
                 CheckThat("Round presentation maps verified state: " + state, meaningful);
             }
+
+            // Shared camera model is presentation-only; no server RPC involved.
+            float savedMotion = DuelCameraJuice.MotionScale;
+            DuelCameraJuice.MotionScale = 1f;
+            var juice = new DuelCameraJuice();
+            juice.Reset(62f, Vector3.zero);
+            juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                false, false, false, false, false, false);
+            float rest = juice.FieldOfView;
+            juice.Dash();
+            juice.Step(new Vector3(0f, 0f, .1f), Quaternion.identity, 1f / 60f,
+                false, false, false, false, true, false);
+            CheckThat("NGO dynamic dash camera expands FOV", juice.FieldOfView > rest);
+            juice.Hit(120, true);
+            juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                false, false, false, false, false, false);
+            CheckThat("NGO hit shock remains bounded", juice.Trauma > 0f
+                && Mathf.Abs(juice.Roll) <= 1.6f);
+            DuelCameraJuice.MotionScale = 0f;
+            juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                false, false, false, false, false, false);
+            CheckThat("NGO camera accessibility zeroes shake", juice.Roll == 0f
+                && juice.PositionOffset == Vector3.zero);
+            DuelCameraJuice.MotionScale = savedMotion;
 
             report.completed = true;
             report.passed = report.checks.All(check => check.passed);

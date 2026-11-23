@@ -363,6 +363,46 @@ namespace JujutsuDuel.Diagnostics
             }
         }
 
+        private void VerifyCinematicCameraModel()
+        {
+            float saved = DuelCameraJuice.MotionScale;
+            DuelCameraJuice.MotionScale = 1f;
+            var juice = new DuelCameraJuice();
+            juice.Reset(62f, Vector3.zero);
+            juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                false, false, false, false, false, false);
+            float baseFov = juice.FieldOfView;
+            juice.Dash();
+            juice.Step(new Vector3(0f, 0f, .3f), Quaternion.identity, 1f / 60f,
+                false, false, false, false, true, false);
+            CheckThat("Dash widens the cinematic camera view", juice.FieldOfView > baseFov
+                && juice.PositionOffset.z < 0f);
+            juice.Hit(140, true);
+            juice.Step(new Vector3(0f, 0f, .35f), Quaternion.identity, 1f / 60f,
+                false, false, false, false, false, false);
+            CheckThat("Heavy hit adds bounded presentation trauma",
+                juice.Trauma > .3f && Mathf.Abs(juice.Roll) <= 1.6f
+                && juice.PositionOffset.magnitude <= 1.2f);
+            for (int i = 0; i < 150; i++)
+                juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                    false, false, false, false, false, false);
+            CheckThat("Cinematic dash and hit settle after release",
+                juice.Trauma < .001f && Mathf.Abs(juice.FieldOfView - baseFov) < .35f
+                && Mathf.Abs(juice.Roll) < .001f);
+            juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                false, false, true, false, false, false);
+            CheckThat("Domain cast produces controlled cinematic framing",
+                juice.FieldOfView < baseFov && Mathf.Abs(juice.Roll) <= 1.6f);
+            DuelCameraJuice.MotionScale = 0f;
+            juice.Hit(600, true);
+            juice.Dash();
+            juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                false, false, false, false, true, false);
+            CheckThat("Camera effects accessibility setting removes shake/roll",
+                juice.Roll == 0f && juice.PositionOffset == Vector3.zero);
+            DuelCameraJuice.MotionScale = saved;
+        }
+
         private IEnumerator VerifySettingsMenu()
         {
             var nav = Nav();
@@ -375,6 +415,7 @@ namespace JujutsuDuel.Diagnostics
 
             float initialVolume = AudioListener.volume;
             float initialSensitivity = DuelCameraOrbit.SensitivityScale;
+            float initialMotion = DuelCameraJuice.MotionScale;
             var initialMode = pacing.Mode;
             int initialQuality = QualitySettings.GetQualityLevel();
             bool hadFrameSetting = PlayerPrefs.HasKey("JujutsuDuel.Local.Settings.Frame");
@@ -426,9 +467,11 @@ namespace JujutsuDuel.Diagnostics
             }
             settings.VolumeSlider.value = .4f;
             settings.SensitivitySlider.value = 1.35f;
-            CheckThat("Settings sliders apply real audio and look sensitivity",
+            settings.MotionSlider.value = .25f;
+            CheckThat("Settings sliders apply audio, look sensitivity, and camera motion",
                 Mathf.Abs(AudioListener.volume - .4f) < .001f
-                && Mathf.Abs(DuelCameraOrbit.SensitivityScale - 1.35f) < .001f);
+                && Mathf.Abs(DuelCameraOrbit.SensitivityScale - 1.35f) < .001f
+                && Mathf.Abs(DuelCameraJuice.MotionScale - .25f) < .001f);
             CheckThat("Automated settings do not overwrite existing personal frame preferences",
                 PlayerPrefs.HasKey("JujutsuDuel.Local.Settings.Frame") == hadFrameSetting
                 && PlayerPrefs.GetInt("JujutsuDuel.Local.Settings.Frame", -42) == originalSavedFrame);
@@ -447,6 +490,7 @@ namespace JujutsuDuel.Diagnostics
             pacing.TrySetMode(initialMode);
             AudioListener.volume = initialVolume;
             DuelCameraOrbit.SensitivityScale = initialSensitivity;
+            DuelCameraJuice.MotionScale = initialMotion;
             if (QualitySettings.GetQualityLevel() != initialQuality)
             {
                 QualitySettings.SetQualityLevel(initialQuality, true);
@@ -1304,6 +1348,7 @@ namespace JujutsuDuel.Diagnostics
         private IEnumerator Run()
         {
             Input(); yield return null; yield return null;
+            VerifyCinematicCameraModel();
             if (settingsPersistence)
             {
                 yield return VerifySettingsPersistence();

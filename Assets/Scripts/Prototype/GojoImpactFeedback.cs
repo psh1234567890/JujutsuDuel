@@ -96,6 +96,9 @@ namespace JujutsuDuel.Prototype
         private void LateUpdate()
         {
             if (viewCamera == null || Time.unscaledTime >= shakeUntil) return;
+            // New rear-follow camera applies one bounded impulse. Avoid
+            // layering the legacy high-frequency shake on top of it.
+            if (viewCamera.TryGetComponent(out PrototypeCamera rig) && rig.UsesRearFollow) return;
             float strength = Mathf.Clamp01((shakeUntil - Time.unscaledTime) / Mathf.Max(0.001f, shakeDuration));
             appliedShake = (viewCamera.transform.right * Mathf.Sin(Time.unscaledTime * 161f)
                 + viewCamera.transform.up * Mathf.Cos(Time.unscaledTime * 193f)) * (strength * shakeDistance);
