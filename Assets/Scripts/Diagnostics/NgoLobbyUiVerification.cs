@@ -60,6 +60,7 @@ namespace JujutsuDuel.Diagnostics
             {
                 Rect expanded = DuelNgoLobby.LayoutBounds(size.x, size.y, false);
                 Rect compact = DuelNgoLobby.LayoutBounds(size.x, size.y, true);
+                Rect result = DuelNgoLobby.ResultLayoutBounds(size.x, size.y);
                 bool Visible(Rect r) => r.xMin >= 0 && r.yMin >= 0
                     && r.xMax <= size.x && r.yMax <= size.y
                     && r.width > 0 && r.height > 0;
@@ -67,6 +68,30 @@ namespace JujutsuDuel.Diagnostics
                 CheckThat("Combat panel fits " + size.x + "x" + size.y, Visible(compact));
                 CheckThat("Combat panel stays smaller at " + size.x + "x" + size.y,
                     compact.width < expanded.width && compact.height < expanded.height);
+                CheckThat("Terminal result modal fits " + size.x + "x" + size.y, Visible(result)
+                    && result.width >= 300f && result.height >= 280f);
+            }
+
+            foreach (var state in new[]
+            {
+                DuelNgoFighter.RoundState.Waiting, DuelNgoFighter.RoundState.Active,
+                DuelNgoFighter.RoundState.Won, DuelNgoFighter.RoundState.Lost,
+                DuelNgoFighter.RoundState.Draw
+            })
+            {
+                bool terminal = state == DuelNgoFighter.RoundState.Won
+                    || state == DuelNgoFighter.RoundState.Lost || state == DuelNgoFighter.RoundState.Draw;
+                CheckThat("Only terminal states show results: " + state,
+                    DuelNgoLobby.IsResult(state) == terminal);
+                string label = DuelNgoLobby.ResultTitle(state);
+                bool meaningful = state switch
+                {
+                    DuelNgoFighter.RoundState.Won => label == "VICTORY",
+                    DuelNgoFighter.RoundState.Lost => label == "DEFEAT",
+                    DuelNgoFighter.RoundState.Draw => label == "DRAW",
+                    _ => string.IsNullOrEmpty(label)
+                };
+                CheckThat("Round presentation maps verified state: " + state, meaningful);
             }
 
             report.completed = true;

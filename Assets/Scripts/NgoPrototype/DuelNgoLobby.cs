@@ -511,6 +511,9 @@ namespace JujutsuDuel.NgoPrototype
 
         private void Update()
         {
+            var local = manager.LocalClient?.PlayerObject?.GetComponent<DuelNgoFighter>();
+            resultVisible = local != null && IsResult(local.Round.Value);
+            resultBounds = ResultLayoutBounds(Screen.width, Screen.height);
             // Apply UI actions outside OnGUI to avoid IMGUI layout/repaint
             // mismatches when the network state changes after a button press.
             if (pendingUiAction != LobbyAction.None) RunUiAction();
@@ -528,6 +531,27 @@ namespace JujutsuDuel.NgoPrototype
         }
 
         private static Rect hudBounds = new Rect(12f, 12f, 480f, 580f);
+        private static Rect resultBounds = new Rect(240f, 190f, 540f, 340f);
+        private static bool resultVisible;
+
+        internal static bool IsResult(DuelNgoFighter.RoundState round) =>
+            round == DuelNgoFighter.RoundState.Won || round == DuelNgoFighter.RoundState.Lost
+            || round == DuelNgoFighter.RoundState.Draw;
+
+        internal static string ResultTitle(DuelNgoFighter.RoundState round) => round switch
+        {
+            DuelNgoFighter.RoundState.Won => "VICTORY",
+            DuelNgoFighter.RoundState.Lost => "DEFEAT",
+            DuelNgoFighter.RoundState.Draw => "DRAW",
+            _ => ""
+        };
+
+        internal static Rect ResultLayoutBounds(int width, int height)
+        {
+            float w = Mathf.Min(540f, Mathf.Max(1f, width - 24f));
+            float h = Mathf.Min(340f, Mathf.Max(1f, height - 24f));
+            return new Rect((width - w) * .5f, (height - h) * .5f, w, h);
+        }
         private bool expandWhileFighting, showNetwork, showControls;
         private Vector2 scrollPosition;
         private readonly List<DuelNgoFighter> uiRoster = new List<DuelNgoFighter>();
@@ -575,8 +599,11 @@ namespace JujutsuDuel.NgoPrototype
             return new Rect(12f, 12f, w, h);
         }
 
-        internal static bool BlocksPointer(Vector2 pointer) =>
-            hudBounds.Contains(new Vector2(pointer.x, Screen.height - pointer.y));
+        internal static bool BlocksPointer(Vector2 pointer)
+        {
+            var guiPoint = new Vector2(pointer.x, Screen.height - pointer.y);
+            return hudBounds.Contains(guiPoint) || resultVisible && resultBounds.Contains(guiPoint);
+        }
 
         private static void Paint(Rect rect, Color tint)
         {
@@ -675,6 +702,9 @@ namespace JujutsuDuel.NgoPrototype
             bool fighting = manager.IsListening && fighter != null &&
                 fighter.Round.Value == DuelNgoFighter.RoundState.Active;
             bool compact = fighting && !expandWhileFighting;
+            bool showingResult = fighter != null && IsResult(fighter.Round.Value);
+            resultVisible = showingResult;
+            resultBounds = ResultLayoutBounds(Screen.width, Screen.height);
             hudBounds = LayoutBounds(Screen.width, Screen.height, compact);
             Styles();
             Paint(hudBounds, new Color32(10, 17, 30, 239));
@@ -696,6 +726,70 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.EndVertical();
             GUILayout.EndArea();
             if (manager.IsListening) DrawCombatVitals(fighter);
+            if (showingResult) DrawRoundResult(fighter);
+        }
+
+        private void DrawRoundResult(DuelNgoFighter fighter)
+        {
+            var round = fighter.Round.Value;
+            if (!IsResult(round)) return;
+            // A modal foreground verdict is only shown after the host has
+            // replicated the terminal round state. During an ongoing round,
+            // an eliminated player still sees the room's normal HUD.
+            Paint(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0f, .02f, .05f, .54f));
+            Paint(resultBounds, new Color32(10, 19, 33, 249));
+            Color accent = round == DuelNgoFighter.RoundState.Won
+                ? new Color32(125, 199, 255, 255)
+                : round == DuelNgoFighter.RoundState.Lost
+                    ? new Color32(255, 133, 155, 255) : new Color32(202, 194, 228, 255);
+            Paint(new Rect(resultBounds.x, resultBounds.y, resultBounds.width, 5f), accent);
+            GUILayout.BeginArea(resultBounds);
+            GUILayout.BeginVertical();
+            GUILayout.Space(18f);
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("JUJUTSU DUEL / MATCH COMPLETE", sectionStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.Space(10f);
+            var outcomeStyle = new GUIStyle(titleStyle)
+            {
+                fontSize = 44, alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = accent }
+            };
+            GUILayout.Label(ResultTitle(round), outcomeStyle, GUILayout.Height(66f));
+            var center = new GUIStyle(stateStyle) { alignment = TextAnchor.MiddleCenter };
+            string hero = fighter.Gojo ? "GOJO" : "SUKUNA";
+            GUILayout.Label(hero + "  |  " + (round == DuelNgoFighter.RoundState.Won ? "ROUND WINNER"
+                : round == DuelNgoFighter.RoundState.Lost ? "ROUND LOST"
+                : "NO WINNER"), center, GUILayout.Height(30f));
+            GUILayout.Space(10f);
+            GUILayout.Label("HP  " + fighter.HealthPoints.Value + "     CE  " +
+                fighter.EnergyPoints.Value, center);
+            GUILayout.Space(9f);
+            GUILayout.Label(manager.IsHost
+                ? (slots.Count >= 2 ? "Host can restart with the same connected players."
+                    : "At least two connected players are required to restart.")
+                : "Waiting for host to start the next round.", center);
+            GUILayout.Space(15f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(16f);
+            if (manager.IsHost)
+            {
+                bool previous = GUI.enabled;
+                GUI.enabled = !roundActive && slots.Count >= 2 && !manager.ShutdownInProgress;
+                if (GUILayout.Button("START NEXT ROUND", actionStyle, GUILayout.Height(44f)))
+                    pendingUiAction = LobbyAction.StartRound;
+                GUI.enabled = previous;
+            }
+            else
+                GUILayout.Label("HOST CONTROLS NEXT ROUND", center, GUILayout.Height(44f));
+            if (GUILayout.Button("LEAVE ROOM", actionStyle, GUILayout.Width(148f), GUILayout.Height(44f)))
+                pendingUiAction = LobbyAction.Disconnect;
+            GUILayout.Space(16f);
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+            GUILayout.EndArea();
         }
 
         private void DrawCompact(DuelNgoFighter fighter)
@@ -1001,6 +1095,7 @@ namespace JujutsuDuel.NgoPrototype
 
         private void OnDestroy()
         {
+            resultVisible = false;
             if (cityBreach != null) cityBreach.Changed -= QueueCityState;
             if (manager == null) return;
             manager.CustomMessagingManager?.UnregisterNamedMessageHandler(CityStateMessage);

@@ -153,6 +153,34 @@ namespace JujutsuDuel.Diagnostics
         private static string SpellLabel(string name) => FindObjectsByType<TMP_Text>()
             .FirstOrDefault(t => t.name == name)?.text ?? "";
 
+        private void CheckResultView(LocalDuelNavigation nav, DuelOutcome expected,
+            string expectedHeading, int expectedPlayerHp, int expectedOpponentHp)
+        {
+            var result = nav.duel;
+            bool visible = result != null && result.Outcome == expected && result.ResultVisible;
+            CheckThat(expected + " shows modal result and dimming layer",
+                visible && result.BackdropVisible);
+            if (!visible) return;
+            CheckThat(expected + " headline uses authoritative round outcome",
+                result.ResultHeading == expectedHeading && !string.IsNullOrEmpty(result.ResultDetail),
+                "heading=" + result.ResultHeading + " detail=" + result.ResultDetail
+                + " expected=" + expectedHeading);
+            CheckThat(expected + " reports both actual remaining HP values",
+                result.RemainingHealthText.Contains("내 체력 " + expectedPlayerHp + " / ")
+                && result.RemainingHealthText.Contains("상대 체력 " + expectedOpponentHp + " / "),
+                result.RemainingHealthText);
+            Canvas.ForceUpdateCanvases();
+            var panel = nav.duel.GetComponentInChildren<RectTransform>(true);
+            var card = GameObject.Find("Duel Result")?.GetComponent<RectTransform>();
+            var bounds = card != null ? ScreenRect(card) : default;
+            CheckThat(expected + " result card fits current screen",
+                card != null && bounds.xMin >= -1f && bounds.yMin >= -1f
+                && bounds.xMax <= Screen.width + 1f && bounds.yMax <= Screen.height + 1f);
+            CheckThat(expected + " offers the existing rematch and return actions",
+                nav.rematchButton != null && nav.resultReturnButton != null
+                && nav.rematchButton.interactable && nav.resultReturnButton.interactable);
+        }
+
         private IEnumerator VerifySpecialHud()
         {
             FindAnyObjectByType<LocalDuelMenu>().gojoButton.onClick.Invoke();
@@ -1404,15 +1432,21 @@ namespace JujutsuDuel.Diagnostics
             nav = Nav(); nav.opponent.ApplyDamage(nav.opponent.MaximumHealth); yield return null; yield return null;
             CheckThat("Victory latches and blocks combat", nav.duel.Outcome == DuelOutcome.Victory
                 && !nav.player.GetComponent<PlayerInputReader>().enabled && nav.player.IsDamageStopped);
+            CheckResultView(nav, DuelOutcome.Victory, "승리", nav.player.CurrentHealth,
+                nav.opponent.CurrentHealth);
             yield return Snapshot("gojo-victory");
             previous = nav.player; nav.rematchButton.onClick.Invoke(); yield return WaitReplacement(previous);
             QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
             nav = Nav(); nav.player.ApplyDamage(nav.player.MaximumHealth); yield return null; yield return null;
             CheckThat("Defeat latches", nav.duel.Outcome == DuelOutcome.Defeat);
+            CheckResultView(nav, DuelOutcome.Defeat, "패배", nav.player.CurrentHealth,
+                nav.opponent.CurrentHealth);
             previous = nav.player; yield return KeyPress(Key.R); yield return WaitReplacement(previous);
             QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
             nav = Nav(); nav.player.ApplyDamage(nav.player.MaximumHealth); nav.opponent.ApplyDamage(nav.opponent.MaximumHealth); yield return null; yield return null;
             CheckThat("Same-frame double KO draws", nav.duel.Outcome == DuelOutcome.Draw);
+            CheckResultView(nav, DuelOutcome.Draw, "무승부", nav.player.CurrentHealth,
+                nav.opponent.CurrentHealth);
             nav.resultReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);
             CheckThat("Result return clears combat and time", FindAnyObjectByType<Health>() == null
                 && FindObjectsByType<SpellOrb>().Length == 0 && Mathf.Approximately(Time.timeScale, 1f) && !AudioListener.pause);
