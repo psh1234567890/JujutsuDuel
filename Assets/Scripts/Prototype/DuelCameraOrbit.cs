@@ -22,7 +22,36 @@ namespace JujutsuDuel.Prototype
         private static void ResetSensitivity() => sensitivityScale = 1f;
 
         private float yaw, pitch, distance;
-        private float framingScale;
+        private float framingScale, filteredSpeed;
+        internal float FramingScale => framingScale;
+        internal static float DesiredFramingScale(float speed, bool airborne, float separation,
+            float heightGap, bool aiming, bool classic, float motion)
+        {
+            if (classic) return 1f;
+            if (aiming) return .61f;
+            // Broaden a close duel and high-speed aerial pursuit without turning
+            // the view or changing either fighter's aim.
+            float proximity = Mathf.Clamp01(1f - separation / 9f);
+            float flight = airborne ? Mathf.InverseLerp(8f, 42f, speed) : 0f;
+            float vertical = airborne && separation <= 45f
+                ? Mathf.InverseLerp(3f, 22f, Mathf.Abs(heightGap)) : 0f;
+            float desired = .68f + .30f * proximity + .52f * flight + .16f * vertical;
+            return Mathf.Lerp(.68f, Mathf.Clamp(desired, .68f, 1.38f), Mathf.Clamp01(motion));
+        }
+
+        internal static float Smooth(float current, float desired, float rate, float dt) =>
+            Mathf.Lerp(current, desired, 1f - Mathf.Exp(-rate * Mathf.Max(0f, dt)));
+
+        internal static bool VisibleOpponent(Vector3 actor, Vector3 opponent)
+        {
+            Vector3 difference = opponent - actor;
+            return difference.sqrMagnitude <= 45f * 45f &&
+                !Physics.Linecast(actor + Vector3.up * 1.5f, opponent + Vector3.up * 1.5f,
+                    CityArena.GeometryMask, QueryTriggerInteraction.Ignore);
+        }
+
+        internal static Vector3 AimScreenPoint(Camera view, Vector3 aimPoint) =>
+            view.WorldToScreenPoint(aimPoint);
         private Vector3 previousActor;
         private bool sampledActor;
         internal bool ClassicFraming { get; set; }
@@ -37,6 +66,7 @@ namespace JujutsuDuel.Prototype
             yaw = FacingYaw = bodyYaw;
             pitch = 0f;
             framingScale = .68f;
+            filteredSpeed = 0f;
             distance = DefaultDistance * framingScale;
             sampledActor = false;
             lastLookTime = float.NegativeInfinity;
@@ -65,24 +95,30 @@ namespace JujutsuDuel.Prototype
             }
         }
 
-        internal Vector3 ViewPosition(Vector3 actor, float requestedDistance, float dt, bool aimingAka)
+        internal Vector3 ViewPosition(Vector3 actor, float requestedDistance, float dt, bool aimingAka,
+            Vector3? nearbyOpponent = null)
         {
             if (dt > 0f)
             {
                 Vector3 step = sampledActor ? actor - previousActor : Vector3.zero;
                 previousActor = actor;
                 sampledActor = true;
-                float speed = step.magnitude / dt;
-                float flight = !aimingAka && speed > 12f && PlayerMotor.IsAboveSurface(actor)
-                    ? Mathf.InverseLerp(12f, 40f, speed) : 0f;
-                float desiredScale = ClassicFraming ? 1f : aimingAka ? .61f : Mathf.Lerp(.68f, 1.18f, flight);
-                framingScale = Mathf.Lerp(framingScale, desiredScale, 1f - Mathf.Exp(-6f * dt));
+                // Do not interpret a spawn/reconciliation teleport as continuous flight.
+                float speed = step.magnitude > Mathf.Max(3f, 100f * dt) ? 0f : step.magnitude / dt;
+                filteredSpeed = Smooth(filteredSpeed, Mathf.Min(85f, speed), 9f, dt);
+                float separation = nearbyOpponent.HasValue ? Vector3.Distance(actor, nearbyOpponent.Value)
+                    : float.PositiveInfinity;
+                float heightGap = nearbyOpponent.HasValue ? nearbyOpponent.Value.y - actor.y : 0f;
+                float desiredScale = DesiredFramingScale(filteredSpeed, PlayerMotor.IsAboveSurface(actor),
+                    separation, heightGap, aimingAka, ClassicFraming, DuelCameraJuice.MotionScale);
+                framingScale = Smooth(framingScale, desiredScale, 7f, dt);
             }
             requestedDistance = Mathf.Max(1.8f, requestedDistance * framingScale);
             Vector3 pivot = AimOrigin(actor, Orientation);
             Vector3 clipped = CityArena.CameraPosition(pivot, pivot - Forward * requestedDistance);
             float available = Vector3.Distance(pivot, clipped);
-            distance = Mathf.Min(available, Mathf.Lerp(distance, requestedDistance, 1f - Mathf.Exp(-14f * dt)));
+            // Snap inward on obstruction, ease out after clearing the wall.
+            distance = Mathf.Min(available, Smooth(distance, requestedDistance, 10f, dt));
             return pivot - Forward * distance;
         }
 

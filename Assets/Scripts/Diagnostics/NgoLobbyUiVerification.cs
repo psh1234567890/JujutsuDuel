@@ -117,6 +117,21 @@ namespace JujutsuDuel.Diagnostics
                 false, false, false, false, false, false);
             CheckThat("NGO camera accessibility zeroes shake", juice.Roll == 0f
                 && juice.PositionOffset == Vector3.zero);
+            DuelCameraJuice.MotionScale = 1f;
+            juice.Hit(150, true);
+            juice.Dash();
+            juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                true, false, false, true, true, false);
+            CheckThat("NGO first person retains stable eye position",
+                juice.PositionOffset == Vector3.zero && juice.Roll == 0f);
+            float ground = DuelCameraOrbit.DesiredFramingScale(0f, false, 100f, 0f, false, false, 1f);
+            CheckThat("NGO close duel expands shared framing",
+                DuelCameraOrbit.DesiredFramingScale(0f, false, 2f, 0f, false, false, 1f) > ground);
+            CheckThat("NGO aerial pursuit expands shared framing",
+                DuelCameraOrbit.DesiredFramingScale(42f, true, 30f, 20f, false, false, 1f) > ground);
+            CheckThat("NGO reduced motion preserves default framing",
+                Mathf.Approximately(DuelCameraOrbit.DesiredFramingScale(42f, true, 2f, 20f,
+                    false, false, 0f), ground));
             DuelCameraJuice.MotionScale = savedMotion;
 
             // Pure serialization checks exercise every independent slot without

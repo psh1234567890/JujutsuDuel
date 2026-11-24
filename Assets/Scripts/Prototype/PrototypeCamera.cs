@@ -289,7 +289,13 @@ namespace JujutsuDuel.Prototype
         private void ApplyRearPose(float dt)
         {
             currentFocus = target.position;
-            transform.SetPositionAndRotation(orbit.ViewPosition(currentFocus, currentDistance, dt, aka?.AkaStatus == AkaAimStatus.Aiming), orbit.Orientation);
+            Vector3? opponent = null;
+            if (dt > 0f && impactOpponent != null && impactOpponent.isActiveAndEnabled
+                && !impactOpponent.IsDefeated
+                && DuelCameraOrbit.VisibleOpponent(currentFocus, impactOpponent.transform.position))
+                opponent = impactOpponent.transform.position;
+            transform.SetPositionAndRotation(orbit.ViewPosition(currentFocus, currentDistance, dt,
+                aka?.AkaStatus == AkaAimStatus.Aiming, opponent), orbit.Orientation);
         }
 
         private void ReadFirstPersonLook(Mouse mouse)

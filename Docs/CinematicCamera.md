@@ -44,3 +44,22 @@ it never moves the fighter, changes network authority, or applies hit-stop.
   sequences, wall occlusion, 30 vs 144 FPS, low- and high-sensitivity
   control, and two physical computers. Do not treat automated tests as
   verification of subjective feel or frame-pacing quality.
+
+## Adaptive close-combat and aerial framing
+
+- Rear-follow distance reacts to a nearby visible opponent, aerial movement
+  speed and vertical separation. It never automatically rotates aim.
+- Teleport-sized steps are rejected by the speed sampler. Framing and
+  wall recovery use exponential smoothing.
+- Geometry occlusion retracts the camera immediately; unobstructed recovery
+  eases out. Nearby-opponent framing ignores targets behind city geometry.
+- First-person camera translation and roll from combat impulses are disabled.
+  Third-person reticles project the resolved local aim point or NGO aim ray
+  endpoint through the final camera pose.
+- Motion intensity scales adaptive framing; F4 classic mode and aimed Red
+  framing remain available. No protocol or combat balance change.
+- Automated QA covers 224 local and 44 NGO checks, including synthetic
+  wall obstruction and 30/144 Hz smoothing comparison. Two-process NGO
+  combat/reconnect and graphical lobby connection pass. Subjective camera
+  feel, visual reticle alignment in live battles, and multi-PC QA remain
+  manual verification items.

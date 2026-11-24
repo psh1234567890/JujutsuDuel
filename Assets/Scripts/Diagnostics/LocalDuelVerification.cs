@@ -397,6 +397,59 @@ namespace JujutsuDuel.Diagnostics
             }
         }
 
+        private void VerifyAdaptiveFraming()
+        {
+            float Normal(float speed, bool airborne, float distance, float height) =>
+                DuelCameraOrbit.DesiredFramingScale(speed, airborne, distance, height,
+                    false, false, 1f);
+            float idle = Normal(0f, false, 100f, 0f);
+            CheckThat("Close opponents widen framing without changing look direction",
+                Normal(0f, false, 2f, 0f) > idle);
+            CheckThat("Fast aerial pursuit expands framing more than ground movement",
+                Normal(42f, true, 30f, 0f) > Normal(42f, false, 30f, 0f));
+            CheckThat("Vertical separation increases aerial framing",
+                Normal(25f, true, 30f, 20f) > Normal(25f, true, 30f, 0f));
+            CheckThat("Framing honors aim, classic mode, and reduced motion",
+                Mathf.Approximately(DuelCameraOrbit.DesiredFramingScale(42f, true, 2f, 20f,
+                    true, false, 1f), .61f)
+                && Mathf.Approximately(DuelCameraOrbit.DesiredFramingScale(42f, true, 2f, 20f,
+                    false, true, 1f), 1f)
+                && Mathf.Approximately(DuelCameraOrbit.DesiredFramingScale(42f, true, 2f, 20f,
+                    false, false, 0f), idle));
+            float AtRate(int fps)
+            {
+                float v = idle;
+                for (int i = 0; i < fps; i++) v = DuelCameraOrbit.Smooth(v, 1.38f, 7f, 1f / fps);
+                return v;
+            }
+            CheckThat("Framing smoothing agrees at 30 and 144 FPS",
+                Mathf.Abs(AtRate(30) - AtRate(144)) < .001f);
+
+            var rig = new DuelCameraOrbit();
+            rig.Reset(0f);
+            Vector3 actor = new Vector3(0f, 300f, 0f);
+            Vector3 open = rig.ViewPosition(actor, 7f, 1f, false);
+            Vector3 forward = rig.Forward;
+            var wall = new GameObject("QA camera obstruction");
+            wall.layer = LayerMask.NameToLayer(CityArena.GeometryLayer);
+            wall.transform.position = actor + new Vector3(0f, 1.5f, -2f);
+            var collider = wall.AddComponent<BoxCollider>();
+            collider.size = new Vector3(6f, 4f, .2f);
+            Physics.SyncTransforms();
+            Vector3 blocked = rig.ViewPosition(actor, 7f, 1f / 60f, false);
+            CheckThat("Camera retracts immediately before city geometry",
+                blocked.z > open.z + 1f && blocked.z > -2f);
+            CheckThat("Opponent visibility is blocked by city geometry",
+                !DuelCameraOrbit.VisibleOpponent(actor, actor + Vector3.back * 5f));
+            collider.enabled = false;
+            Physics.SyncTransforms();
+            Vector3 recovered = rig.ViewPosition(actor, 7f, 1f / 60f, false);
+            CheckThat("Camera eases out after wall clears without steering aim",
+                recovered.z < blocked.z && recovered.z > open.z
+                && Vector3.Angle(forward, rig.Forward) < .001f);
+            UnityEngine.Object.Destroy(wall);
+        }
+
         private void VerifyCinematicCameraModel()
         {
             float saved = DuelCameraJuice.MotionScale;
@@ -434,6 +487,13 @@ namespace JujutsuDuel.Diagnostics
                 false, false, false, false, true, false);
             CheckThat("Camera effects accessibility setting removes shake/roll",
                 juice.Roll == 0f && juice.PositionOffset == Vector3.zero);
+            DuelCameraJuice.MotionScale = 1f;
+            juice.Dash();
+            juice.Hit(150, true);
+            juice.Step(Vector3.zero, Quaternion.identity, 1f / 60f,
+                true, false, false, true, true, false);
+            CheckThat("First-person impulses preserve exact eye position and roll",
+                juice.PositionOffset == Vector3.zero && juice.Roll == 0f);
             DuelCameraJuice.MotionScale = saved;
         }
 
@@ -1383,6 +1443,7 @@ namespace JujutsuDuel.Diagnostics
         {
             Input(); yield return null; yield return null;
             VerifyCinematicCameraModel();
+            VerifyAdaptiveFraming();
             if (settingsPersistence)
             {
                 yield return VerifySettingsPersistence();

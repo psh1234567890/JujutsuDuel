@@ -35,8 +35,11 @@ namespace JujutsuDuel.Prototype
         internal void Draw(Camera view, bool showAim, bool firstPerson, Vector3 aimPoint,
             bool spatialAim, bool hasTarget, DismantleAttack dismantle, bool rearFollow)
         {
-            Vector3 screen = firstPerson || rearFollow
-                ? view.ViewportToScreenPoint(new Vector3(0.5f, 0.5f, 1f)) : view.WorldToScreenPoint(aimPoint);
+            // Project the actual resolved aim point through the final rendered
+            // camera, not its pre-impulse center. No targeting logic changes.
+            Vector3 screen = firstPerson
+                ? view.ViewportToScreenPoint(new Vector3(0.5f, 0.5f, 1f))
+                : DuelCameraOrbit.AimScreenPoint(view, aimPoint);
             reticle.enabled = showAim && screen.z > 0f && view.pixelRect.Contains(screen);
             if (reticle.enabled)
             {

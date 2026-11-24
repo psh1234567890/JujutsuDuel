@@ -14,6 +14,38 @@ namespace JujutsuDuel.NgoPrototype
         private readonly DuelCameraJuice juice = new DuelCameraJuice();
         private float defaultFieldOfView;
         private bool previousDash;
+        private DuelNgoFighter framingOpponent;
+        private float nextOpponentScan;
+
+        private Vector3? NearbyOpponent(Vector3 actor)
+        {
+            if (!HasActiveOwner) return null;
+            if (Time.unscaledTime >= nextOpponentScan)
+            {
+                nextOpponentScan = Time.unscaledTime + .15f;
+                framingOpponent = null;
+                float best = 45f * 45f;
+                var players = owner.NetworkManager?.SpawnManager?.PlayerObjects;
+                if (players != null)
+                    foreach (var player in players)
+                    {
+                        if (player == null || !player.IsSpawned
+                            || !player.TryGetComponent(out DuelNgoFighter candidate)
+                            || candidate == owner || candidate.HealthPoints.Value <= 0
+                            || candidate.Round.Value != DuelNgoFighter.RoundState.Active) continue;
+                        float distance = (candidate.PresentationPosition - actor).sqrMagnitude;
+                        if (distance >= best || !DuelCameraOrbit.VisibleOpponent(actor,
+                            candidate.PresentationPosition)) continue;
+                        best = distance;
+                        framingOpponent = candidate;
+                    }
+            }
+            return framingOpponent != null && framingOpponent.IsSpawned
+                && framingOpponent.HealthPoints.Value > 0
+                && framingOpponent.Round.Value == DuelNgoFighter.RoundState.Active
+                && DuelCameraOrbit.VisibleOpponent(actor, framingOpponent.PresentationPosition)
+                ? framingOpponent.PresentationPosition : (Vector3?)null;
+        }
         internal float CinematicFieldOfView => view != null ? view.fieldOfView : 0f;
 
         private DuelNgoFighter owner;
@@ -46,6 +78,8 @@ namespace JujutsuDuel.NgoPrototype
                 DuelCameraJuice.MotionScale = Mathf.Clamp01(PlayerPrefs.GetFloat("JujutsuDuel.Local.Settings.Motion", 1f));
             follow.juice.Reset(follow.defaultFieldOfView, fighter.PresentationPosition);
             follow.previousDash = false;
+            follow.framingOpponent = null;
+            follow.nextOpponentScan = 0f;
             fighter.HealthPoints.OnValueChanged += follow.OnOwnerHealthChanged;
             follow.thirdPersonNearClip = camera.nearClipPlane;
             follow.eyeHeight = EyeHeight(fighter.GetComponent<CharacterController>());
@@ -138,7 +172,8 @@ namespace JujutsuDuel.NgoPrototype
             Vector3 actor = owner.PresentationPosition;
             float dt = Time.unscaledDeltaTime;
             Vector3 position = IsFirstPerson ? actor + Vector3.up * eyeHeight
-                : orbit.ViewPosition(actor, requestedDistance, dt, owner.AkaStatus == AkaAimStatus.Aiming);
+                : orbit.ViewPosition(actor, requestedDistance, dt, owner.AkaStatus == AkaAimStatus.Aiming,
+                    NearbyOpponent(actor));
             Quaternion orientation = orbit.Orientation;
             bool dash = owner.Dashing;
             if (dash && !previousDash) juice.Dash();
@@ -220,7 +255,12 @@ namespace JujutsuDuel.NgoPrototype
         private void OnGUI()
         {
             if (!HasActiveOwner || mouseReleased || Event.current.type != EventType.Repaint) return;
-            Vector2 center = view.pixelRect.center;
+            Vector3 projected = IsFirstPerson ? view.ViewportToScreenPoint(new Vector3(.5f, .5f, 1f))
+                : DuelCameraOrbit.AimScreenPoint(view,
+                    DuelCameraOrbit.AimOrigin(owner.PresentationPosition, orbit.Orientation)
+                    + orbit.Forward * DuelCameraOrbit.AimDistance);
+            if (projected.z <= 0f || !view.pixelRect.Contains(projected)) return;
+            Vector2 center = projected;
             center.y = Screen.height - center.y;
             GUI.DrawTexture(new Rect(center.x - 6f, center.y - 1f, 12f, 2f), Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(center.x - 1f, center.y - 6f, 2f, 12f), Texture2D.whiteTexture);

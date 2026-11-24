@@ -106,7 +106,8 @@ namespace JujutsuDuel.Prototype
             float vertical = Mathf.Cos(phase * 2.07f) * trauma * .11f
                 + Mathf.Cos(phase * 1.11f) * shock * .06f;
             // Do not let a camera effect become a gameplay collision/aim source.
-            PositionOffset = (firstPerson ? Vector3.zero : travelLag * motion)
+            // Keep the eye and its ray coincident in first person.
+            PositionOffset = firstPerson ? Vector3.zero : travelLag * motion
                 + facing * new Vector3(side, vertical, -dash * .33f * motion);
             Roll = firstPerson ? 0f : Mathf.Clamp(
                 Mathf.Sin(phase * 1.3f) * trauma * 1.35f
