@@ -131,6 +131,10 @@ namespace JujutsuDuel.NgoPrototype
             {
                 ApplyZoom(zoomNotches);
                 if (ownsCursor) delta = mouse.delta.ReadValue();
+#if DEVELOPMENT_BUILD
+                else if (JujutsuDuel.Diagnostics.NgoBalanceExperiment.OwnsInput(mouse))
+                    delta = mouse.delta.ReadValue();
+#endif
             }
             if (Application.isFocused && AcceptsCombatMouse && Keyboard.current?.f4Key.wasPressedThisFrame == true)
                 orbit.ClassicFraming = !orbit.ClassicFraming;

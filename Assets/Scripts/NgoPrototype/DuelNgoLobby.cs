@@ -201,7 +201,13 @@ namespace JujutsuDuel.NgoPrototype
             SetConnectionChoice();
             Time.fixedDeltaTime = 1f / 60f;
             transport.DisconnectTimeoutMS = 8000;
-            transport.SetConnectionData("127.0.0.1", requestedPort, "0.0.0.0");
+            string listenAddress = "0.0.0.0";
+#if DEVELOPMENT_BUILD
+            if (Application.isBatchMode && Array.Exists(Environment.GetCommandLineArgs(),
+                arg => arg.StartsWith("--ngo-balance-qa=", StringComparison.Ordinal)))
+                listenAddress = "127.0.0.1";
+#endif
+            transport.SetConnectionData("127.0.0.1", requestedPort, listenAddress);
             port = transport.ConnectionData.Port;
             portInput = port.ToString(CultureInfo.InvariantCulture);
             if (DuelNgoWindowsHostDriver.StartHost(manager))
