@@ -1343,6 +1343,13 @@ namespace JujutsuDuel.Diagnostics
             CheckThat("Air aim assists a near miss and the Dismantle guide angles down to the target",
                 reticle != null && reticle.enabled && reticle.sharedMaterial.color.g > 0.98f
                 && guide != null && guide.enabled && guide.GetPosition(1).y < guide.GetPosition(0).y - 0.5f);
+            var inputReader = nav.player.GetComponent<PlayerInputReader>();
+            Vector3 reticleCenter = Vector3.zero;
+            for (int i = 0; i < reticle.positionCount; i++) reticleCenter += reticle.GetPosition(i);
+            reticleCenter /= reticle.positionCount;
+            CheckThat("Airborne reticle projects the resolved aim point",
+                Vector2.Distance(Camera.main.WorldToScreenPoint(reticleCenter),
+                    Camera.main.WorldToScreenPoint(inputReader.ResolvedAimPoint)) < 1.5f);
             yield return Snapshot("sukuna-air-aim");
             Input(new[] { Key.Q }, position: aim); yield return null; yield return null;
             yield return Snapshot("sukuna-visible-dismantle");
@@ -1387,6 +1394,14 @@ namespace JujutsuDuel.Diagnostics
             yield return new WaitForSeconds(0.28f);
             CheckThat("First-person center aim fires a Dismantle that hits the opponent",
                 nav.opponent.CurrentHealth == previousHealth - 30, nav.opponent.CurrentHealth);
+            var inputReader = nav.player.GetComponent<PlayerInputReader>();
+            var firstReticle = nav.player.transform.Find("Aim reticle").GetComponent<LineRenderer>();
+            Vector3 firstCenter = Vector3.zero;
+            for (int i = 0; i < firstReticle.positionCount; i++) firstCenter += firstReticle.GetPosition(i);
+            firstCenter /= firstReticle.positionCount;
+            CheckThat("First-person reticle projects the actual resolved aim point",
+                firstReticle.enabled && Vector2.Distance(view.WorldToScreenPoint(firstCenter),
+                    view.WorldToScreenPoint(inputReader.ResolvedAimPoint)) < 1.5f);
 
             Vector3 beforeLook = view.transform.forward;
             Input(delta: new Vector2(100f, 65f)); yield return null; yield return null;
@@ -1479,6 +1494,46 @@ namespace JujutsuDuel.Diagnostics
             Input(); yield return null; yield return null;
             VerifyCinematicCameraModel();
             VerifyAdaptiveFraming();
+            // Test actual Unity projection with a displaced/rolled render camera.
+            var aimCameraObject = new GameObject("QA aim projection camera");
+            var aimCamera = aimCameraObject.AddComponent<Camera>();
+            aimCamera.enabled = false;
+            aimCamera.pixelRect = new Rect(0f, 0f, 1280f, 720f);
+            aimCamera.fieldOfView = 62f;
+            aimCamera.aspect = 1280f / 720f;
+            Vector3 aimActor = new Vector3(0f, 300f, 0f);
+            Quaternion aimRotation = Quaternion.Euler(-32f, 125f, 0f);
+            Vector2 aimAngles = DuelCameraOrbit.NetworkAimAngles(aimRotation * Vector3.forward);
+            CheckThat("Aim yaw/pitch round-trips without roll",
+                Quaternion.Angle(aimRotation,
+                    DuelCameraOrbit.NetworkAimRotation(aimAngles.x, aimAngles.y)) < .05f);
+            bool aimParity = true;
+            foreach (bool eye in new[] { false, true })
+            {
+                Ray ray = DuelCameraOrbit.AimRay(aimActor, aimRotation, eye, 1.65f);
+                Vector3 endpoint = DuelCameraOrbit.NetworkAimPoint(aimActor,
+                    aimAngles.x, aimAngles.y, eye, 1.65f);
+                aimParity &= Vector3.Distance(endpoint, ray.GetPoint(DuelCameraOrbit.AimDistance)) < .003f;
+            }
+            CheckThat("First and third person share authoritative NGO aim geometry", aimParity);
+            Ray aimRay = DuelCameraOrbit.AimRay(aimActor, aimRotation, false, 1.65f);
+            Vector3 aimEndpoint = aimRay.GetPoint(DuelCameraOrbit.AimDistance);
+            aimCamera.transform.SetPositionAndRotation(aimRay.origin - aimRay.direction * 6f, aimRotation);
+            Vector3 stableScreen = DuelCameraOrbit.AimScreenPoint(aimCamera, aimEndpoint);
+            aimCamera.transform.position += aimRotation * new Vector3(.4f, -.2f, -.3f);
+            aimCamera.transform.rotation *= Quaternion.Euler(0f, 0f, 1.6f);
+            aimCamera.fieldOfView = 75f;
+            Vector3 shiftedScreen = DuelCameraOrbit.AimScreenPoint(aimCamera, aimEndpoint);
+            CheckThat("Projected aim follows final camera offset and FOV",
+                Vector2.Distance(stableScreen, shiftedScreen) > .5f
+                && Vector3.Distance(aimCamera.ScreenToWorldPoint(shiftedScreen), aimEndpoint) < .02f);
+            CheckThat("Camera effects leave actor aim and launch direction unchanged",
+                Vector3.Distance(aimEndpoint, DuelCameraOrbit.NetworkAimPoint(aimActor,
+                    aimAngles.x, aimAngles.y, false, 1.65f)) < .003f
+                && Vector3.Angle(SpellOrb.DirectionTo(aimActor, aimEndpoint, true, Vector3.forward),
+                    aimEndpoint - aimActor) < .05f);
+            UnityEngine.Object.Destroy(aimCameraObject);
+
             CheckThat("Combo early buffer extends normal grace by 120ms",
                 Mathf.Abs(GojoTwoHitCombo.BufferWindow(.3f) - .42f) < .001f);
             CheckThat("Combo early input accepted within extended window only",
@@ -1670,6 +1725,22 @@ namespace JujutsuDuel.Diagnostics
                 .All(t => !t.text.Contains("AO ") && !t.text.Contains("AKA ") && !t.text.Contains("PURPLE")));
             Input(position: StageAim(4f)); yield return null; yield return null;
             // Keep the explicit target position while injecting keyboard state.
+            // Sample the rendered reticle only after camera and input LateUpdate.
+            yield return new WaitForEndOfFrame();
+            var aimView = Camera.main;
+            var aimInput = nav.player.GetComponent<PlayerInputReader>();
+            var aimReticle = nav.player.transform.Find("Aim reticle")?.GetComponent<LineRenderer>();
+            Vector3 displayedCenter = Vector3.zero;
+            if (aimReticle != null)
+            {
+                for (int i = 0; i < aimReticle.positionCount; i++) displayedCenter += aimReticle.GetPosition(i);
+                displayedCenter /= aimReticle.positionCount;
+            }
+            float reticleError = Vector2.Distance(aimView.WorldToScreenPoint(displayedCenter),
+                aimView.WorldToScreenPoint(aimInput.ResolvedAimPoint));
+            CheckThat("Live Sukuna reticle matches the resolved aim point",
+                aimReticle != null && aimReticle.enabled && reticleError < 1.5f,
+                $"Present {aimReticle != null}; enabled {aimReticle?.enabled}; show {aimInput.ShowsAim}; error {reticleError:F3}px; projected {aimView.WorldToScreenPoint(aimInput.ResolvedAimPoint)}");
             var aim = Camera.main.WorldToScreenPoint(nav.opponent.transform.position);
             Input(new[] { Key.Q }, position: aim); yield return null; yield return null;
             CheckThat("Sukuna Q spends 15 CE", nav.player.GetComponent<CursedEnergy>().CurrentEnergy == 3985);

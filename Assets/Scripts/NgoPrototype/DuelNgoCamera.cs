@@ -262,10 +262,10 @@ namespace JujutsuDuel.NgoPrototype
                 && framingOpponent.IsSpawned && framingOpponent.HealthPoints.Value > 0
                 && framingOpponent.Round.Value == DuelNgoFighter.RoundState.Active)
                 AerialOpponentCue.Draw(view, owner.PresentationPosition, visibleOpponentPosition.Value);
-            Vector3 projected = IsFirstPerson ? view.ViewportToScreenPoint(new Vector3(.5f, .5f, 1f))
-                : DuelCameraOrbit.AimScreenPoint(view,
-                    DuelCameraOrbit.AimOrigin(owner.PresentationPosition, orbit.Orientation)
-                    + orbit.Forward * DuelCameraOrbit.AimDistance);
+            Vector2 angles = DuelCameraOrbit.NetworkAimAngles(orbit.Forward);
+            Vector3 projected = DuelCameraOrbit.AimScreenPoint(view,
+                DuelCameraOrbit.NetworkAimPoint(owner.PresentationPosition, angles.x, angles.y,
+                    IsFirstPerson, eyeHeight));
             if (projected.z <= 0f || !view.pixelRect.Contains(projected)) return;
             Vector2 center = projected;
             center.y = Screen.height - center.y;

@@ -50,7 +50,7 @@ namespace JujutsuDuel.Prototype
         public bool IsFirstPerson { get; private set; }
         internal bool UsesRearFollow => rearFollow && isActiveAndEnabled;
         internal float FacingYaw => orbit.FacingYaw;
-        internal Ray ShoulderAim => new Ray(DuelCameraOrbit.AimOrigin(target.position, orbit.Orientation), orbit.Forward);
+        internal Ray ShoulderAim => DuelCameraOrbit.AimRay(target.position, orbit.Orientation, false, eyeHeight);
         // Opt-in for online Ao range selection. Local cameras retain their current zoom behavior.
         public bool SuppressZoom { get; set; }
 

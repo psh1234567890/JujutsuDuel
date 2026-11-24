@@ -221,6 +221,24 @@ namespace JujutsuDuel.Diagnostics
                 !GojoTwoHitCombo.InsideBufferWindow(0f, 0f)
                 && Mathf.Approximately(GojoTwoHitCombo.BufferWindow(.5f), .5f));
 
+            bool aimParity = true;
+            foreach (float yaw in new[] { -179f, -90f, 0f, 120f, 179f })
+            foreach (float pitch in new[] { -80f, -45f, 0f, 45f, 80f })
+            foreach (bool eye in new[] { false, true })
+            {
+                var rotation = Quaternion.Euler(-pitch, yaw, 0f);
+                Vector2 angles = DuelCameraOrbit.NetworkAimAngles(rotation * Vector3.forward);
+                Vector3 actor = new Vector3(0f, 300f, 0f);
+                Vector3 localPoint = DuelCameraOrbit.AimRay(actor, rotation, eye, 1.65f)
+                    .GetPoint(DuelCameraOrbit.AimDistance);
+                Vector3 networkPoint = DuelCameraOrbit.NetworkAimPoint(actor, angles.x, angles.y, eye, 1.65f);
+                aimParity &= Vector3.Distance(localPoint, networkPoint) < .003f;
+            }
+            CheckThat("NGO aim preview matches server reconstruction for 50 angle and view combinations", aimParity);
+            CheckThat("Network pitch stays inside the established 80-degree bound",
+                Quaternion.Angle(DuelCameraOrbit.NetworkAimRotation(0f, 120f),
+                    Quaternion.Euler(-80f, 0f, 0f)) < .05f);
+
             report.completed = true;
             report.passed = report.checks.All(check => check.passed);
             Directory.CreateDirectory(Path.GetDirectoryName(output));

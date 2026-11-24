@@ -567,8 +567,10 @@ namespace JujutsuDuel.NgoPrototype
             float z = (keyboard.wKey.isPressed ? 1f : 0f) -
                       (keyboard.sKey.isPressed ? 1f : 0f);
             Vector3 worldMove = Vector3.ClampMagnitude(right * x + planar * z, 1f);
+            Vector2 angles = DuelCameraOrbit.NetworkAimAngles(look);
+            // Keep the existing planar movement fallback when look is degenerate.
             float yaw = Mathf.Atan2(planar.x, planar.z) * Mathf.Rad2Deg;
-            float pitch = Mathf.Asin(Mathf.Clamp(look.normalized.y, -.99f, .99f)) * Mathf.Rad2Deg;
+            float pitch = angles.y;
             void SendAction(Technique technique, sbyte detail = 0) =>
                 SubmitActionRpc(technique, yaw, pitch, detail, firstPerson);
 
@@ -1042,11 +1044,8 @@ namespace JujutsuDuel.NgoPrototype
 
         private Vector3 AimPoint(float yaw, float pitch, bool firstPerson = false)
         {
-            Quaternion orientation = Quaternion.Euler(-pitch, yaw, 0f);
-            Vector3 origin = firstPerson
-                ? transform.position + Vector3.up * DuelNgoCamera.EyeHeight(GetComponent<CharacterController>())
-                : DuelCameraOrbit.AimOrigin(transform.position, orientation);
-            return origin + orientation * Vector3.forward * DuelCameraOrbit.AimDistance;
+            return DuelCameraOrbit.NetworkAimPoint(transform.position, yaw, pitch, firstPerson,
+                DuelNgoCamera.EyeHeight(GetComponent<CharacterController>()));
         }
 
         private void RefreshAuthoritativeState()

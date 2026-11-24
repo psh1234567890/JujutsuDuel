@@ -70,6 +70,7 @@ namespace JujutsuDuel.Prototype
             || akaSpell != null && akaSpell.State == SpellState.Holding
             || murasakiSpell != null && murasakiSpell.State == SpellState.Holding;
         internal bool ShowsAim => pointerOnPlayfield && !PracticeSessionControls.BlocksInput(this);
+        internal Vector3 ResolvedAimPoint => aimPoint;
         internal Vector3 AimDirectionFrom(Vector3 origin) => SpellOrb.DirectionTo(origin, aimPoint, spatialAim, transform.forward);
 
         private void Awake()

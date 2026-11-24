@@ -91,3 +91,19 @@ it never moves the fighter, changes network authority, or applies hit-stop.
 - Local 240/240 and NGO 54/54 automated checks pass. The localhost two-process
   combat/reconnect smoke and graphical lobby connection also pass. The exact
   feel of the buffer and multiplayer latency-dependent timing need manual play.
+
+## Aim alignment and Phase 2 validation
+
+- Local reticles now project the resolved aim point in both view modes.
+  The shoulder ray remains independent of render-camera effects.
+- NGO preview and host share the same angle and aim-point reconstruction.
+  Existing host authority, pitch limits, attack rules and protocol 43 remain.
+- Final local regression: 245/245 checks, zero runtime errors. The sampled
+  live reticle projection error is 0.000 pixels after LateUpdate; this is a
+  single sample, not an error bound for every frame.
+- NGO automated checks: 56/56, including 50 combinations of angle and view.
+  Two-process localhost combat, reconnect and graphical lobby smoke pass.
+- The eight Phase 2 implementation items are now covered at the code and
+  regression-test level. Manual visual verification of live first-person
+  and aerial targeting, occlusion, subjective camera feel and multi-PC
+  latency remain release QA. No claim of exhaustive gameplay validation.

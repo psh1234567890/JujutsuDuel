@@ -52,6 +52,27 @@ namespace JujutsuDuel.Prototype
 
         internal static Vector3 AimScreenPoint(Camera view, Vector3 aimPoint) =>
             view.WorldToScreenPoint(aimPoint);
+
+        // The aim ray belongs to the actor/orbit, not to the moving render camera.
+        // Use this same geometry for the NGO preview and server action.
+        internal static Ray AimRay(Vector3 actor, Quaternion orientation, bool firstPerson, float eyeHeight)
+            => new Ray(firstPerson ? actor + Vector3.up * eyeHeight : AimOrigin(actor, orientation),
+                orientation * Vector3.forward);
+
+        internal static Quaternion NetworkAimRotation(float yaw, float pitch)
+            => Quaternion.Euler(-Mathf.Clamp(pitch, -80f, 80f),
+                Mathf.Repeat(yaw + 180f, 360f) - 180f, 0f);
+
+        internal static Vector2 NetworkAimAngles(Vector3 look)
+        {
+            Vector3 direction = look.normalized;
+            return new Vector2(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg,
+                Mathf.Asin(Mathf.Clamp(direction.y, -.99f, .99f)) * Mathf.Rad2Deg);
+        }
+
+        internal static Vector3 NetworkAimPoint(Vector3 actor, float yaw, float pitch,
+            bool firstPerson, float eyeHeight) =>
+            AimRay(actor, NetworkAimRotation(yaw, pitch), firstPerson, eyeHeight).GetPoint(AimDistance);
         private Vector3 previousActor;
         private bool sampledActor;
         internal bool ClassicFraming { get; set; }

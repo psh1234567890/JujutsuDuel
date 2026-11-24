@@ -37,9 +37,7 @@ namespace JujutsuDuel.Prototype
         {
             // Project the actual resolved aim point through the final rendered
             // camera, not its pre-impulse center. No targeting logic changes.
-            Vector3 screen = firstPerson
-                ? view.ViewportToScreenPoint(new Vector3(0.5f, 0.5f, 1f))
-                : DuelCameraOrbit.AimScreenPoint(view, aimPoint);
+            Vector3 screen = DuelCameraOrbit.AimScreenPoint(view, aimPoint);
             reticle.enabled = showAim && screen.z > 0f && view.pixelRect.Contains(screen);
             if (reticle.enabled)
             {
