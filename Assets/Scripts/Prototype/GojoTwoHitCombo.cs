@@ -41,6 +41,18 @@ namespace JujutsuDuel.Prototype
         private Vector3 activeSourceWindow;
         private AnimationClip leftKick, rightKick, leftHook;
         private CombatMotion combatMotion;
+        // One early input slot per strike. Use game time (the same clock
+        // as PunchAttack) so slow-motion/pause cannot age or accelerate it.
+        internal const float EarlyBufferAllowance = .12f;
+        internal static float BufferWindow(float grace)
+        {
+            if (grace <= 0f) return 0f;
+            return Mathf.Max(grace, Mathf.Min(.45f, grace + EarlyBufferAllowance));
+        }
+
+        internal static bool InsideBufferWindow(float remaining, float grace)
+            => grace > 0f && remaining <= BufferWindow(grace);
+
         private const float TrimmedStrikeSpeed = 1.5f;
         private const float TrimmedKickSpeed = 1.8f;
         private static readonly int[] DuelStrikeDamage = { 20, 24, 26, 28, 32, 40 };
@@ -146,13 +158,19 @@ namespace JujutsuDuel.Prototype
 
         public bool RequestPunch(bool empowered = false, bool hook = false)
         {
+            if (PracticeSessionControls.IsSimulationPaused(this)) return false;
             if (!CanAct) { CancelChain(); return false; }
             if (SixHitEnabled) empowered = false;
+            int previousStarts = StartedAttacks;
             Synchronize();
+            // A queued input may just have started its next strike. Do not
+            // let the same new request also queue a further strike.
+            if (StartedAttacks != previousStarts) return false;
             if (punch.IsAttacking)
             {
                 if (empowered || Stage < 0 || Stage >= LastStage || lastEmpowered || FollowupBuffered) return false;
-                if (SixHitEnabled && punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed > followupGrace)
+                if (SixHitEnabled && !InsideBufferWindow(
+                    punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed, followupGrace))
                     return false;
                 FollowupBuffered = true;
                 return true;

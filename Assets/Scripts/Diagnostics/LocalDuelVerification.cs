@@ -1479,6 +1479,15 @@ namespace JujutsuDuel.Diagnostics
             Input(); yield return null; yield return null;
             VerifyCinematicCameraModel();
             VerifyAdaptiveFraming();
+            CheckThat("Combo early buffer extends normal grace by 120ms",
+                Mathf.Abs(GojoTwoHitCombo.BufferWindow(.3f) - .42f) < .001f);
+            CheckThat("Combo early input accepted within extended window only",
+                GojoTwoHitCombo.InsideBufferWindow(.36f, .3f)
+                && !GojoTwoHitCombo.InsideBufferWindow(.43f, .3f));
+            CheckThat("Combo respects zero window and existing larger configured grace",
+                !GojoTwoHitCombo.InsideBufferWindow(0f, 0f)
+                && Mathf.Approximately(GojoTwoHitCombo.BufferWindow(.5f), .5f));
+
             if (settingsPersistence)
             {
                 yield return VerifySettingsPersistence();
@@ -1595,13 +1604,32 @@ namespace JujutsuDuel.Diagnostics
             nav = Nav();
             var combo = nav.player.GetComponent<GojoTwoHitCombo>();
             var punch = nav.player.GetComponent<PunchAttack>();
+            CheckThat("First attack staged for cancellation", combo.RequestPunch());
+            float cancelDeadline = Time.realtimeSinceStartup + 3f;
+            yield return new WaitUntil(() => !punch.IsAttacking
+                || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= .38f
+                || Time.realtimeSinceStartup >= cancelDeadline);
+            CheckThat("Extended recovery window accepts a single real combo input",
+                punch.IsAttacking && combo.RequestPunch() && combo.FollowupBuffered);
+            int canceledStarts = combo.StartedAttacks;
+            punch.CancelAttack();
+            yield return null; yield return null;
+            CheckThat("Canceled strike discards buffered followup without starting it",
+                !combo.FollowupBuffered && !punch.IsAttacking && combo.Stage == -1
+                && combo.StartedAttacks == canceledStarts);
             CheckThat("First attack staged for restart", combo.RequestPunch());
             float bufferDeadline = Time.realtimeSinceStartup + 3f;
             yield return new WaitUntil(() => !punch.IsAttacking
                 || punch.WindupDuration + punch.RecoveryDuration - punch.AttackElapsed <= .27f
                 || Time.realtimeSinceStartup >= bufferDeadline);
             CheckThat("Buffered six-hit followup staged", punch.IsAttacking && combo.RequestPunch() && combo.FollowupBuffered);
-            nav.controls.TrySetPaused(true); previous = nav.player;
+            int bufferedStarts = combo.StartedAttacks;
+            CheckThat("Repeated click cannot fill more than one followup slot",
+                !combo.RequestPunch() && combo.FollowupBuffered && combo.StartedAttacks == bufferedStarts);
+            nav.controls.TrySetPaused(true);
+            CheckThat("Paused request cannot consume or add a combo input",
+                !combo.RequestPunch() && combo.FollowupBuffered && combo.StartedAttacks == bufferedStarts);
+            previous = nav.player;
             nav.controls.RestartButton.onClick.Invoke(); yield return WaitReplacement(previous);
             QuietOpponent(); Input(); yield return null; yield return null; Fresh(CombatCharacter.Gojo);
             nav = Nav(); nav.opponent.ApplyDamage(nav.opponent.MaximumHealth); yield return null; yield return null;

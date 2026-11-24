@@ -78,3 +78,16 @@ it never moves the fighter, changes network authority, or applies hit-stop.
   localhost combat, reconnect and graphical lobby connections pass.
   Live aerial HUD readability, edge transitions and actual multi-PC play
   still need manual verification.
+
+## Combo input buffer
+
+- The shared six-strike combo accepts one earlier followup input. The existing
+  300ms recovery window becomes 420ms; the configured grace still applies
+  after natural completion. Zero and larger custom grace settings are respected.
+- No attack speed, impact timing, damage, cost or network protocol changes.
+  A paused request cannot add an input; cancellation discards the queued
+  followup, and a request that observes a newly started queued strike cannot
+  also queue another strike.
+- Local 240/240 and NGO 54/54 automated checks pass. The localhost two-process
+  combat/reconnect smoke and graphical lobby connection also pass. The exact
+  feel of the buffer and multiplayer latency-dependent timing need manual play.

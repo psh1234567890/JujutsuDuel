@@ -212,6 +212,15 @@ namespace JujutsuDuel.Diagnostics
                 !AerialOpponentCue.CanShow(Vector3.zero, Vector3.forward * 5f, false)
                 && !AerialOpponentCue.CanShow(Vector3.zero, Vector3.forward * 46f, true));
 
+            CheckThat("Combo early buffer extends normal grace by 120ms",
+                Mathf.Abs(GojoTwoHitCombo.BufferWindow(.3f) - .42f) < .001f);
+            CheckThat("Combo early input accepted within extended window only",
+                GojoTwoHitCombo.InsideBufferWindow(.36f, .3f)
+                && !GojoTwoHitCombo.InsideBufferWindow(.43f, .3f));
+            CheckThat("Combo respects zero window and existing larger configured grace",
+                !GojoTwoHitCombo.InsideBufferWindow(0f, 0f)
+                && Mathf.Approximately(GojoTwoHitCombo.BufferWindow(.5f), .5f));
+
             report.completed = true;
             report.passed = report.checks.All(check => check.passed);
             Directory.CreateDirectory(Path.GetDirectoryName(output));
