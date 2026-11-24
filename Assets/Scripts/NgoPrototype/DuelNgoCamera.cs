@@ -16,6 +16,7 @@ namespace JujutsuDuel.NgoPrototype
         private bool previousDash;
         private DuelNgoFighter framingOpponent;
         private float nextOpponentScan;
+        private Vector3? visibleOpponentPosition;
 
         private Vector3? NearbyOpponent(Vector3 actor)
         {
@@ -79,6 +80,7 @@ namespace JujutsuDuel.NgoPrototype
             follow.juice.Reset(follow.defaultFieldOfView, fighter.PresentationPosition);
             follow.previousDash = false;
             follow.framingOpponent = null;
+            follow.visibleOpponentPosition = null;
             follow.nextOpponentScan = 0f;
             fighter.HealthPoints.OnValueChanged += follow.OnOwnerHealthChanged;
             follow.thirdPersonNearClip = camera.nearClipPlane;
@@ -171,9 +173,10 @@ namespace JujutsuDuel.NgoPrototype
         {
             Vector3 actor = owner.PresentationPosition;
             float dt = Time.unscaledDeltaTime;
+            visibleOpponentPosition = NearbyOpponent(actor);
             Vector3 position = IsFirstPerson ? actor + Vector3.up * eyeHeight
                 : orbit.ViewPosition(actor, requestedDistance, dt, owner.AkaStatus == AkaAimStatus.Aiming,
-                    NearbyOpponent(actor));
+                    visibleOpponentPosition);
             Quaternion orientation = orbit.Orientation;
             bool dash = owner.Dashing;
             if (dash && !previousDash) juice.Dash();
@@ -254,7 +257,11 @@ namespace JujutsuDuel.NgoPrototype
 
         private void OnGUI()
         {
-            if (!HasActiveOwner || mouseReleased || Event.current.type != EventType.Repaint) return;
+            if (!HasActiveOwner || mouseReleased || view == null || Event.current.type != EventType.Repaint) return;
+            if (visibleOpponentPosition.HasValue && framingOpponent != null
+                && framingOpponent.IsSpawned && framingOpponent.HealthPoints.Value > 0
+                && framingOpponent.Round.Value == DuelNgoFighter.RoundState.Active)
+                AerialOpponentCue.Draw(view, owner.PresentationPosition, visibleOpponentPosition.Value);
             Vector3 projected = IsFirstPerson ? view.ViewportToScreenPoint(new Vector3(.5f, .5f, 1f))
                 : DuelCameraOrbit.AimScreenPoint(view,
                     DuelCameraOrbit.AimOrigin(owner.PresentationPosition, orbit.Orientation)

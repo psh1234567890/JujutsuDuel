@@ -358,6 +358,9 @@ namespace JujutsuDuel.Prototype
                 || playerHealth == null || playerHealth.IsDefeated || playerHealth.IsDamageStopped
                 || PracticeSessionControls.BlocksInput(this)) return;
             CombatAimCue.Draw(viewCamera, blackFlash != null && blackFlash.FocusWindow, aka?.AkaStatus ?? AkaAimStatus.None);
+            if (target != null && impactOpponent != null && impactOpponent.isActiveAndEnabled
+                && !impactOpponent.IsDefeated)
+                AerialOpponentCue.Draw(viewCamera, target.position, impactOpponent.transform.position);
         }
 
         private void OnDisable()

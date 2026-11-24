@@ -179,6 +179,39 @@ namespace JujutsuDuel.Diagnostics
                     !MahoragaAdaptation.UnpackProgress(emptyWheel.PackSnapshot(false, false),
                         phenomenon, out _, out _, out _)));
 
+            var cueViewport = new Rect(0f, 0f, 1280f, 720f);
+            CheckThat("Aerial cue hides when opponent is on screen",
+                !AerialOpponentCue.TryLayout(cueViewport, new Vector3(640f, 360f, 5f),
+                    Vector3.forward, out _, out _));
+            CheckThat("Aerial cue points right for off-screen opponent",
+                AerialOpponentCue.TryLayout(cueViewport, new Vector3(1800f, 360f, 5f),
+                    Vector3.right, out Vector2 cueRight, out Vector2 rightDirection)
+                && cueRight.x > cueViewport.center.x && rightDirection.x > .99f);
+            CheckThat("Aerial cue points down for directly rearward opponent",
+                AerialOpponentCue.TryLayout(cueViewport, new Vector3(640f, 360f, -5f),
+                    Vector3.back, out Vector2 cueRear, out Vector2 rearDirection)
+                && cueRear.y < cueViewport.center.y && rearDirection.y < -.99f);
+            CheckThat("Aerial cue points toward high off-screen opponent",
+                AerialOpponentCue.TryLayout(cueViewport, new Vector3(640f, 1200f, 5f),
+                    Vector3.up, out Vector2 cueAbove, out Vector2 upDirection)
+                && cueAbove.y > cueViewport.center.y && upDirection.y > .99f);
+            CheckThat("Aerial cue remains within safe lanes across desktop resolutions",
+                new[] { new Vector2(800,600), new Vector2(1024,768), new Vector2(1920,1080),
+                    new Vector2(2560,1080) }.All(size =>
+                {
+                    var rect = new Rect(Vector2.zero, size);
+                    return AerialOpponentCue.TryLayout(rect, new Vector3(-1000f, 4000f, 1f),
+                        Vector3.left, out Vector2 anchor, out _)
+                        && rect.Contains(anchor) && anchor.y >= size.y * .29f - .01f
+                        && anchor.y <= size.y * .71f + .01f;
+                }));
+            CheckThat("Aerial cue displays distance and relative height",
+                AerialOpponentCue.DistanceText(Vector3.zero, new Vector3(0f, 12f, 16f)) == "20m  |  UP 12m"
+                && AerialOpponentCue.DistanceText(Vector3.zero, new Vector3(0f, -12f, 16f)) == "20m  |  DOWN 12m");
+            CheckThat("Aerial cue excludes grounded and distant opponents",
+                !AerialOpponentCue.CanShow(Vector3.zero, Vector3.forward * 5f, false)
+                && !AerialOpponentCue.CanShow(Vector3.zero, Vector3.forward * 46f, true));
+
             report.completed = true;
             report.passed = report.checks.All(check => check.passed);
             Directory.CreateDirectory(Path.GetDirectoryName(output));

@@ -63,3 +63,18 @@ it never moves the fighter, changes network authority, or applies hit-stop.
   combat/reconnect and graphical lobby connection pass. Subjective camera
   feel, visual reticle alignment in live battles, and multi-PC QA remain
   manual verification items.
+
+## Off-screen aerial opponent cue
+
+- Local and NGO camera use one presentation-only arrow, distance and relative
+  altitude cue for the nearby opponent. The NGO camera reuses its cached
+  visible-opponent sample and verifies that the opponent remains active.
+- The cue is limited to 45 metres, outside the camera viewport, with at least
+  one actor airborne. Geometry occlusion from the actor or camera suppresses
+  it. No target lock, rotation, input, balance or protocol changes.
+- The marker stays in an inset screen lane, avoids corner HUD regions,
+  and uses ASCII text plus a drawn arrow instead of Unicode font glyphs.
+- Automated verification: 232 local and 51 NGO checks pass; two-process
+  localhost combat, reconnect and graphical lobby connections pass.
+  Live aerial HUD readability, edge transitions and actual multi-PC play
+  still need manual verification.
