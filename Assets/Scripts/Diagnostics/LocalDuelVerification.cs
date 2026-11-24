@@ -230,30 +230,64 @@ namespace JujutsuDuel.Diagnostics
             nav = Nav(); StageAim(5f);
             var summon = nav.player.GetComponent<MahoragaSummon>();
             yield return KeyPress(Key.N);
-            CheckThat("Borrowed wheel HUD displays zero additional summon cost",
-                GameObject.Find("Mahoraga HUD").transform.Find("Status").GetComponent<TMP_Text>().text.Contains("0") &&
-                SpellLabel("Mahoraga Detail HUD Row 0").Contains("적응 대기"));
-            summon.ObserveBorrowedAttack(AttackContext.Create(nav.opponent.transform, AttackKind.Ao, 1, Vector3.back));
+            CheckThat("Borrowed wheel starts with zero added summon cost and an empty ledger",
+                GameObject.Find("Mahoraga HUD").transform.Find("Status").GetComponent<TMP_Text>().text.Contains("0")
+                && SpellLabel("Mahoraga Detail HUD Row 0").Contains("\uad00\uce21 \ub300\uae30"));
+            summon.ObserveBorrowedAttack(AttackContext.Create(nav.opponent.transform,
+                AttackKind.Ao, 1, Vector3.back));
             yield return null; yield return null;
-            CheckThat("Wheel HUD displays observed phenomenon and next stage clock",
-                SpellLabel("Mahoraga Detail HUD Row 0").Contains("0/3")
-                && SpellLabel("Mahoraga Detail HUD Row 1").Contains("s"));
+            CheckThat("Wheel displays Blue adaptation and its own remaining time",
+                SpellLabel("Mahoraga Detail HUD Row 0").Contains("\uc544\uc624 0/3")
+                && SpellLabel("Mahoraga Detail HUD Row 0").Contains("s"));
+            summon.ObserveBorrowedAttack(AttackContext.Create(nav.opponent.transform,
+                AttackKind.Aka, 1, Vector3.back));
+            yield return null; yield return null;
+            CheckThat("Wheel displays concurrent Blue and Red progress",
+                SpellLabel("Mahoraga Detail HUD Row 0").Contains("\uc544\uc624 0/3")
+                && SpellLabel("Mahoraga Detail HUD Row 1").Contains("\uc544\uce74 0/3"));
             yield return KeyPress(Key.C);
-            string frozen = SpellLabel("Mahoraga Detail HUD Row 1");
+            string frozenBlue = SpellLabel("Mahoraga Detail HUD Row 0");
+            string frozenRed = SpellLabel("Mahoraga Detail HUD Row 1");
             yield return new WaitForSecondsRealtime(.25f);
-            CheckThat("Wheel HUD reflects adaptation pause and freezes its timer",
-                frozen.Contains("일시 정지") && frozen == SpellLabel("Mahoraga Detail HUD Row 1"));
+            CheckThat("Amplification freezes Blue and Red in the HUD independently",
+                frozenBlue.Contains("\uc77c\uc2dc \uc815\uc9c0")
+                && frozenRed.Contains("\uc77c\uc2dc \uc815\uc9c0")
+                && frozenBlue == SpellLabel("Mahoraga Detail HUD Row 0")
+                && frozenRed == SpellLabel("Mahoraga Detail HUD Row 1"));
             yield return KeyPress(Key.C);
             yield return KeyPress(Key.F);
-            CheckThat("Summon HUD shows HP and inherited adaptation",
-                summon.Active != null && SpellLabel("Mahoraga Detail HUD Row 0").Contains("/400")
-                && SpellLabel("Mahoraga Detail HUD Row 1").Contains("0/3"));
+            CheckThat("Summoned Mahoraga inherits both wheel adaptation tracks",
+                summon.Active != null
+                && SpellLabel("Mahoraga Detail HUD Row 0").Contains("/400")
+                && SpellLabel("Mahoraga Detail HUD Row 1").Contains("\uc544\uc624 0/3")
+                && SpellLabel("Mahoraga Detail HUD Row 2").Contains("\uc544\uce74 0/3"));
             if (summon.Active != null)
             {
                 summon.Active.Adaptation.Tick(MahoragaAdaptation.StageSeconds);
                 yield return null; yield return null;
-                CheckThat("Summon HUD advances to actual adaptation stage",
-                    SpellLabel("Mahoraga Detail HUD Row 1").Contains("1/3"));
+                CheckThat("Both independent adaptation rows advance",
+                    SpellLabel("Mahoraga Detail HUD Row 1").Contains("\uc544\uc624 1/3")
+                    && SpellLabel("Mahoraga Detail HUD Row 2").Contains("\uc544\uce74 1/3"));
+                foreach (var kind in MahoragaAdaptation.DisplayOrder)
+                    summon.Active.Adaptation.Observe(kind);
+                yield return null; yield return null;
+                CheckThat("All six observed adaptations appear simultaneously",
+                    MahoragaAdaptation.DisplayOrder.Select((kind, index) =>
+                        SpellLabel("Mahoraga Detail HUD Row " + (index + 1))
+                            .Contains(MahoragaAdaptation.DisplayName(kind)))
+                        .All(showing => showing));
+                Canvas.ForceUpdateCanvases();
+                var rect = GameObject.Find("Mahoraga HUD")?.GetComponent<RectTransform>();
+                var bounds = rect != null ? ScreenRect(rect) : default;
+                CheckThat("Maximum seven-row adaptation HUD stays within the screen",
+                    rect != null && bounds.xMin >= -1f && bounds.yMin >= -1f
+                    && bounds.xMax <= Screen.width + 1f && bounds.yMax <= Screen.height + 1f);
+                CheckThat("Summoned adaptation snapshot matches six independent stages",
+                    MahoragaAdaptation.DisplayOrder.All(kind =>
+                        MahoragaAdaptation.UnpackProgress(summon.AdaptationSnapshot, kind,
+                            out int stage, out int limit, out _)
+                        && stage == summon.Active.Adaptation.StageOf(kind)
+                        && limit == MahoragaAdaptation.StageLimit(kind)));
             }
             nav.controls.TrySetPaused(true);
             nav.pauseReturnButton.onClick.Invoke(); yield return WaitScene(LocalDuelMenu.SelectionScene);

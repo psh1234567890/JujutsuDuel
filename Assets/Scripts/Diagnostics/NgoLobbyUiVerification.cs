@@ -119,6 +119,51 @@ namespace JujutsuDuel.Diagnostics
                 && juice.PositionOffset == Vector3.zero);
             DuelCameraJuice.MotionScale = savedMotion;
 
+            // Pure serialization checks exercise every independent slot without
+            // connecting or mutating a live host/remote player.
+            var adaptation = new MahoragaAdaptation();
+            foreach (var phenomenon in MahoragaAdaptation.DisplayOrder)
+                adaptation.Observe(phenomenon);
+            ulong all = adaptation.PackSnapshot(false, false);
+            CheckThat("Six distinct adaptation observations round-trip through one ulong",
+                adaptation.ObservedCount == 6
+                && MahoragaAdaptation.DisplayOrder.All(phenomenon =>
+                    MahoragaAdaptation.UnpackProgress(all, phenomenon,
+                        out int stage, out int limit, out int seconds)
+                    && stage == 0 && limit == MahoragaAdaptation.StageLimit(phenomenon)
+                    && seconds == 30));
+            adaptation.Observe(MahoragaAdaptation.Phenomenon.Blue);
+            adaptation.Tick(20f);
+            ulong midway = adaptation.PackSnapshot(true, true);
+            CheckThat("Repeated Blue and concurrent Red retain independent timers",
+                MahoragaAdaptation.UnpackProgress(midway,
+                    MahoragaAdaptation.Phenomenon.Blue, out int blue, out _, out int blueSeconds)
+                && blue == 1 && blueSeconds == 30
+                && MahoragaAdaptation.UnpackProgress(midway,
+                    MahoragaAdaptation.Phenomenon.Red, out int red, out _, out int redSeconds)
+                && red == 0 && redSeconds == 10);
+            CheckThat("The same snapshot carries pause and summon/borrowed identity",
+                MahoragaAdaptation.SnapshotHasWheel(midway)
+                && MahoragaAdaptation.SnapshotPaused(midway)
+                && MahoragaAdaptation.SnapshotSummoned(midway)
+                && !MahoragaAdaptation.SnapshotPaused(all)
+                && !MahoragaAdaptation.SnapshotSummoned(all));
+            adaptation.Tick(10f);
+            CheckThat("Blue and Red remain separate after both have advanced",
+                adaptation.StageOf(MahoragaAdaptation.Phenomenon.Blue) == 1
+                && adaptation.StageOf(MahoragaAdaptation.Phenomenon.Red) == 1
+                && MahoragaAdaptation.SnapshotHasWheel(adaptation.PackSnapshot(false, true)));
+            CheckThat("Zero payload hides a non-existent Mahoraga/wheel",
+                !MahoragaAdaptation.SnapshotHasWheel(0UL)
+                && !MahoragaAdaptation.UnpackProgress(0UL,
+                    MahoragaAdaptation.Phenomenon.Blue, out _, out _, out _));
+            var emptyWheel = new MahoragaAdaptation();
+            CheckThat("Newly borrowed wheel is visible before any adaptation is observed",
+                MahoragaAdaptation.SnapshotHasWheel(emptyWheel.PackSnapshot(false, false))
+                && MahoragaAdaptation.DisplayOrder.All(phenomenon =>
+                    !MahoragaAdaptation.UnpackProgress(emptyWheel.PackSnapshot(false, false),
+                        phenomenon, out _, out _, out _)));
+
             report.completed = true;
             report.passed = report.checks.All(check => check.passed);
             Directory.CreateDirectory(Path.GetDirectoryName(output));

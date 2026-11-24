@@ -122,6 +122,9 @@ namespace JujutsuDuel.NgoPrototype
         private readonly NetworkVariable<bool> summonWarning = new NetworkVariable<bool>();
         private readonly NetworkVariable<FixedString64Bytes> borrowedWheelStatus = new NetworkVariable<FixedString64Bytes>();
         private readonly NetworkVariable<float> borrowedWheelAngle = new NetworkVariable<float>();
+        // Server-owned 57-bit presentation snapshot of all six independent adaptations.
+        // NetworkVariable sends only when stages or quantized remaining seconds change.
+        private readonly NetworkVariable<ulong> mahoragaAdaptation = new NetworkVariable<ulong>();
         private readonly NetworkVariable<double> punchContact = new NetworkVariable<double>();
         private readonly NetworkVariable<float> focusWindowSeconds = new NetworkVariable<float>(0.07f);
         private readonly NetworkVariable<int> blackFlashCount = new NetworkVariable<int>();
@@ -203,6 +206,7 @@ namespace JujutsuDuel.NgoPrototype
         internal byte SimpleIntegrity => simpleIntegrity.Value;
         internal int SummonHealth => summonHealth.Value;
         internal string BorrowedWheelStatus => borrowedWheelStatus.Value.ToString();
+        internal ulong MahoragaAdaptationSnapshot => mahoragaAdaptation.Value;
         internal int BlackFlashCount => blackFlashCount.Value;
         internal float HeldRange => heldRange.Value;
         internal AkaAimStatus AkaStatus => akaStatus.Value;
@@ -1087,6 +1091,9 @@ namespace JujutsuDuel.NgoPrototype
             blackFlashCount.Value = blackFlash != null ? blackFlash.LandedCount : 0;
 
             MahoragaCombat active = summon != null ? summon.Active : null;
+            ulong snapshot = summon?.AdaptationSnapshot ?? 0UL;
+            if (mahoragaAdaptation.Value != snapshot)
+                mahoragaAdaptation.Value = snapshot;
             if (summon != null)
             {
                 borrowedWheelStatus.Value = new FixedString64Bytes(summon.BorrowedStatus);

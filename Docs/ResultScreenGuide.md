@@ -14,7 +14,7 @@ health damage, character spawning, network RPCs, or round timing.
 - Result labels derive exclusively from `DuelResult.Outcome`; the player cannot
   initiate a rematch until the verdict is latched.
 
-## NGO LAN duel (protocol 42)
+## NGO LAN duel (protocol 43)
 
 - Terminal `DuelNgoFighter.Round` network states (Won/Lost/Draw) trigger the
   centered result panel. Being eliminated while a multiplayer round is still

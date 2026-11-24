@@ -680,14 +680,20 @@ namespace JujutsuDuel.Prototype
     {
         private readonly RectTransform root;
         private readonly TMP_Text heading;
-        private readonly TMP_Text[] labels = new TMP_Text[3];
-        private readonly RectTransform[] tracks = new RectTransform[3], fills = new RectTransform[3];
-        private readonly UnityEngine.UI.Image[] fillImages = new UnityEngine.UI.Image[3];
+        private readonly TMP_Text[] labels;
+        private readonly RectTransform[] tracks, fills;
+        private readonly UnityEngine.UI.Image[] fillImages;
         private readonly float width;
 
-        internal CombatStatusPanel(TMP_Text source, string name, Vector2 anchor, Vector2 position, float width, RectTransform existing = null)
+        internal CombatStatusPanel(TMP_Text source, string name, Vector2 anchor, Vector2 position,
+            float width, RectTransform existing = null, int capacity = 3)
         {
             this.width = width;
+            int rowCapacity = Mathf.Clamp(capacity, 1, 8);
+            labels = new TMP_Text[rowCapacity];
+            tracks = new RectTransform[rowCapacity];
+            fills = new RectTransform[rowCapacity];
+            fillImages = new UnityEngine.UI.Image[rowCapacity];
             Transform parent = source.transform.parent;
             int sibling = source.transform.GetSiblingIndex();
             root = existing != null ? existing : Rect(name, parent, anchor, position, new Vector2(width, 34f));
@@ -750,6 +756,7 @@ namespace JujutsuDuel.Prototype
         {
             if (heading.text != title) heading.text = title;
             if (heading.color != color) heading.color = color;
+            rows = Mathf.Clamp(rows, 0, labels.Length);
             root.sizeDelta = new Vector2(width, 34f + rows * 34f);
             for (int i = 0; i < labels.Length; i++)
                 if (i >= rows)

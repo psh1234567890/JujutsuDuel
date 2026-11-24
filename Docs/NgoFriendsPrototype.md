@@ -82,7 +82,7 @@ is incompatible with the v8 updater, connection protocol and binary.
    The last survivor wins. If nobody survives, the round ends in a draw.
    **Start Next Round** restores each connected player's health, energy, spawn
   and cooldowns, keeping their selected character. New players can join
-  between rounds. Everyone in the room needs the same Unity NGO build. The current gameplay protocol is **42**.
+  between rounds. Everyone in the room needs the same Unity NGO build. The current gameplay protocol is **43**.
 
 - Both fighters use WASD to move, hold RMB to turn the camera, press Alt to
   descend and G to expand their domain. LMB advances the six-hit chain.
@@ -134,7 +134,7 @@ is incompatible with the v8 updater, connection protocol and binary.
   the combat view visible. Click **SHOW ROOM DETAILS** to inspect the room,
   and **MINIMIZE** to collapse it again. Advanced network diagnostics and
   the controls list are optional expandable sections.
-- The existing transport remains **Unity NGO UDP, protocol 42**. The lobby
+- The existing transport remains **Unity NGO UDP, protocol 43**. The lobby
   changes are UI-only; character choice and round rules are unchanged.
   An earlier uncommitted NGO HP/CE overlay is integrated alongside the lobby
   and displays the owner's replicated vitals only while in a round.
@@ -375,3 +375,27 @@ Do not merge this branch into main or replace v8 Release until the tests
 above pass. A prototype proving networking is not yet a finished online game.
 The Windows host ignores UDP port-unreachable notifications from closed peers.
 It frees an unresponsive player's slot after about eight seconds.
+
+
+## Concurrent Mahoraga adaptation HUD (protocol 43, 2026-11-24)
+
+- Both the borrowed wheel and the summoned Mahoraga keep six independent
+  adaptation analyses: Blue, Red, Purple, Slash, Infinity, Unlimited Void.
+  Observing another phenomenon never resets an existing timer.
+- Local HUD shows up to six simultaneously observed techniques with stage,
+  stage limit, remaining seconds, and a combined progress meter.
+  Domain Amplification pauses each adaptation timer; summoning retains all
+  previously observed wheel progress. All values come directly from the
+  simulation model.
+- The authoritative host replicates one compact 57-bit NetworkVariable with
+  six independent stages and quantized remaining seconds, plus wheel,
+  summoned and paused flags. It updates only when the packed value changes.
+  The remote player displays the same adaptation rows in a read-only top-right
+  overlay, independent of combat inputs and damage calculations.
+- Protocol changes from 42 to **43** because the NGO player's replicated
+  NetworkVariable schema has changed. All players need the same updated build.
+  Older protocol 42 clients are not compatible.
+- Validate with local gameplay QA, NGO serialization/UI QA, and a two-process
+  combat smoke in which the host observes two phenomena and the client
+  receives their independent progress. Do not infer two-physical-PC GUI
+  validation from localhost tests.

@@ -214,6 +214,54 @@ namespace JujutsuDuel.Diagnostics
             if (host) yield return Tap(keyboard, Key.F);
             yield return Until(() => sukuna.SummonHealth == 400);
             if (!Check("Mahoraga spawns with 400 HP on both peers", sukuna.SummonHealth == 400)) yield break;
+            yield return Until(() => MahoragaAdaptation.SnapshotHasWheel(
+                sukuna.MahoragaAdaptationSnapshot));
+            if (!Check("Mahoraga adaptation identity replicates on both peers",
+                MahoragaAdaptation.SnapshotHasWheel(sukuna.MahoragaAdaptationSnapshot)
+                && MahoragaAdaptation.SnapshotSummoned(sukuna.MahoragaAdaptationSnapshot)))
+                yield break;
+
+            // Only the authoritative host mutates the actual adaptation model.
+            // The remote Gojo client must see the identical packed progress.
+            if (host)
+            {
+                var active = sukuna.GetComponent<MahoragaSummon>().Active;
+                active.Adaptation.Observe(MahoragaAdaptation.Phenomenon.Blue);
+                active.Adaptation.Observe(MahoragaAdaptation.Phenomenon.Red);
+            }
+            yield return Until(() =>
+                MahoragaAdaptation.UnpackProgress(sukuna.MahoragaAdaptationSnapshot,
+                    MahoragaAdaptation.Phenomenon.Blue, out _, out _, out _)
+                && MahoragaAdaptation.UnpackProgress(sukuna.MahoragaAdaptationSnapshot,
+                    MahoragaAdaptation.Phenomenon.Red, out _, out _, out _));
+            if (!Check("Server simultaneously replicates Blue and Red adaptation to both peers",
+                MahoragaAdaptation.UnpackProgress(sukuna.MahoragaAdaptationSnapshot,
+                    MahoragaAdaptation.Phenomenon.Blue, out int blueStart, out _, out _)
+                && blueStart == 0
+                && MahoragaAdaptation.UnpackProgress(sukuna.MahoragaAdaptationSnapshot,
+                    MahoragaAdaptation.Phenomenon.Red, out int redStart, out _, out _)
+                && redStart == 0)) yield break;
+            // The host may otherwise advance its authoritative model before
+            // the other peer has received the first 0/0 snapshot (coalescing
+            // NetworkVariable writes is legal and not a data-loss failure).
+            if (host) yield return new WaitForSeconds(.8f);
+            if (host)
+            {
+                var model = sukuna.GetComponent<MahoragaSummon>().Active.Adaptation;
+                model.Observe(MahoragaAdaptation.Phenomenon.Blue);
+                model.Tick(20f);
+            }
+            yield return Until(() =>
+                MahoragaAdaptation.UnpackProgress(sukuna.MahoragaAdaptationSnapshot,
+                    MahoragaAdaptation.Phenomenon.Blue, out int blue, out _, out _)
+                && blue >= 1);
+            if (!Check("Blue stage advances independently while Red remains at zero on both peers",
+                MahoragaAdaptation.UnpackProgress(sukuna.MahoragaAdaptationSnapshot,
+                    MahoragaAdaptation.Phenomenon.Blue, out int blueStage, out _, out _)
+                && blueStage == 1
+                && MahoragaAdaptation.UnpackProgress(sukuna.MahoragaAdaptationSnapshot,
+                    MahoragaAdaptation.Phenomenon.Red, out int redStage, out _, out _)
+                && redStage == 0)) yield break;
             Debug.Log("[NGO Combat] PASS complete");
         }
 

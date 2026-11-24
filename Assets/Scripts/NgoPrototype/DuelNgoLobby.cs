@@ -92,7 +92,8 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.ConnectionApproval = true;
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
-            manager.NetworkConfig.ProtocolVersion = 42;
+            // Changed when adding authoritative 57-bit adaptation overview replication.
+            manager.NetworkConfig.ProtocolVersion = 43;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;
@@ -688,6 +689,71 @@ namespace JujutsuDuel.NgoPrototype
             finally { GUI.matrix = previous; }
         }
 
+        private void DrawAdaptationOverlay(DuelNgoFighter fighter)
+        {
+            if (fighter == null || !fighter.IsSpawned || fighter.Gojo
+                || fighter.Round.Value != DuelNgoFighter.RoundState.Active
+                || Event.current.type != EventType.Repaint) return;
+            ulong snapshot = fighter.MahoragaAdaptationSnapshot;
+            if (!MahoragaAdaptation.SnapshotHasWheel(snapshot)) return;
+
+            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1280f,
+                Screen.height / 720f), .65f, 1.5f);
+            Matrix4x4 previous = GUI.matrix;
+            try
+            {
+                GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity,
+                    new Vector3(scale, scale, 1f));
+                float x = Screen.width / scale - 352f;
+                float y = 16f;
+                int observed = 0;
+                foreach (var phenomenon in MahoragaAdaptation.DisplayOrder)
+                    if (MahoragaAdaptation.UnpackProgress(snapshot, phenomenon,
+                        out _, out _, out _)) observed++;
+                float panelHeight = 59f + Mathf.Max(1, observed) * 32f;
+                FillVitalsRect(new Rect(x, y, 332f, panelHeight), CombatVitalsStyle.Panel);
+                var header = vitalsLabel ??= new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 16, fontStyle = FontStyle.Bold,
+                    normal = { textColor = Color.white }
+                };
+                string origin = MahoragaAdaptation.SnapshotSummoned(snapshot) ? "SUMMON" : "WHEEL";
+                bool paused = MahoragaAdaptation.SnapshotPaused(snapshot);
+                GUI.Label(new Rect(x + 12f, y + 6f, 304f, 24f),
+                    "ADAPTATION / " + origin + (paused ? "  PAUSED" : ""), header);
+                if (observed == 0)
+                {
+                    GUI.Label(new Rect(x + 12f, y + 32f, 304f, 22f),
+                        "AWAITING EXPOSURE", header);
+                    return;
+                }
+                int row = 0;
+                foreach (var phenomenon in MahoragaAdaptation.DisplayOrder)
+                {
+                    if (!MahoragaAdaptation.UnpackProgress(snapshot, phenomenon,
+                        out int stage, out int limit, out int remaining)) continue;
+                    bool complete = stage == limit;
+                    string statusText = complete ? "COMPLETE"
+                        : paused ? "PAUSED " + remaining + "s"
+                        : "NEXT " + remaining + "s";
+                    float py = y + 32f + row * 32f;
+                    GUI.Label(new Rect(x + 12f, py, 306f, 22f),
+                        $"{MahoragaAdaptation.EnglishName(phenomenon)}  {stage}/{limit}  |  {statusText}",
+                        header);
+                    float fraction = complete ? 1f
+                        : Mathf.Clamp01(1f - remaining / MahoragaAdaptation.StageSeconds);
+                    float ratio = (stage + fraction) / limit;
+                    FillVitalsRect(new Rect(x + 12f, py + 22f, 306f, 5f),
+                        CombatVitalsStyle.Track);
+                    if (ratio > 0f)
+                        FillVitalsRect(new Rect(x + 12f, py + 22f, 306f * ratio, 5f),
+                            complete ? CombatVitalsStyle.Energy : CombatVitalsStyle.LowHealth);
+                    row++;
+                }
+            }
+            finally { GUI.matrix = previous; }
+        }
+
         private void DrawVital(float x, float y, string title, int value, int maximum, float ratio, Color color)
         {
             GUI.Label(new Rect(x, y, 296f, 24f), $"{title}   {value:N0} / {maximum:N0}", vitalsLabel);
@@ -725,7 +791,11 @@ namespace JujutsuDuel.NgoPrototype
             else DrawRoom(fighter, fighting);
             GUILayout.EndVertical();
             GUILayout.EndArea();
-            if (manager.IsListening) DrawCombatVitals(fighter);
+            if (manager.IsListening)
+            {
+                DrawCombatVitals(fighter);
+                DrawAdaptationOverlay(fighter);
+            }
             if (showingResult) DrawRoundResult(fighter);
         }
 
