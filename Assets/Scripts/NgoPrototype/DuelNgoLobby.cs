@@ -26,6 +26,8 @@ namespace JujutsuDuel.NgoPrototype
     [RequireComponent(typeof(NetworkManager), typeof(UnityTransport))]
     public sealed class DuelNgoLobby : MonoBehaviour
     {
+        public Font UiFont;
+
         private enum CharacterChoice : byte
         {
             Automatic,
@@ -34,9 +36,12 @@ namespace JujutsuDuel.NgoPrototype
         }
 
         private static readonly string[] RoomModes = { "LAN", "ONLINE CODE" };
+        private static readonly string[] KoreanRoomModes = { "LAN", "온라인 코드" };
         private static readonly string[] CharacterLabels = { "Auto", "Gojo", "Sukuna" };
+        private static readonly string[] KoreanCharacterLabels = { "자동", "고죠", "스쿠나" };
         private static readonly int[] JoinDelaysMs = { 0, 40, 85, 150 };
         private static readonly string[] JoinDelayLabels = { "Off", "40 ms", "85 ms", "150 ms" };
+        private static readonly string[] KoreanJoinDelayLabels = { "끄기", "40 ms", "85 ms", "150 ms" };
 
         private sealed class PlayerSlot
         {
@@ -63,7 +68,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly Dictionary<ulong, PlayerSlot> slots = new Dictionary<ulong, PlayerSlot>();
         private readonly Dictionary<ulong, CharacterChoice> approvedChoices = new Dictionary<ulong, CharacterChoice>();
         private CharacterChoice characterChoice;
-        private string status = "Idle";
+        private (string Korean, string English) status = ("접속 대기", "Idle");
         private string portInput;
         private string joiningEndpoint;
         private bool cancelingJoin;
@@ -94,6 +99,7 @@ namespace JujutsuDuel.NgoPrototype
 
         private void Awake()
         {
+            DuelGuiLanguage.UseBundledFont(UiFont);
             // Cap idle/background rendering. The server simulation still runs at 60 Hz.
             Application.runInBackground = true;
             Application.targetFrameRate = Application.isBatchMode ? 30 : 60;
@@ -146,8 +152,8 @@ namespace JujutsuDuel.NgoPrototype
                     if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int delay) ||
                         Array.IndexOf(JoinDelaysMs, delay) < 0)
                     {
-                        status = "Use --ngo-delay-ms=0, 40, 85 or 150.";
-                        Debug.LogWarning("[NGO LAN] " + status);
+                        status = ("--ngo-delay-ms에는 0, 40, 85, 150 중 하나를 입력하세요.", "Use --ngo-delay-ms=0, 40, 85 or 150.");
+                        Debug.LogWarning("[NGO LAN] " + status.English);
                         return;
                     }
                     joinDelayChoice = Array.IndexOf(JoinDelaysMs, delay);
@@ -161,8 +167,8 @@ namespace JujutsuDuel.NgoPrototype
                         case "gojo": characterChoice = CharacterChoice.Gojo; break;
                         case "sukuna": characterChoice = CharacterChoice.Sukuna; break;
                         default:
-                            status = "Use --ngo-character=auto, gojo or sukuna";
-                            Debug.LogWarning("[NGO LAN] " + status);
+                            status = ("--ngo-character에는 auto, gojo, sukuna 중 하나를 입력하세요.", "Use --ngo-character=auto, gojo or sukuna");
+                            Debug.LogWarning("[NGO LAN] " + status.English);
                             return;
                     }
                 }
@@ -201,13 +207,13 @@ namespace JujutsuDuel.NgoPrototype
             if (registered) return;
             if (GojoPlayerPrefab == null || SukunaPlayerPrefab == null)
             {
-                status = "Missing generated NGO player prefabs";
+                status = ("플레이어 프리팹을 찾을 수 없어요.", "Missing generated NGO player prefabs");
                 return;
             }
             if (!GojoPlayerPrefab.TryGetComponent(out NetworkObject _) ||
                 !SukunaPlayerPrefab.TryGetComponent(out NetworkObject _))
             {
-                status = "Player prefab is missing NetworkObject";
+                status = ("플레이어 프리팹에 NetworkObject가 없어요.", "Player prefab is missing NetworkObject");
                 return;
             }
             // Both prefabs are registered in Assets/DefaultNetworkPrefabs.asset
@@ -220,7 +226,7 @@ namespace JujutsuDuel.NgoPrototype
             if (manager.IsListening || manager.ShutdownInProgress || relayBusy) return;
             if (!TryReadPort(portInput, out ushort requestedPort))
             {
-                status = "Enter a UDP port from 1024 to 65535.";
+                status = ("UDP 포트는 1024부터 65535 사이로 입력하세요.", "Enter a UDP port from 1024 to 65535.");
                 return;
             }
             RegisterPrefabs();
@@ -240,13 +246,13 @@ namespace JujutsuDuel.NgoPrototype
             portInput = port.ToString(CultureInfo.InvariantCulture);
             if (DuelNgoWindowsHostDriver.StartHost(manager))
             {
-                status = "Host listening: UDP " + port;
+                status = ($"방 열림 / UDP {port}", "Host listening: UDP " + port);
                 RefreshHostAddresses();
                 if (hostAddresses.Count > 0)
                     Debug.Log("[NGO LAN] INVITE " + FormatEndpoint(hostAddresses[0].Address, port));
             }
-            else status = "Could not open UDP " + port + ". Try another port if it is in use.";
-            Debug.Log("[NGO LAN] " + status);
+            else status = ($"UDP {port} 포트를 열 수 없어요. 다른 포트로 시도해 보세요.", "Could not open UDP " + port + ". Try another port if it is in use.");
+            Debug.Log("[NGO LAN] " + status.English);
         }
 
         private void PrepareHostRound()
@@ -273,7 +279,7 @@ namespace JujutsuDuel.NgoPrototype
             if (manager.IsListening || manager.ShutdownInProgress || relayBusy) return;
             RegisterPrefabs();
             if (!registered) return;
-            if (!TryReadEndpoint(address, portInput, out string host, out ushort requestedPort, out string error))
+            if (!TryReadEndpoint(address, portInput, out string host, out ushort requestedPort, out var error))
             {
                 status = error;
                 return;
@@ -292,11 +298,11 @@ namespace JujutsuDuel.NgoPrototype
             PrepareClientJoin(endpoint, JoinDelaysMs[joinDelayChoice]);
             if (!DuelNgoClientDelayDriver.StartClient(manager, activeJoinDelayMs))
             {
-                status = "Could not start the connection to " + endpoint + ".";
+                status = ($"{endpoint}에 연결을 시작할 수 없어요.", "Could not start the connection to " + endpoint + ".");
                 joiningEndpoint = null;
             }
             else manager.CustomMessagingManager.RegisterNamedMessageHandler(CityStateMessage, ReceiveCityState);
-            Debug.Log("[NGO LAN] " + status);
+            Debug.Log("[NGO LAN] " + status.English);
             if (activeJoinDelayMs > 0) Debug.Log("[NGO LAN] JOIN_TEST_DELAY ms_each_way=" + activeJoinDelayMs);
         }
 
@@ -307,7 +313,7 @@ namespace JujutsuDuel.NgoPrototype
             activeJoinDelayMs = joinDelay;
             lastRttMs = 0;
             nextRttSampleAt = 0f;
-            status = "Connecting to " + endpoint;
+            status = (relayMode ? "온라인 방에 연결 중" : $"{endpoint}에 연결 중", "Connecting to " + endpoint);
             cityBreach?.Restore();
         }
 
@@ -325,14 +331,15 @@ namespace JujutsuDuel.NgoPrototype
             string code = relayCode.Trim().ToUpperInvariant();
             if (!host && string.IsNullOrEmpty(code))
             {
-                status = "Enter the host's room code.";
+                status = ("방장이 보낸 참가 코드를 입력하세요.", "Enter the host's room code.");
                 return;
             }
             RegisterPrefabs();
             if (!registered) return;
 
             relayBusy = true;
-            status = host ? "Creating an online room..." : "Checking the room code...";
+            status = host ? ("온라인 방 생성 중…", "Creating an online room...")
+                : ("참가 코드를 확인하는 중…", "Checking the room code...");
             const string connectionType = "wss";
             try
             {
@@ -359,11 +366,11 @@ namespace JujutsuDuel.NgoPrototype
                     transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, connectionType));
                     if (!manager.StartHost())
                     {
-                        status = "Could not start the online room.";
+                        status = ("온라인 방을 열 수 없어요.", "Could not start the online room.");
                         return;
                     }
                     relayInvite = invite;
-                    status = "Online room ready.";
+                    status = ("온라인 방을 열었어요.", "Online room ready.");
                     Debug.Log("[NGO RELAY] HOST_READY");
 #if DEVELOPMENT_BUILD
                     if (!string.IsNullOrEmpty(relayTestCodeFile))
@@ -383,7 +390,7 @@ namespace JujutsuDuel.NgoPrototype
                     PrepareClientJoin("online room", 0);
                     if (!manager.StartClient())
                     {
-                        status = "Could not start the online connection.";
+                        status = ("온라인 연결을 시작할 수 없어요.", "Could not start the online connection.");
                         joiningEndpoint = null;
                         return;
                     }
@@ -393,8 +400,11 @@ namespace JujutsuDuel.NgoPrototype
             catch (Exception error)
             {
                 if (this == null) return;
-                status = host ? "Could not create the online room. Check the internet connection."
-                    : "Could not join. Check the room code and internet connection.";
+                status = host
+                    ? ("온라인 방을 만들 수 없어요. 인터넷 연결을 확인하세요.",
+                        "Could not create the online room. Check the internet connection.")
+                    : ("방에 참가할 수 없어요. 참가 코드와 인터넷 연결을 확인하세요.",
+                        "Could not join. Check the room code and internet connection.");
                 joiningEndpoint = null;
                 Debug.LogWarning("[NGO RELAY] " + error.GetType().Name + ": " + error.Message);
             }
@@ -408,11 +418,11 @@ namespace JujutsuDuel.NgoPrototype
             ushort.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out result) && result >= 1024;
 
         private static bool TryReadEndpoint(string value, string defaultPort,
-            out string host, out ushort resultPort, out string error)
+            out string host, out ushort resultPort, out (string Korean, string English) error)
         {
             host = value.Trim();
             resultPort = 0;
-            error = "Paste the host's IP:port or enter a host address.";
+            error = ("방장의 IP:포트를 붙여넣거나 주소를 입력하세요.", "Paste the host's IP:port or enter a host address.");
             string selectedPort = defaultPort;
             if (host.StartsWith("[", StringComparison.Ordinal))
             {
@@ -438,7 +448,7 @@ namespace JujutsuDuel.NgoPrototype
                 }
             }
             if (Uri.CheckHostName(host) == UriHostNameType.Unknown) return false;
-            error = "Enter a UDP port from 1024 to 65535.";
+            error = ("UDP 포트는 1024부터 65535 사이로 입력하세요.", "Enter a UDP port from 1024 to 65535.");
             return TryReadPort(selectedPort, out resultPort);
         }
 
@@ -533,7 +543,7 @@ namespace JujutsuDuel.NgoPrototype
             if (!manager.IsServer)
             {
                 joiningEndpoint = null;
-                status = "Connected to host (client " + clientId + ")";
+                status = ($"방에 연결됐어요 (참가자 {clientId}).", "Connected to host (client " + clientId + ")");
                 Debug.Log("[NGO LAN] CLIENT_READY id=" + clientId);
                 return;
             }
@@ -556,7 +566,7 @@ namespace JujutsuDuel.NgoPrototype
             SpawnPlayer(clientId, player);
             if (clientId != NetworkManager.ServerClientId && cityBreach != null)
                 pendingCity.Add(clientId, new SortedSet<int>(cityBreach.ChangedEntries));
-            status = "Connected players: " + slots.Count + "/" + maxPlayers;
+            status = ($"접속 인원 {slots.Count}/{maxPlayers}", "Connected players: " + slots.Count + "/" + maxPlayers);
             Debug.Log("[NGO LAN] JOIN id=" + clientId + " slot=" + slot + " " + player.Fighter.name +
                 " choice=" + choice + " spawn=" + player.Fighter.transform.position);
         }
@@ -597,21 +607,48 @@ namespace JujutsuDuel.NgoPrototype
             slots.Remove(clientId);
             approvedChoices.Remove(clientId);
             pendingCity.Remove(clientId);
-            if (manager.IsServer) status = "Connected players: " + slots.Count + "/" + maxPlayers;
+            if (manager.IsServer) status = ($"접속 인원 {slots.Count}/{maxPlayers}", "Connected players: " + slots.Count + "/" + maxPlayers);
             else if (joiningEndpoint != null)
             {
-                status = cancelingJoin ? "Join canceled." :
-                    relayMode ? "Could not join the online room. Check the code, host and game version." :
-                    "Could not join " + joiningEndpoint + ". Check the host, same Wi-Fi and game build.";
-                if (!cancelingJoin && !string.IsNullOrWhiteSpace(manager.DisconnectReason))
-                    status += "\n" + manager.DisconnectReason;
+                status = cancelingJoin ? ("접속을 취소했어요.", "Join canceled.")
+                    : relayMode
+                        ? ("온라인 방에 참가할 수 없어요. 코드, 방장 상태, 게임 버전을 확인하세요.",
+                            "Could not join the online room. Check the code, host and game version.")
+                        : ($"{joiningEndpoint}에 접속할 수 없어요. 방장 상태와 네트워크를 확인하세요.",
+                            $"Could not join {joiningEndpoint}. Check the host, same Wi-Fi and game build.");
+                string reason = manager.DisconnectReason;
+                if (!cancelingJoin && !string.IsNullOrWhiteSpace(reason))
+                {
+                    status.English += "\n" + reason;
+                    string koreanReason = TranslateDisconnectReason(reason);
+                    if (koreanReason.Length != 0) status.Korean += "\n" + koreanReason;
+                    Debug.Log("[NGO LAN] Disconnect detail: " + reason);
+                }
                 joiningEndpoint = null;
                 cancelingJoin = false;
-                Debug.Log("[NGO LAN] " + status);
+                Debug.Log("[NGO LAN] " + status.English);
             }
-            else status = string.IsNullOrEmpty(manager.DisconnectReason) ? "Disconnected" : manager.DisconnectReason;
+            else
+            {
+                string reason = manager.DisconnectReason;
+                string koreanReason = TranslateDisconnectReason(reason);
+                status = (koreanReason.Length == 0 ? "연결이 종료됐어요." : koreanReason,
+                    string.IsNullOrEmpty(reason) ? "Disconnected" : reason);
+            }
             if (clientId == manager.LocalClientId) cityBreach?.Restore();
             Debug.Log("[NGO LAN] LEAVE id=" + clientId);
+        }
+
+        private static string TranslateDisconnectReason(string reason)
+        {
+            if (reason?.StartsWith("Room full", StringComparison.Ordinal) == true)
+                return "방 인원이 가득 찼어요.";
+            return reason switch
+            {
+                "Round in progress. Join after it ends." => "라운드가 진행 중이에요. 끝난 뒤 다시 참가하세요.",
+                "Invalid character choice" => "캐릭터 선택을 확인하세요.",
+                _ => string.Empty
+            };
         }
 
         internal void StartRound()
@@ -693,11 +730,11 @@ namespace JujutsuDuel.NgoPrototype
             round == DuelNgoFighter.RoundState.Won || round == DuelNgoFighter.RoundState.Lost
             || round == DuelNgoFighter.RoundState.Draw;
 
-        internal static string ResultTitle(DuelNgoFighter.RoundState round) => round switch
+        internal static string ResultTitle(DuelNgoFighter.RoundState round, bool korean = false) => round switch
         {
-            DuelNgoFighter.RoundState.Won => "VICTORY",
-            DuelNgoFighter.RoundState.Lost => "DEFEAT",
-            DuelNgoFighter.RoundState.Draw => "DRAW",
+            DuelNgoFighter.RoundState.Won => korean ? "승리" : "VICTORY",
+            DuelNgoFighter.RoundState.Lost => korean ? "패배" : "DEFEAT",
+            DuelNgoFighter.RoundState.Draw => korean ? "무승부" : "DRAW",
             _ => ""
         };
 
@@ -714,7 +751,7 @@ namespace JujutsuDuel.NgoPrototype
         private enum LobbyAction : byte
         {
             None, Host, Join, RelayHost, RelayJoin, CancelJoin, Disconnect, StartRound,
-            Expand, Minimize, RefreshAdapters
+            Expand, Minimize, RefreshAdapters, ToggleLanguage
         }
 
         private LobbyAction pendingUiAction;
@@ -731,13 +768,13 @@ namespace JujutsuDuel.NgoPrototype
                 case LobbyAction.RelayJoin: BeginRelayConnection(false); break;
                 case LobbyAction.CancelJoin:
                     cancelingJoin = true;
-                    status = "Join canceled.";
+                    status = ("접속을 취소했어요.", "Join canceled.");
                     if (manager.IsListening) manager.Shutdown();
                     else joiningEndpoint = null;
                     break;
                 case LobbyAction.Disconnect:
                     manager.Shutdown();
-                    status = "Disconnected";
+                    status = ("연결이 종료됐어요.", "Disconnected");
                     relayInvite = null;
                     expandWhileFighting = false;
                     break;
@@ -745,6 +782,7 @@ namespace JujutsuDuel.NgoPrototype
                 case LobbyAction.Expand: expandWhileFighting = true; break;
                 case LobbyAction.Minimize: expandWhileFighting = false; break;
                 case LobbyAction.RefreshAdapters: RefreshHostAddresses(); break;
+                case LobbyAction.ToggleLanguage: DuelGuiLanguage.SetKorean(!DuelGuiLanguage.Korean); break;
             }
         }
         private GUIStyle titleStyle, subStyle, sectionStyle, stateStyle, fineStyle, actionStyle, smallButtonStyle;
@@ -774,17 +812,17 @@ namespace JujutsuDuel.NgoPrototype
         private void Styles()
         {
             if (titleStyle != null) return;
-            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold,
+            titleStyle = new GUIStyle(GUI.skin.label) { font = DuelGuiLanguage.KoreanFont, fontSize = 22, fontStyle = FontStyle.Bold,
                 normal = { textColor = new Color32(239, 245, 255, 255) } };
-            subStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true,
+            subStyle = new GUIStyle(GUI.skin.label) { font = DuelGuiLanguage.KoreanFont, fontSize = 14, wordWrap = true,
                 normal = { textColor = new Color32(180, 196, 216, 255) } };
-            sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold,
+            sectionStyle = new GUIStyle(GUI.skin.label) { font = DuelGuiLanguage.KoreanFont, fontSize = 16, fontStyle = FontStyle.Bold,
                 normal = { textColor = new Color32(140, 199, 255, 255) } };
-            stateStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true,
+            stateStyle = new GUIStyle(GUI.skin.label) { font = DuelGuiLanguage.KoreanFont, fontSize = 14, wordWrap = true,
                 normal = { textColor = new Color32(235, 243, 252, 255) } };
             fineStyle = new GUIStyle(subStyle) { fontSize = 13 };
-            actionStyle = new GUIStyle(GUI.skin.button) { fixedHeight = 40, fontSize = 15 };
-            smallButtonStyle = new GUIStyle(GUI.skin.button) { fixedHeight = 30, fontSize = 13 };
+            actionStyle = new GUIStyle(GUI.skin.button) { font = DuelGuiLanguage.KoreanFont, fixedHeight = 40, fontSize = 15 };
+            smallButtonStyle = new GUIStyle(GUI.skin.button) { font = DuelGuiLanguage.KoreanFont, fixedHeight = 30, fontSize = 13 };
         }
 
         private static bool IsStatusError(string value)
@@ -798,17 +836,21 @@ namespace JujutsuDuel.NgoPrototype
                 || value.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        private static string L(string korean, string english) => DuelGuiLanguage.Korean ? korean : english;
+
+        private static string CharacterName(bool gojo) => gojo ? L("고죠", "GOJO") : L("스쿠나", "SUKUNA");
+
         private static string PlayerState(DuelNgoFighter fighter)
         {
-            if (fighter == null) return "CONNECTING";
+            if (fighter == null) return L("접속 중", "CONNECTING");
             return fighter.Round.Value switch
             {
-                DuelNgoFighter.RoundState.Active when fighter.HealthPoints.Value <= 0 => "ELIMINATED",
-                DuelNgoFighter.RoundState.Active => "FIGHTING",
-                DuelNgoFighter.RoundState.Won => "WINNER",
-                DuelNgoFighter.RoundState.Lost => "DEFEATED",
-                DuelNgoFighter.RoundState.Draw => "DRAW",
-                _ => "CONNECTED"
+                DuelNgoFighter.RoundState.Active when fighter.HealthPoints.Value <= 0 => L("탈락", "ELIMINATED"),
+                DuelNgoFighter.RoundState.Active => L("대전 중", "FIGHTING"),
+                DuelNgoFighter.RoundState.Won => L("승리", "WINNER"),
+                DuelNgoFighter.RoundState.Lost => L("패배", "DEFEATED"),
+                DuelNgoFighter.RoundState.Draw => L("무승부", "DRAW"),
+                _ => L("접속 완료", "CONNECTED")
             };
         }
 
@@ -832,16 +874,16 @@ namespace JujutsuDuel.NgoPrototype
             {
                 GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
                 var bounds = new Rect(Screen.width / scale - 344f, Screen.height / scale - 118f, 320f, 94f);
-                vitalsLabel ??= new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold,
+                vitalsLabel ??= new GUIStyle(GUI.skin.label) { font = DuelGuiLanguage.KoreanFont, fontSize = 16, fontStyle = FontStyle.Bold,
                     normal = { textColor = Color.white } };
                 FillVitalsRect(bounds, CombatVitalsStyle.Panel);
                 int maxHp = fighter.Gojo ? DuelTechniqueRecovery.GojoMaximumHealth : DuelTechniqueRecovery.SukunaMaximumHealth;
                 int maxCe = fighter.Gojo ? 1000 : 4000;
                 float hp = Mathf.Clamp01((float)fighter.HealthPoints.Value / maxHp);
                 float ce = Mathf.Clamp01((float)fighter.EnergyPoints.Value / maxCe);
-                DrawVital(bounds.x + 12f, bounds.y + 5f, "HP", fighter.HealthPoints.Value, maxHp, hp,
+                DrawVital(bounds.x + 12f, bounds.y + 5f, L("체력", "HP"), fighter.HealthPoints.Value, maxHp, hp,
                     hp <= .25f ? CombatVitalsStyle.LowHealth : CombatVitalsStyle.CharacterColor(fighter.Gojo));
-                DrawVital(bounds.x + 12f, bounds.y + 48f, "CE", fighter.EnergyPoints.Value, maxCe, ce, CombatVitalsStyle.Energy);
+                DrawVital(bounds.x + 12f, bounds.y + 48f, L("주력", "CE"), fighter.EnergyPoints.Value, maxCe, ce, CombatVitalsStyle.Energy);
             }
             finally { GUI.matrix = previous; }
         }
@@ -871,17 +913,18 @@ namespace JujutsuDuel.NgoPrototype
                 FillVitalsRect(new Rect(x, y, 332f, panelHeight), CombatVitalsStyle.Panel);
                 var header = vitalsLabel ??= new GUIStyle(GUI.skin.label)
                 {
+                    font = DuelGuiLanguage.KoreanFont,
                     fontSize = 16, fontStyle = FontStyle.Bold,
                     normal = { textColor = Color.white }
                 };
-                string origin = MahoragaAdaptation.SnapshotSummoned(snapshot) ? "SUMMON" : "WHEEL";
+                string origin = MahoragaAdaptation.SnapshotSummoned(snapshot) ? L("소환", "SUMMON") : L("법진", "WHEEL");
                 bool paused = MahoragaAdaptation.SnapshotPaused(snapshot);
                 GUI.Label(new Rect(x + 12f, y + 6f, 304f, 24f),
-                    "ADAPTATION / " + origin + (paused ? "  PAUSED" : ""), header);
+                    L("적응 / ", "ADAPTATION / ") + origin + (paused ? L("  일시정지", "  PAUSED") : ""), header);
                 if (observed == 0)
                 {
                     GUI.Label(new Rect(x + 12f, y + 32f, 304f, 22f),
-                        "AWAITING EXPOSURE", header);
+                        L("적응 대상 대기 중", "AWAITING EXPOSURE"), header);
                     return;
                 }
                 int row = 0;
@@ -890,12 +933,12 @@ namespace JujutsuDuel.NgoPrototype
                     if (!MahoragaAdaptation.UnpackProgress(snapshot, phenomenon,
                         out int stage, out int limit, out int remaining)) continue;
                     bool complete = stage == limit;
-                    string statusText = complete ? "COMPLETE"
-                        : paused ? "PAUSED " + remaining + "s"
-                        : "NEXT " + remaining + "s";
+                    string statusText = complete ? L("완료", "COMPLETE")
+                        : paused ? L($"일시정지 {remaining}초", $"PAUSED {remaining}s")
+                        : L($"다음 단계 {remaining}초", $"NEXT {remaining}s");
                     float py = y + 32f + row * 32f;
                     GUI.Label(new Rect(x + 12f, py, 306f, 22f),
-                        $"{MahoragaAdaptation.EnglishName(phenomenon)}  {stage}/{limit}  |  {statusText}",
+                        $"{L(MahoragaAdaptation.DisplayName(phenomenon), MahoragaAdaptation.EnglishName(phenomenon))}  {stage}/{limit}  |  {statusText}",
                         header);
                     float fraction = complete ? 1f
                         : Mathf.Clamp01(1f - remaining / MahoragaAdaptation.StageSeconds);
@@ -940,7 +983,10 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Space(10);
             GUILayout.Label("JUJUTSU  DUEL", titleStyle);
             GUILayout.FlexibleSpace();
-            GUILayout.Label((relayMode ? "ONLINE" : "LAN") + "  /  P" + manager.NetworkConfig.ProtocolVersion, fineStyle);
+            GUILayout.Label((relayMode ? L("온라인", "ONLINE") : "LAN") + "  /  P" + manager.NetworkConfig.ProtocolVersion, fineStyle);
+            if (!compact && !showingResult &&
+                GUILayout.Button(L("English", "한국어"), smallButtonStyle, GUILayout.Width(85f)))
+                pendingUiAction = LobbyAction.ToggleLanguage;
             GUILayout.Space(10);
             GUILayout.EndHorizontal();
 
@@ -975,7 +1021,7 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Space(18f);
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
-            GUILayout.Label("JUJUTSU DUEL / MATCH COMPLETE", sectionStyle);
+            GUILayout.Label(L("주술 대전 / 경기 종료", "JUJUTSU DUEL / MATCH COMPLETE"), sectionStyle);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.Space(10f);
@@ -984,20 +1030,20 @@ namespace JujutsuDuel.NgoPrototype
                 fontSize = 44, alignment = TextAnchor.MiddleCenter,
                 normal = { textColor = accent }
             };
-            GUILayout.Label(ResultTitle(round), outcomeStyle, GUILayout.Height(66f));
+            GUILayout.Label(ResultTitle(round, DuelGuiLanguage.Korean), outcomeStyle, GUILayout.Height(66f));
             var center = new GUIStyle(stateStyle) { alignment = TextAnchor.MiddleCenter };
-            string hero = fighter.Gojo ? "GOJO" : "SUKUNA";
-            GUILayout.Label(hero + "  |  " + (round == DuelNgoFighter.RoundState.Won ? "ROUND WINNER"
-                : round == DuelNgoFighter.RoundState.Lost ? "ROUND LOST"
-                : "NO WINNER"), center, GUILayout.Height(30f));
+            string hero = CharacterName(fighter.Gojo);
+            GUILayout.Label(hero + "  |  " + (round == DuelNgoFighter.RoundState.Won ? L("라운드 승리", "ROUND WINNER")
+                : round == DuelNgoFighter.RoundState.Lost ? L("라운드 패배", "ROUND LOST")
+                : L("승자 없음", "NO WINNER")), center, GUILayout.Height(30f));
             GUILayout.Space(10f);
-            GUILayout.Label("HP  " + fighter.HealthPoints.Value + "     CE  " +
+            GUILayout.Label(L("체력  ", "HP  ") + fighter.HealthPoints.Value + L("     주력  ", "     CE  ") +
                 fighter.EnergyPoints.Value, center);
             GUILayout.Space(9f);
             GUILayout.Label(manager.IsHost
-                ? (slots.Count >= 2 ? "Host can restart with the same connected players."
-                    : "At least two connected players are required to restart.")
-                : "Waiting for host to start the next round.", center);
+                ? (slots.Count >= 2 ? L("방장이 현재 인원으로 다음 라운드를 시작할 수 있어요.", "Host can restart with the same connected players.")
+                    : L("다음 라운드를 시작하려면 두 명 이상 필요해요.", "At least two connected players are required to restart."))
+                : L("방장이 다음 라운드를 시작하기를 기다리는 중", "Waiting for host to start the next round."), center);
             GUILayout.Space(15f);
             GUILayout.BeginHorizontal();
             GUILayout.Space(16f);
@@ -1005,13 +1051,13 @@ namespace JujutsuDuel.NgoPrototype
             {
                 bool previous = GUI.enabled;
                 GUI.enabled = !roundActive && slots.Count >= 2 && !manager.ShutdownInProgress;
-                if (GUILayout.Button("START NEXT ROUND", actionStyle, GUILayout.Height(44f)))
+                if (GUILayout.Button(L("다음 라운드 시작", "START NEXT ROUND"), actionStyle, GUILayout.Height(44f)))
                     pendingUiAction = LobbyAction.StartRound;
                 GUI.enabled = previous;
             }
             else
-                GUILayout.Label("HOST CONTROLS NEXT ROUND", center, GUILayout.Height(44f));
-            if (GUILayout.Button("LEAVE ROOM", actionStyle, GUILayout.Width(148f), GUILayout.Height(44f)))
+                GUILayout.Label(L("방장 시작 대기", "HOST CONTROLS NEXT ROUND"), center, GUILayout.Height(44f));
+            if (GUILayout.Button(L("방 나가기", "LEAVE ROOM"), actionStyle, GUILayout.Width(148f), GUILayout.Height(44f)))
                 pendingUiAction = LobbyAction.Disconnect;
             GUILayout.Space(16f);
             GUILayout.EndHorizontal();
@@ -1024,31 +1070,31 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Space(8);
             GUILayout.BeginHorizontal();
             GUILayout.Space(12);
-            GUILayout.Label((fighter.Gojo ? "GOJO" : "SUKUNA") + " / " + PlayerState(fighter),
+            GUILayout.Label((CharacterName(fighter.Gojo)) + " / " + PlayerState(fighter),
                 sectionStyle);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Space(12);
-            GUILayout.Label("HP  " + fighter.HealthPoints.Value + "     CE  " + fighter.EnergyPoints.Value,
+            GUILayout.Label(L("체력  ", "HP  ") + fighter.HealthPoints.Value + L("     주력  ", "     CE  ") + fighter.EnergyPoints.Value,
                 stateStyle);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Space(12);
-            if (GUILayout.Button("SHOW ROOM DETAILS", actionStyle)) pendingUiAction = LobbyAction.Expand;
+            if (GUILayout.Button(L("방 정보 보기", "SHOW ROOM DETAILS"), actionStyle)) pendingUiAction = LobbyAction.Expand;
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
-            GUILayout.Label("Esc: free cursor  /  Click outside panel to aim", fineStyle);
+            GUILayout.Label(L("Esc 커서 표시 / 패널 밖 클릭으로 조준", "Esc: free cursor  /  Click outside panel to aim"), fineStyle);
         }
 
         private void DrawRoom(DuelNgoFighter fighter, bool fighting)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Space(12);
-            GUILayout.Label(joiningEndpoint != null ? "CONNECTING TO HOST"
-                : !manager.IsListening ? "CREATE OR JOIN A ROOM"
-                : manager.IsHost ? "HOST ROOM" : "CLIENT ROOM", sectionStyle);
+            GUILayout.Label(joiningEndpoint != null ? L("방에 연결 중", "CONNECTING TO HOST")
+                : !manager.IsListening ? L("방 만들기 또는 참가", "CREATE OR JOIN A ROOM")
+                : manager.IsHost ? L("방장", "HOST ROOM") : L("참가자", "CLIENT ROOM"), sectionStyle);
             GUILayout.FlexibleSpace();
-            if (fighting && GUILayout.Button("MINIMIZE", smallButtonStyle, GUILayout.Width(115)))
+            if (fighting && GUILayout.Button(L("접기", "MINIMIZE"), smallButtonStyle, GUILayout.Width(115)))
                 pendingUiAction = LobbyAction.Minimize;
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
@@ -1056,9 +1102,9 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.BeginHorizontal();
             GUILayout.Space(12);
             var previous = stateStyle.normal.textColor;
-            stateStyle.normal.textColor = IsStatusError(status)
+            stateStyle.normal.textColor = IsStatusError(status.English)
                 ? new Color32(255, 156, 177, 255) : new Color32(207, 226, 241, 255);
-            GUILayout.Label(status, stateStyle, GUILayout.MinHeight(32), GUILayout.ExpandWidth(true));
+            GUILayout.Label(L(status.Korean, status.English), stateStyle, GUILayout.MinHeight(32), GUILayout.ExpandWidth(true));
             stateStyle.normal.textColor = previous;
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
@@ -1066,18 +1112,18 @@ namespace JujutsuDuel.NgoPrototype
             if (relayBusy)
             {
                 GUILayout.Space(20);
-                GUILayout.Label("Connecting to Unity Relay...", subStyle);
+                GUILayout.Label(L("Unity Relay에 연결 중…", "Connecting to Unity Relay..."), subStyle);
                 return;
             }
             if (joiningEndpoint != null)
             {
                 GUILayout.Space(20);
-                GUILayout.Label(relayMode ? "Waiting for the online host." :
-                    "Waiting for UDP connection approval and host response.", subStyle);
-                if (GUILayout.Button("CANCEL JOIN", actionStyle))
+                GUILayout.Label(relayMode ? L("온라인 방장 응답 대기 중", "Waiting for the online host.") :
+                    L("LAN 연결 승인 및 방장 응답 대기 중", "Waiting for UDP connection approval and host response."), subStyle);
+                if (GUILayout.Button(L("접속 취소", "CANCEL JOIN"), actionStyle))
                     pendingUiAction = LobbyAction.CancelJoin;
-                GUILayout.Label(relayMode ? "Use the same game build as the host." :
-                    "Both machines must be on the same LAN.", fineStyle);
+                GUILayout.Label(relayMode ? L("방장과 같은 게임 버전을 사용하세요.", "Use the same game build as the host.") :
+                    L("두 PC가 같은 로컬 네트워크에 연결되어야 해요.", "Both machines must be on the same LAN."), fineStyle);
                 return;
             }
             if (!manager.IsListening) DrawJoinForm();
@@ -1088,18 +1134,18 @@ namespace JujutsuDuel.NgoPrototype
         {
             float scrollHeight = Mathf.Max(70f, hudBounds.height - 200f);
             scrollPosition = GUILayout.BeginScrollView(scrollPosition, false, true, GUILayout.Height(scrollHeight));
-            relayMode = GUILayout.Toolbar(relayMode ? 1 : 0, RoomModes) == 1;
+            relayMode = GUILayout.Toolbar(relayMode ? 1 : 0, DuelGuiLanguage.Korean ? KoreanRoomModes : RoomModes, smallButtonStyle) == 1;
             GUILayout.Space(12);
             if (relayMode)
             {
-                GUILayout.Label("ROOM CODE", sectionStyle);
+                GUILayout.Label(L("참가 코드", "ROOM CODE"), sectionStyle);
                 GUI.SetNextControlName("NgoRelayCode");
                 relayCode = GUILayout.TextField(relayCode, 16, GUILayout.ExpandWidth(true));
-                GUILayout.Label("Create a room to get a code, or paste a friend's code to join.", fineStyle);
+                GUILayout.Label(L("방을 만들어 코드를 받거나, 친구의 코드를 붙여넣으세요.", "Create a room to get a code, or paste a friend's code to join."), fineStyle);
             }
             else
             {
-                GUILayout.Label("HOST ADDRESS / UDP PORT", sectionStyle);
+                GUILayout.Label(L("방장 주소 / UDP 포트", "HOST ADDRESS / UDP PORT"), sectionStyle);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("IP:port", fineStyle, GUILayout.Width(52));
                 GUI.SetNextControlName("NgoHostIp");
@@ -1107,40 +1153,40 @@ namespace JujutsuDuel.NgoPrototype
                 GUILayout.Label("UDP", fineStyle, GUILayout.Width(32));
                 portInput = GUILayout.TextField(portInput, 5, GUILayout.Width(63));
                 GUILayout.EndHorizontal();
-                GUILayout.Label("Paste IP:port from the host or enter a local address.", fineStyle);
+                GUILayout.Label(L("방장이 준 IP:포트를 붙여넣거나 로컬 주소를 입력하세요.", "Paste IP:port from the host or enter a local address."), fineStyle);
             }
             GUILayout.Space(16);
-            GUILayout.Label("CHOOSE CHARACTER", sectionStyle);
+            GUILayout.Label(L("캐릭터 선택", "CHOOSE CHARACTER"), sectionStyle);
             characterChoice = (CharacterChoice)GUILayout.SelectionGrid((int)characterChoice,
-                CharacterLabels, CharacterLabels.Length);
-            GUILayout.Label("Auto alternates Gojo/Sukuna. Duplicates are allowed.", fineStyle);
+                DuelGuiLanguage.Korean ? KoreanCharacterLabels : CharacterLabels, CharacterLabels.Length, smallButtonStyle);
+            GUILayout.Label(L("자동 선택은 고죠와 스쿠나를 번갈아 배정해요. 중복 선택도 가능해요.", "Auto alternates Gojo/Sukuna. Duplicates are allowed."), fineStyle);
             if (!relayMode)
             {
                 GUILayout.Space(16);
-                GUILayout.Label("OPTIONAL NETWORK DELAY TEST", sectionStyle);
+                GUILayout.Label(L("선택 사항 · 네트워크 지연 시험", "OPTIONAL NETWORK DELAY TEST"), sectionStyle);
                 joinDelayChoice = GUILayout.SelectionGrid(joinDelayChoice,
-                    JoinDelayLabels, JoinDelayLabels.Length);
-                GUILayout.Label("Off for normal games; +40/85/150ms each direction for tests.", fineStyle);
+                    DuelGuiLanguage.Korean ? KoreanJoinDelayLabels : JoinDelayLabels, JoinDelayLabels.Length, smallButtonStyle);
+                GUILayout.Label(L("평소에는 끄기. 시험할 때는 각 방향에 40/85/150ms를 더해요.", "Off for normal games; +40/85/150ms each direction for tests."), fineStyle);
                 GUILayout.Space(16);
-                GUILayout.Label("1. Create the host room.  2. Copy its LAN address.\n3. Other players join.  4. Host starts at 2+ players.", subStyle);
+                GUILayout.Label(L("1. 방 만들기  2. LAN 주소 복사\n3. 친구 참가  4. 두 명 이상이면 방장이 시작", "1. Create the host room.  2. Copy its LAN address.\n3. Other players join.  4. Host starts at 2+ players."), subStyle);
             }
             GUILayout.EndScrollView();
             GUILayout.BeginHorizontal();
             GUILayout.Space(12);
-            if (GUILayout.Button("CREATE ROOM", actionStyle))
+            if (GUILayout.Button(L("방 만들기", "CREATE ROOM"), actionStyle))
                 pendingUiAction = relayMode ? LobbyAction.RelayHost : LobbyAction.Host;
-            if (GUILayout.Button("JOIN ROOM", actionStyle))
+            if (GUILayout.Button(L("방 참가", "JOIN ROOM"), actionStyle))
                 pendingUiAction = relayMode ? LobbyAction.RelayJoin : LobbyAction.Join;
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
-            GUILayout.Label(relayMode ? "PRIVATE ROOM / INVITE BY CODE" : "PRIVATE LAN", fineStyle);
+            GUILayout.Label(relayMode ? L("비공개 방 / 코드로 초대", "PRIVATE ROOM / INVITE BY CODE") : L("비공개 LAN", "PRIVATE LAN"), fineStyle);
         }
 
         private void DrawConnectedRoom(DuelNgoFighter fighter, bool fighting)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Space(12);
-            GUILayout.Label("PLAYERS  " + (manager.IsHost ? slots.Count
+            GUILayout.Label(L("플레이어  ", "PLAYERS  ") + (manager.IsHost ? slots.Count
                 : manager.SpawnManager?.PlayerObjects.Count ?? 0) + "/" + maxPlayers, sectionStyle);
             GUILayout.EndHorizontal();
             float scrollHeight = Mathf.Max(70f, hudBounds.height - (manager.IsHost ? 236f : 213f));
@@ -1149,11 +1195,11 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Space(10);
             if (fighter != null)
             {
-                GUILayout.Label("YOUR FIGHTER: " + (fighter.Gojo ? "GOJO" : "SUKUNA")
+                GUILayout.Label(L("내 캐릭터  ", "YOUR FIGHTER: ") + CharacterName(fighter.Gojo)
                     + " / " + PlayerState(fighter), sectionStyle);
                 if (!manager.IsServer)
-                    GUILayout.Label("RTT: " + (lastRttMs > 0 ? lastRttMs + "ms" : "measuring")
-                        + " / test delay: +" + activeJoinDelayMs + "ms per direction", fineStyle);
+                    GUILayout.Label("RTT: " + (lastRttMs > 0 ? lastRttMs + "ms" : L("측정 중", "measuring"))
+                        + L($" / 시험 지연 편도 +{activeJoinDelayMs}ms", $" / test delay: +{activeJoinDelayMs}ms per direction"), fineStyle);
             }
             if (manager.IsHost && !roundActive)
             {
@@ -1161,11 +1207,11 @@ namespace JujutsuDuel.NgoPrototype
                 DrawHostInvite();
             }
             else if (!manager.IsHost && !fighting)
-                GUILayout.Label("Waiting for host to start the round.", subStyle);
+                GUILayout.Label(L("방장이 시작하기를 기다리는 중", "Waiting for host to start the round."), subStyle);
             GUILayout.Space(12);
-            showNetwork = GUILayout.Toggle(showNetwork, "NETWORK / COMBAT DETAILS", GUI.skin.button);
+            showNetwork = GUILayout.Toggle(showNetwork, L("네트워크 / 전투 정보", "NETWORK / COMBAT DETAILS"), smallButtonStyle);
             if (showNetwork) DrawNetworkDetails(fighter);
-            showControls = GUILayout.Toggle(showControls, "CONTROLS REFERENCE", GUI.skin.button);
+            showControls = GUILayout.Toggle(showControls, L("조작법", "CONTROLS REFERENCE"), smallButtonStyle);
             if (showControls) DrawControls();
             GUILayout.EndScrollView();
             GUILayout.BeginHorizontal();
@@ -1174,20 +1220,20 @@ namespace JujutsuDuel.NgoPrototype
             {
                 bool old = GUI.enabled;
                 GUI.enabled = slots.Count >= 2 && !manager.ShutdownInProgress;
-                if (GUILayout.Button(roundNumber == 0 ? "START ROUND" : "NEXT ROUND", actionStyle))
+                if (GUILayout.Button(roundNumber == 0 ? L("라운드 시작", "START ROUND") : L("다음 라운드", "NEXT ROUND"), actionStyle))
                     pendingUiAction = LobbyAction.StartRound;
                 GUI.enabled = old;
             }
             else if (fighting)
             {
-                if (GUILayout.Button("MINIMIZE", actionStyle)) pendingUiAction = LobbyAction.Minimize;
+                if (GUILayout.Button(L("접기", "MINIMIZE"), actionStyle)) pendingUiAction = LobbyAction.Minimize;
             }
-            else GUILayout.Label("WAITING FOR HOST / NEXT ROUND", fineStyle);
-            if (GUILayout.Button("DISCONNECT", actionStyle, GUILayout.Width(130)))
+            else GUILayout.Label(L("방장 시작 대기", "WAITING FOR HOST / NEXT ROUND"), fineStyle);
+            if (GUILayout.Button(L("연결 종료", "DISCONNECT"), actionStyle, GUILayout.Width(130)))
                 pendingUiAction = LobbyAction.Disconnect;
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
-            GUILayout.Label(relayMode ? "PRIVATE ONLINE ROOM / SHARE THE CODE" : "FRIENDS-ONLY LAN", fineStyle);
+            GUILayout.Label(relayMode ? L("비공개 온라인 방 / 코드 공유", "PRIVATE ONLINE ROOM / SHARE THE CODE") : L("친구 전용 LAN", "FRIENDS-ONLY LAN"), fineStyle);
         }
 
         private void DrawRoster()
@@ -1195,7 +1241,7 @@ namespace JujutsuDuel.NgoPrototype
             var collection = manager.SpawnManager?.PlayerObjects;
             if (collection == null || collection.Count == 0)
             {
-                GUILayout.Label("Waiting for players to spawn...", fineStyle);
+                GUILayout.Label(L("플레이어 등장 대기 중…", "Waiting for players to spawn..."), fineStyle);
                 return;
             }
             uiRoster.Clear();
@@ -1207,58 +1253,78 @@ namespace JujutsuDuel.NgoPrototype
             {
                 DuelNgoFighter f = uiRoster[i];
                 GUILayout.BeginHorizontal(GUI.skin.box);
-                GUILayout.Label((i + 1).ToString("00") + (f.IsOwner ? " [YOU]" : ""),
+                GUILayout.Label((i + 1).ToString("00") + (f.IsOwner ? L(" [나]", " [YOU]") : ""),
                     fineStyle, GUILayout.Width(92));
-                GUILayout.Label(f.Gojo ? "GOJO" : "SUKUNA", sectionStyle, GUILayout.Width(85));
+                GUILayout.Label(CharacterName(f.Gojo), sectionStyle, GUILayout.Width(85));
                 GUILayout.Label(PlayerState(f), fineStyle);
                 GUILayout.EndHorizontal();
             }
-            GUILayout.Label("CONNECTED does not mean READY. Host starts manually.", fineStyle);
+            GUILayout.Label(L("방장이 시작을 누르면 대전이 시작돼요.", "CONNECTED does not mean READY. Host starts manually."), fineStyle);
         }
 
         private void DrawNetworkDetails(DuelNgoFighter local)
         {
             if (local == null) return;
             if (local.HasMovementPrediction)
-                GUILayout.Label("Prediction " + (PredictLocalMovement ? "ON" : "OFF") + " (F2)", fineStyle);
-            if (local.CastingDomain) GUILayout.Label("Domain expanding", fineStyle);
-            if (local.Locked) GUILayout.Label("Domain lock: actions blocked", fineStyle);
-            if (local.BurnoutSeconds > 0) GUILayout.Label("Burnout " + local.BurnoutSeconds + "s", fineStyle);
-            if (local.DomainLocked) GUILayout.Label("Domain expansion unavailable", fineStyle);
-            GUILayout.Label("Healing output " + local.HealingOutput + "% / repairs " + local.BrainRepairs + "/3", fineStyle);
+                GUILayout.Label(L("이동 예측 ", "Prediction ") + (PredictLocalMovement ? L("켜짐", "ON") : L("꺼짐", "OFF")) + " (F2)", fineStyle);
+            if (local.CastingDomain) GUILayout.Label(L("영역 전개 중", "Domain expanding"), fineStyle);
+            if (local.Locked) GUILayout.Label(L("영역에 걸려 행동 불가", "Domain lock: actions blocked"), fineStyle);
+            if (local.BurnoutSeconds > 0) GUILayout.Label(L($"술식 소진 {local.BurnoutSeconds}초", $"Burnout {local.BurnoutSeconds}s"), fineStyle);
+            if (local.DomainLocked) GUILayout.Label(L("영역전개 사용 불가", "Domain expansion unavailable"), fineStyle);
+            GUILayout.Label(L($"회복 출력 {local.HealingOutput}% / 뇌 수복 {local.BrainRepairs}/3",
+                $"Healing output {local.HealingOutput}% / repairs {local.BrainRepairs}/3"), fineStyle);
             foreach (NetworkObject o in manager.SpawnManager?.PlayerObjects ?? Array.Empty<NetworkObject>())
             {
                 if (o == null || !o.TryGetComponent(out DuelNgoFighter f)) continue;
-                GUILayout.Label((f.IsOwner ? "YOU " : "") + (f.Gojo ? "Gojo " : "Sukuna ")
-                    + f.OwnerClientId + " HP:" + f.HealthPoints.Value + " CE:" + f.EnergyPoints.Value,
+                GUILayout.Label((f.IsOwner ? L("나 ", "YOU ") : "") + CharacterName(f.Gojo) + " "
+                    + f.OwnerClientId + L(" 체력 ", " HP:") + f.HealthPoints.Value + L(" 주력 ", " CE:") + f.EnergyPoints.Value,
                     fineStyle);
-                if (f.SummonHealth > 0) GUILayout.Label("Mahoraga HP " + f.SummonHealth, fineStyle);
-                if (f.BorrowedWheelStatus.Length > 0) GUILayout.Label("Wheel " + f.BorrowedWheelStatus, fineStyle);
+                if (f.SummonHealth > 0) GUILayout.Label(L("마허라 체력 ", "Mahoraga HP ") + f.SummonHealth, fineStyle);
+                string wheel = f.BorrowedWheelStatus;
+                if (wheel.Length > 0)
+                    GUILayout.Label(L("법진  " + wheel, "Wheel  " + EnglishWheelStatus(wheel)), fineStyle);
                 if (!local.ClashesWith(f)) continue;
-                GUILayout.Label("Domain clash: overlapping sure-hit cancels", fineStyle);
+                GUILayout.Label(L("영역 줄다리기 · 겹친 부분의 필중 상쇄", "Domain clash: overlapping sure-hit cancels"), fineStyle);
                 if (local.ClosedDomain != f.ClosedDomain)
-                    GUILayout.Label(DuelDomain.ClashLabel(local.ClosedDomain ? local.ClashProgress.Value : f.ClashProgress.Value,
-                        local.ClosedDomain ? f.ClashProgress.Value : local.ClashProgress.Value), fineStyle);
+                {
+                    int barrier = local.ClosedDomain ? local.ClashProgress.Value : f.ClashProgress.Value;
+                    int damage = local.ClosedDomain ? f.ClashProgress.Value : local.ClashProgress.Value;
+                    GUILayout.Label(DuelDomain.ClashLabel(barrier, damage, DuelGuiLanguage.Korean), fineStyle);
+                }
             }
+        }
+
+        private static string EnglishWheelStatus(string status)
+        {
+            if (status == "적응 일시 정지") return "Adaptation paused";
+            if (status == "적응 대기") return "Awaiting exposure";
+            foreach (var phenomenon in MahoragaAdaptation.DisplayOrder)
+            {
+                string prefix = MahoragaAdaptation.DisplayName(phenomenon) + " 적응 ";
+                if (status.StartsWith(prefix, StringComparison.Ordinal))
+                    return MahoragaAdaptation.EnglishName(phenomenon) + " " +
+                        status.Substring(prefix.Length).Replace("단계", "");
+            }
+            return status;
         }
 
         private void DrawControls()
         {
-            GUILayout.Label("WASD move / Mouse aim / Space up / Alt down / V dash", fineStyle);
-            GUILayout.Label("Wheel zoom / Esc release cursor / F2 prediction", fineStyle);
-            GUILayout.Label("Q/E spells / F fusion or Mahoraga / N wheel", fineStyle);
-            GUILayout.Label("C defense / G domain / H simple domain", fineStyle);
-            GUILayout.Label("R heal / B repair / X chase Ao / Shift+Wheel range", fineStyle);
-            GUILayout.Label("LMB combo / RMB infused strike / Black Flash", fineStyle);
+            GUILayout.Label(L("WASD 이동 / 마우스 조준 / Space 상승 / Alt 하강 / V 대시", "WASD move / Mouse aim / Space up / Alt down / V dash"), fineStyle);
+            GUILayout.Label(L("휠 확대·축소 / Esc 커서 표시 / F2 이동 예측", "Wheel zoom / Esc release cursor / F2 prediction"), fineStyle);
+            GUILayout.Label(L("Q/E 술식 / F 합성·마허라 / N 법진", "Q/E spells / F fusion or Mahoraga / N wheel"), fineStyle);
+            GUILayout.Label(L("C 방어 / G 영역전개 / H 간이영역", "C defense / G domain / H simple domain"), fineStyle);
+            GUILayout.Label(L("R 회복 / B 뇌 수복 / X 아오 추격 / Shift+휠 사거리", "R heal / B repair / X chase Ao / Shift+Wheel range"), fineStyle);
+            GUILayout.Label(L("좌클릭 콤보 / 우클릭 주력 주입·흑섬", "LMB combo / RMB infused strike / Black Flash"), fineStyle);
         }
 
         private void DrawHostInvite()
         {
             if (relayMode && !string.IsNullOrEmpty(relayInvite))
             {
-                GUILayout.Label("SHARE ROOM CODE", sectionStyle);
+                GUILayout.Label(L("참가 코드 공유", "SHARE ROOM CODE"), sectionStyle);
                 GUILayout.Label(relayInvite, stateStyle);
-                if (GUILayout.Button(inviteCopied ? "COPIED" : "COPY CODE", smallButtonStyle))
+                if (GUILayout.Button(inviteCopied ? L("복사됨", "COPIED") : L("코드 복사", "COPY CODE"), smallButtonStyle))
                 {
                     GUIUtility.systemCopyBuffer = relayInvite;
                     inviteCopied = true;
@@ -1267,29 +1333,29 @@ namespace JujutsuDuel.NgoPrototype
             }
             if (hostAddresses == null || hostAddresses.Count == 0)
             {
-                GUILayout.Label("No private LAN IPv4 detected. Same PC: " +
+                GUILayout.Label(L("LAN IPv4를 찾지 못했어요. 같은 PC에서 접속할 주소 ", "No private LAN IPv4 detected. Same PC: ") +
                     FormatEndpoint("127.0.0.1", port), fineStyle);
-                if (GUILayout.Button("REFRESH ADAPTERS", smallButtonStyle)) pendingUiAction = LobbyAction.RefreshAdapters;
+                if (GUILayout.Button(L("네트워크 목록 갱신", "REFRESH ADAPTERS"), smallButtonStyle)) pendingUiAction = LobbyAction.RefreshAdapters;
                 return;
             }
             int index = Mathf.Clamp(hostAddressIndex, 0, hostAddresses.Count - 1);
             var entry = hostAddresses[index];
             string invite = FormatEndpoint(entry.Address, port);
-            GUILayout.Label("SHARE LAN ADDRESS", sectionStyle);
+            GUILayout.Label(L("LAN 주소 공유", "SHARE LAN ADDRESS"), sectionStyle);
             GUILayout.Label(invite, stateStyle);
-            GUILayout.Label("Adapter: " + entry.Adapter, fineStyle);
+            GUILayout.Label(L("네트워크 장치 ", "Adapter: ") + entry.Adapter, fineStyle);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(inviteCopied ? "COPIED" : "COPY INVITE", smallButtonStyle))
+            if (GUILayout.Button(inviteCopied ? L("복사됨", "COPIED") : L("주소 복사", "COPY INVITE"), smallButtonStyle))
             {
                 GUIUtility.systemCopyBuffer = invite;
                 inviteCopied = true;
             }
-            if (hostAddresses.Count > 1 && GUILayout.Button("NEXT ADAPTER", smallButtonStyle))
+            if (hostAddresses.Count > 1 && GUILayout.Button(L("다음 장치", "NEXT ADAPTER"), smallButtonStyle))
             {
                 hostAddressIndex = (index + 1) % hostAddresses.Count;
                 inviteCopied = false;
             }
-            if (GUILayout.Button("REFRESH", smallButtonStyle)) pendingUiAction = LobbyAction.RefreshAdapters;
+            if (GUILayout.Button(L("갱신", "REFRESH"), smallButtonStyle)) pendingUiAction = LobbyAction.RefreshAdapters;
             GUILayout.EndHorizontal();
         }
 
@@ -1358,6 +1424,7 @@ namespace JujutsuDuel.NgoPrototype
 
         private void OnDestroy()
         {
+            DuelGuiLanguage.UseBundledFont(null);
             resultVisible = false;
             if (cityBreach != null) cityBreach.Changed -= QueueCityState;
             if (manager == null) return;

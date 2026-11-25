@@ -279,7 +279,7 @@ namespace JujutsuDuel.NgoPrototype
                 MahoragaCombat summon = fighter.VisibleSummon;
                 if (summon == null || !summon.OccludesCamera(eye, chest)) continue;
                 if (SummonOcclusionCue.TryLayout(view, actor, opponent, out Vector2 point))
-                    SummonOcclusionCue.Draw(point, framingOpponent.Gojo);
+                    SummonOcclusionCue.Draw(point, framingOpponent.Gojo, DuelGuiLanguage.Korean);
                 return;
             }
         }
@@ -293,7 +293,7 @@ namespace JujutsuDuel.NgoPrototype
             {
                 Vector3 actor = owner.PresentationPosition;
                 Vector3 opponent = visibleOpponentPosition.Value;
-                AerialOpponentCue.Draw(view, actor, opponent);
+                AerialOpponentCue.Draw(view, actor, opponent, DuelGuiLanguage.Korean);
                 DrawSummonOcclusionCue(actor, opponent);
             }
             Vector2 angles = DuelCameraOrbit.NetworkAimAngles(orbit.Forward);
@@ -306,7 +306,7 @@ namespace JujutsuDuel.NgoPrototype
             GUI.DrawTexture(new Rect(center.x - 6f, center.y - 1f, 12f, 2f), Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(center.x - 1f, center.y - 6f, 2f, 12f), Texture2D.whiteTexture);
             CombatAimCue.Draw(view, owner.FocusWindow, owner.AkaStatus,
-                owner.CastingDomain, owner.AoHoldingForAim, owner.AoReadyForAim);
+                owner.CastingDomain, owner.AoHoldingForAim, owner.AoReadyForAim, DuelGuiLanguage.Korean);
         }
     }
 }

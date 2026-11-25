@@ -66,6 +66,7 @@ namespace JujutsuDuel.EditorTools
                 var lobby = root.AddComponent<DuelNgoLobby>();
                 lobby.GojoPlayerPrefab = gojo;
                 lobby.SukunaPlayerPrefab = sukuna;
+                lobby.UiFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/Korean/NotoSansKR-Regular.ttf");
 
                 // Gameplay prefabs must not be auto-spawned without the slot allocator.
                 manager.NetworkConfig.PlayerPrefab = null;

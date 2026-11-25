@@ -102,8 +102,9 @@ namespace JujutsuDuel.Prototype
             return false;
         }
         internal int ClashProgress => HasClosedBarrier ? Mathf.Max(0, Mathf.CeilToInt(barrierHealth)) : clashDamage;
-        internal static string ClashLabel(int barrier, int damage) =>
-            $"고죠 결계 {barrier}/{BarrierMaximum:0}  ·  스쿠나 피해 {damage}/{ShrineCollapseDamage}";
+        internal static string ClashLabel(int barrier, int damage, bool korean = true) =>
+            korean ? $"고죠 결계 {barrier}/{BarrierMaximum:0}  ·  스쿠나 피해 {damage}/{ShrineCollapseDamage}"
+                : $"Gojo barrier {barrier}/{BarrierMaximum:0}  ·  Sukuna damage {damage}/{ShrineCollapseDamage}";
 
         public bool IsActive => field != null;
         internal bool IsCasting => completesAt > 0f;

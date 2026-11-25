@@ -1392,6 +1392,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 32600cf3bbb7a7e4d87b2a75f92478f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.NgoPrototype.DuelNgoLobby
+  UiFont: {fileID: 12800000, guid: d0bbc4c8cda6de34cbe06dba2d50f224, type: 3}
   GojoPlayerPrefab: {fileID: 3035879165894647735, guid: d71e6c990961c964bb9fb0db6398c22d, type: 3}
   SukunaPlayerPrefab: {fileID: 8790182732152228855, guid: d54744aae089fd8409a75b7e1c4760dc, type: 3}
   maxPlayers: 8

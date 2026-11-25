@@ -49,8 +49,36 @@ namespace JujutsuDuel.Diagnostics
             void CheckThat(string name, bool passed) =>
                 report.checks.Add(new Check { name = name, passed = passed });
 
-            CheckThat("NGO lobby loaded for layout verification",
-                FindAnyObjectByType<DuelNgoLobby>() != null);
+            var lobby = FindAnyObjectByType<DuelNgoLobby>();
+            CheckThat("NGO lobby loaded for layout verification", lobby != null);
+            Font font = DuelGuiLanguage.KoreanFont;
+            CheckThat("NGO uses a bundled font with Korean and Latin glyphs",
+                lobby != null && font != null && font == lobby.UiFont &&
+                "한국어영어방만들기체력EN".All(font.HasCharacter));
+            bool previousKorean = DuelGuiLanguage.Korean;
+            string previousLanguage = PlayerPrefs.GetString(DuelGuiLanguage.PreferenceKey, "");
+            try
+            {
+                PlayerPrefs.DeleteKey(DuelGuiLanguage.PreferenceKey);
+                CheckThat("New NGO installations default to Korean", DuelGuiLanguage.ReadPreference());
+                DuelGuiLanguage.SetKorean(false);
+                CheckThat("English applies immediately and saves", !DuelGuiLanguage.Korean
+                    && !DuelGuiLanguage.ReadPreference());
+                DuelGuiLanguage.SetKorean(true);
+                CheckThat("Korean applies immediately and saves", DuelGuiLanguage.Korean
+                    && DuelGuiLanguage.ReadPreference());
+            }
+            finally
+            {
+                DuelGuiLanguage.SetKorean(previousKorean);
+                if (previousLanguage == "") PlayerPrefs.DeleteKey(DuelGuiLanguage.PreferenceKey);
+                else PlayerPrefs.SetString(DuelGuiLanguage.PreferenceKey, previousLanguage);
+                PlayerPrefs.Save();
+            }
+            CheckThat("Korean result, English combat and Korean altitude text are available",
+                DuelNgoLobby.ResultTitle(DuelNgoFighter.RoundState.Won, true) == "승리"
+                && CombatAimCue.Text(true, AkaAimStatus.None, korean: false) == "Black Flash · Right-click now"
+                && AerialOpponentCue.DistanceText(Vector3.zero, new Vector3(0f, 12f, 16f), true) == "20m  |  위 12m");
 
             foreach (Vector2Int size in new[]
             {

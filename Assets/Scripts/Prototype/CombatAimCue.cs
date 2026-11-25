@@ -15,23 +15,25 @@ namespace JujutsuDuel.Prototype
         private static GUIStyle label;
 
         internal static string Text(bool focusWindow, AkaAimStatus aka, bool domainCasting = false,
-            bool aoHolding = false, bool aoReady = false)
+            bool aoHolding = false, bool aoReady = false, bool korean = true)
         {
-            if (focusWindow) return "흑섬 · 지금 우클릭";
-            if (domainCasting) return "영역전개 · 전개 중";
+            if (focusWindow) return korean ? "흑섬 · 지금 우클릭" : "Black Flash · Right-click now";
+            if (domainCasting) return korean ? "영역전개 · 전개 중" : "Domain Expansion · Casting";
             return aka switch
             {
-                AkaAimStatus.Chanting => "아카 · 영창 중",
-                AkaAimStatus.Ready => "아카 · E 발사 가능",
-                AkaAimStatus.Aiming => "아카 · 조준 중",
-                _ => aoHolding ? (aoReady ? "아오 · Q 발사 가능" : "아오 · 영창 중") : null
+                AkaAimStatus.Chanting => korean ? "아카 · 영창 중" : "Red · Chanting",
+                AkaAimStatus.Ready => korean ? "아카 · E 발사 가능" : "Red · E to fire",
+                AkaAimStatus.Aiming => korean ? "아카 · 조준 중" : "Red · Aiming",
+                _ when !aoHolding => null,
+                _ when aoReady => korean ? "아오 · Q 발사 가능" : "Blue · Q to fire",
+                _ => korean ? "아오 · 영창 중" : "Blue · Chanting"
             };
         }
 
         internal static void Draw(Camera view, bool focusWindow, AkaAimStatus aka,
-            bool domainCasting, bool aoHolding, bool aoReady)
+            bool domainCasting, bool aoHolding, bool aoReady, bool korean = true)
         {
-            string cue = Text(focusWindow, aka, domainCasting, aoHolding, aoReady);
+            string cue = Text(focusWindow, aka, domainCasting, aoHolding, aoReady, korean);
             if (cue == null) return;
 
             label ??= new GUIStyle(GUI.skin.label)
@@ -40,7 +42,7 @@ namespace JujutsuDuel.Prototype
                 fontSize = 16,
                 wordWrap = false,
                 clipping = TextClipping.Overflow,
-                font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16),
+                font = DuelGuiLanguage.KoreanFont,
                 padding = new RectOffset(10, 10, 4, 4),
                 normal = { textColor = Color.white }
             };
@@ -92,12 +94,13 @@ namespace JujutsuDuel.Prototype
             DuelCameraOrbit.VisibleOpponent(actor, opponent)
             && !Physics.Linecast(eye, Chest(opponent), CityArena.GeometryMask, QueryTriggerInteraction.Ignore);
 
-        internal static void Draw(Vector2 point, bool opponentIsGojo)
+        internal static void Draw(Vector2 point, bool opponentIsGojo, bool korean = false)
         {
             caption ??= new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
                 fontStyle = FontStyle.Bold,
+                font = DuelGuiLanguage.KoreanFont,
                 fontSize = 12,
                 normal = { textColor = Color.white }
             };
@@ -106,7 +109,8 @@ namespace JujutsuDuel.Prototype
             GUI.DrawTexture(chip, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, Ink, 0f, 4f);
             GUI.DrawTexture(new Rect(point.x - 4f, point.y, 8f, 2f), Texture2D.whiteTexture,
                 ScaleMode.StretchToFill, true, 0f, accent, 0f, 1f);
-            GUI.Label(chip, opponentIsGojo ? "GOJO" : "SUKUNA", caption);
+            string name = opponentIsGojo ? "GOJO" : "SUKUNA";
+            GUI.Label(chip, korean ? KoreanGameText.Name(name) : name, caption);
         }
     }
 
@@ -140,19 +144,21 @@ namespace JujutsuDuel.Prototype
             return true;
         }
 
-        internal static string DistanceText(Vector3 actor, Vector3 opponent)
+        internal static string DistanceText(Vector3 actor, Vector3 opponent, bool korean = false)
         {
             int distance = Mathf.RoundToInt(Vector3.Distance(actor, opponent));
             float height = opponent.y - actor.y;
             int meters = Mathf.RoundToInt(Mathf.Abs(height));
-            string altitude = meters <= 1 ? "LEVEL" : (height > 0f ? "UP " : "DOWN ") + meters + "m";
+            string altitude = korean
+                ? meters <= 1 ? "같은 높이" : (height > 0f ? "위 " : "아래 ") + meters + "m"
+                : meters <= 1 ? "LEVEL" : (height > 0f ? "UP " : "DOWN ") + meters + "m";
             return distance + "m  |  " + altitude;
         }
 
         internal static bool CanShow(Vector3 actor, Vector3 opponent, bool airborne)
             => airborne && DuelCameraOrbit.VisibleOpponent(actor, opponent);
 
-        internal static void Draw(Camera view, Vector3 actor, Vector3 opponent)
+        internal static void Draw(Camera view, Vector3 actor, Vector3 opponent, bool korean = false)
         {
             if (view == null || Event.current.type != EventType.Repaint) return;
             Vector3 chest = opponent + Vector3.up * 1.5f;
@@ -191,11 +197,12 @@ namespace JujutsuDuel.Prototype
             {
                 alignment = TextAnchor.MiddleLeft,
                 fontStyle = FontStyle.Bold,
+                font = DuelGuiLanguage.KoreanFont,
                 normal = { textColor = Color.white }
             };
             caption.fontSize = Mathf.RoundToInt(12f * scale);
             GUI.Label(new Rect(rect.x + 30f * scale, rect.y, rect.width - 32f * scale, rect.height),
-                DistanceText(actor, opponent) + (relative.z <= 0f ? "\nREAR" : ""), caption);
+                DistanceText(actor, opponent, korean) + (relative.z <= 0f ? korean ? "\n뒤쪽" : "\nREAR" : ""), caption);
         }
 
         private static void DrawLine(Vector2 a, Vector2 b, float scale)

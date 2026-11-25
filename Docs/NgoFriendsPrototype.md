@@ -55,6 +55,9 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Internet play with a room code
 
+The lobby, combat HUD and results default to Korean. Use **English** or
+**한국어** in the lobby header to change the display language on your PC.
+
 Use the same Relay-enabled Windows build on both PCs. Each player can connect
 from a different internet connection. Choose **ONLINE CODE** and a character.
 The host clicks **CREATE ROOM** and **COPY CODE**. The guest pastes the code into
