@@ -74,6 +74,18 @@ namespace JujutsuDuel.Prototype
         private bool adaptedBladePresented;
 
         public Health Health { get; private set; }
+
+        internal bool OccludesCamera(Vector3 eye, Vector3 target)
+        {
+            if (controller == null || !gameObject.activeInHierarchy || Health == null || Health.IsDefeated)
+                return false;
+            // Client presentation disables the collider, so use the capsule's dimensions.
+            Vector3 scale = transform.lossyScale;
+            float diameter = 2f * controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            var body = new Bounds(transform.TransformPoint(controller.center),
+                new Vector3(diameter, controller.height * Mathf.Abs(scale.y), diameter));
+            return SummonOcclusionCue.IsOccluding(eye, target, body);
+        }
         public int WheelTurns => adaptation.WheelTurns;
         public float WheelAngle => adaptation.WheelAngle;
         internal int PoseHash => currentPose;

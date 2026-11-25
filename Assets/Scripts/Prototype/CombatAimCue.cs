@@ -45,6 +45,61 @@ namespace JujutsuDuel.Prototype
         }
     }
 
+    internal static class SummonOcclusionCue
+    {
+        private const float MaximumOccluderDistance = 6f;
+        private static readonly Color Ink = new Color(.035f, .055f, .09f, .94f);
+        private static GUIStyle caption;
+
+        internal static Vector3 Chest(Vector3 feet) => feet + Vector3.up * 1.5f;
+
+        internal static bool IsOccluding(Vector3 eye, Vector3 target, Bounds body)
+        {
+            Vector3 delta = target - eye;
+            float length = delta.magnitude;
+            if (length <= .01f) return false;
+            if (body.Contains(eye)) return true;
+            return body.IntersectRay(new Ray(eye, delta / length), out float distance)
+                && distance < length && distance <= MaximumOccluderDistance;
+        }
+
+        internal static bool TryLayout(Camera camera, Vector3 actor, Vector3 opponent, out Vector2 point)
+        {
+            point = default;
+            Vector3 chest = Chest(opponent);
+            Vector3 head = camera.WorldToScreenPoint(chest + Vector3.up * .65f);
+            Rect viewport = camera.pixelRect;
+            if (viewport.width < 84f || viewport.height < 46f
+                || head.z <= 0f || !viewport.Contains((Vector2)head)
+                || !HasClearSight(camera.transform.position, actor, opponent))
+                return false;
+            point = new Vector2(Mathf.Clamp(head.x, viewport.xMin + 41f, viewport.xMax - 41f),
+                Screen.height - Mathf.Clamp(head.y, viewport.yMin + 22f, viewport.yMax - 22f));
+            return true;
+        }
+
+        internal static bool HasClearSight(Vector3 eye, Vector3 actor, Vector3 opponent) =>
+            DuelCameraOrbit.VisibleOpponent(actor, opponent)
+            && !Physics.Linecast(eye, Chest(opponent), CityArena.GeometryMask, QueryTriggerInteraction.Ignore);
+
+        internal static void Draw(Vector2 point, bool opponentIsGojo)
+        {
+            caption ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 12,
+                normal = { textColor = Color.white }
+            };
+            Color accent = opponentIsGojo ? new Color(.49f, .79f, 1f) : new Color(1f, .59f, .48f);
+            var chip = new Rect(point.x - 39f, point.y - 20f, 78f, 20f);
+            GUI.DrawTexture(chip, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, Ink, 0f, 4f);
+            GUI.DrawTexture(new Rect(point.x - 4f, point.y, 8f, 2f), Texture2D.whiteTexture,
+                ScaleMode.StretchToFill, true, 0f, accent, 0f, 1f);
+            GUI.Label(chip, opponentIsGojo ? "GOJO" : "SUKUNA", caption);
+        }
+    }
+
     // Shared presentation-only off-screen cue. No camera rotation or targeting.
     internal static class AerialOpponentCue
     {

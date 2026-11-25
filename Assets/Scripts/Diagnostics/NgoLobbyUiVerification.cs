@@ -212,6 +212,32 @@ namespace JujutsuDuel.Diagnostics
                 !AerialOpponentCue.CanShow(Vector3.zero, Vector3.forward * 5f, false)
                 && !AerialOpponentCue.CanShow(Vector3.zero, Vector3.forward * 46f, true));
 
+            var cueActor = new Vector3(0f, 300f, 0f);
+            Vector3 cueEye = cueActor + new Vector3(0f, 1.5f, -4f);
+            Vector3 cueOpponent = cueActor + Vector3.forward * 8f;
+            Vector3 cueChest = SummonOcclusionCue.Chest(cueOpponent);
+            var summonBounds = new Bounds(cueEye + Vector3.forward * 2f, new Vector3(2f, 3f, 2f));
+            CheckThat("Summon cue detects a nearby summon on the camera ray",
+                SummonOcclusionCue.IsOccluding(cueEye, cueChest, summonBounds)
+                && SummonOcclusionCue.IsOccluding(summonBounds.center, cueChest, summonBounds));
+            summonBounds.center += Vector3.right * 5f;
+            CheckThat("Summon cue ignores a nearby summon to the side",
+                !SummonOcclusionCue.IsOccluding(cueEye, cueChest, summonBounds));
+            summonBounds.center = cueEye + Vector3.forward * 8f;
+            CheckThat("Summon cue ignores far and behind-target summons",
+                !SummonOcclusionCue.IsOccluding(cueEye, cueChest, summonBounds)
+                && !SummonOcclusionCue.IsOccluding(cueEye, cueEye + Vector3.forward, summonBounds));
+            CheckThat("Summon cue permits clear sight before adding city geometry",
+                SummonOcclusionCue.HasClearSight(cueEye, cueActor, cueOpponent));
+            var cueWall = new GameObject("Summon cue test wall");
+            cueWall.layer = LayerMask.NameToLayer(CityArena.GeometryLayer);
+            cueWall.transform.position = cueActor + new Vector3(0f, 1.5f, 2f);
+            cueWall.AddComponent<BoxCollider>().size = new Vector3(4f, 4f, .3f);
+            Physics.SyncTransforms();
+            CheckThat("Summon cue cannot reveal a fighter behind city geometry",
+                !SummonOcclusionCue.HasClearSight(cueEye, cueActor, cueOpponent));
+            Destroy(cueWall);
+
             CheckThat("Combo early buffer extends normal grace by 120ms",
                 Mathf.Abs(GojoTwoHitCombo.BufferWindow(.3f) - .42f) < .001f);
             CheckThat("Combo early input accepted within extended window only",

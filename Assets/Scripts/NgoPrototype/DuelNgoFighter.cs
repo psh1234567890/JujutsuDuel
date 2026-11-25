@@ -205,6 +205,7 @@ namespace JujutsuDuel.NgoPrototype
         internal bool Defending => defenseActive.Value;
         internal byte SimpleIntegrity => simpleIntegrity.Value;
         internal int SummonHealth => summonHealth.Value;
+        internal MahoragaCombat VisibleSummon => IsServer ? summon?.Active : summonView;
         internal string BorrowedWheelStatus => borrowedWheelStatus.Value.ToString();
         internal ulong MahoragaAdaptationSnapshot => mahoragaAdaptation.Value;
         internal int BlackFlashCount => blackFlashCount.Value;

@@ -267,13 +267,35 @@ namespace JujutsuDuel.NgoPrototype
             ReleaseCursor();
         }
 
+        private void DrawSummonOcclusionCue(Vector3 actor, Vector3 opponent)
+        {
+            var players = owner.NetworkManager?.SpawnManager?.PlayerObjects;
+            if (players == null) return;
+            Vector3 eye = view.transform.position;
+            Vector3 chest = SummonOcclusionCue.Chest(opponent);
+            foreach (var player in players)
+            {
+                if (player == null || !player.IsSpawned || !player.TryGetComponent(out DuelNgoFighter fighter)) continue;
+                MahoragaCombat summon = fighter.VisibleSummon;
+                if (summon == null || !summon.OccludesCamera(eye, chest)) continue;
+                if (SummonOcclusionCue.TryLayout(view, actor, opponent, out Vector2 point))
+                    SummonOcclusionCue.Draw(point, framingOpponent.Gojo);
+                return;
+            }
+        }
+
         private void OnGUI()
         {
             if (!HasActiveOwner || mouseReleased || view == null || Event.current.type != EventType.Repaint) return;
             if (visibleOpponentPosition.HasValue && framingOpponent != null
                 && framingOpponent.IsSpawned && framingOpponent.HealthPoints.Value > 0
                 && framingOpponent.Round.Value == DuelNgoFighter.RoundState.Active)
-                AerialOpponentCue.Draw(view, owner.PresentationPosition, visibleOpponentPosition.Value);
+            {
+                Vector3 actor = owner.PresentationPosition;
+                Vector3 opponent = visibleOpponentPosition.Value;
+                AerialOpponentCue.Draw(view, actor, opponent);
+                DrawSummonOcclusionCue(actor, opponent);
+            }
             Vector2 angles = DuelCameraOrbit.NetworkAimAngles(orbit.Forward);
             Vector3 projected = DuelCameraOrbit.AimScreenPoint(view,
                 DuelCameraOrbit.NetworkAimPoint(owner.PresentationPosition, angles.x, angles.y,

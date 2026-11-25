@@ -29,6 +29,7 @@ namespace JujutsuDuel.Prototype
         private PlayerMotor cameraMotor;
         private DuelDomain cameraDomain;
         private Health impactOpponent;
+        private MahoragaSummon playerSummon, opponentSummon;
         private float originalFieldOfView;
         internal float CinematicFieldOfView => viewCamera != null ? viewCamera.fieldOfView : 0f;
         private Health playerHealth;
@@ -71,6 +72,8 @@ namespace JujutsuDuel.Prototype
                     if (playerHealth != null) playerHealth.Damaged += OnCameraDamageTaken;
                     var navigation = FindAnyObjectByType<LocalDuelNavigation>();
                     impactOpponent = navigation != null ? navigation.opponent : null;
+                    playerSummon = target.GetComponent<MahoragaSummon>();
+                    if (impactOpponent != null) opponentSummon = impactOpponent.GetComponent<MahoragaSummon>();
                     if (impactOpponent != null && impactOpponent != playerHealth)
                         impactOpponent.Damaged += OnCameraDamageDealt;
                     blackFlash = target.GetComponent<BlackFlashPunch>();
@@ -358,9 +361,18 @@ namespace JujutsuDuel.Prototype
                 || playerHealth == null || playerHealth.IsDefeated || playerHealth.IsDamageStopped
                 || PracticeSessionControls.BlocksInput(this)) return;
             CombatAimCue.Draw(viewCamera, blackFlash != null && blackFlash.FocusWindow, aka?.AkaStatus ?? AkaAimStatus.None);
-            if (target != null && impactOpponent != null && impactOpponent.isActiveAndEnabled
-                && !impactOpponent.IsDefeated)
-                AerialOpponentCue.Draw(viewCamera, target.position, impactOpponent.transform.position);
+            if (target == null || impactOpponent == null || !impactOpponent.isActiveAndEnabled
+                || impactOpponent.IsDefeated) return;
+
+            Vector3 actor = target.position;
+            Vector3 opponent = impactOpponent.transform.position;
+            AerialOpponentCue.Draw(viewCamera, actor, opponent);
+            Vector3 eye = viewCamera.transform.position;
+            Vector3 chest = SummonOcclusionCue.Chest(opponent);
+            if ((playerSummon?.Active != null && playerSummon.Active.OccludesCamera(eye, chest)
+                    || opponentSummon?.Active != null && opponentSummon.Active.OccludesCamera(eye, chest))
+                && SummonOcclusionCue.TryLayout(viewCamera, actor, opponent, out Vector2 point))
+                SummonOcclusionCue.Draw(point, playerInput.Character != CombatCharacter.Gojo);
         }
 
         private void OnDisable()
