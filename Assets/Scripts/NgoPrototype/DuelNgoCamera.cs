@@ -132,7 +132,8 @@ namespace JujutsuDuel.NgoPrototype
                 ApplyZoom(zoomNotches);
                 if (ownsCursor) delta = mouse.delta.ReadValue();
 #if DEVELOPMENT_BUILD
-                else if (JujutsuDuel.Diagnostics.NgoBalanceExperiment.OwnsInput(mouse))
+                else if (JujutsuDuel.Diagnostics.NgoBalanceExperiment.OwnsInput(mouse)
+                    || JujutsuDuel.Diagnostics.NgoAgentDuel.OwnsInput(mouse))
                     delta = mouse.delta.ReadValue();
 #endif
             }
@@ -219,6 +220,13 @@ namespace JujutsuDuel.NgoPrototype
 
         private void UpdateCursor()
         {
+#if DEVELOPMENT_BUILD
+            if (JujutsuDuel.Diagnostics.NgoAgentDuel.Active)
+            {
+                ReleaseCursor();
+                return;
+            }
+#endif
             if (!HasActiveOwner || mouseReleased || !Application.isFocused)
             {
                 ReleaseCursor();

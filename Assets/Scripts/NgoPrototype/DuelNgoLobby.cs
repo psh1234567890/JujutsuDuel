@@ -203,8 +203,9 @@ namespace JujutsuDuel.NgoPrototype
             transport.DisconnectTimeoutMS = 8000;
             string listenAddress = "0.0.0.0";
 #if DEVELOPMENT_BUILD
-            if (Application.isBatchMode && Array.Exists(Environment.GetCommandLineArgs(),
-                arg => arg.StartsWith("--ngo-balance-qa=", StringComparison.Ordinal)))
+            if (JujutsuDuel.Diagnostics.NgoAgentDuel.Requested || (Application.isBatchMode
+                && Array.Exists(Environment.GetCommandLineArgs(),
+                    arg => arg.StartsWith("--ngo-balance-qa=", StringComparison.Ordinal))))
                 listenAddress = "127.0.0.1";
 #endif
             transport.SetConnectionData("127.0.0.1", requestedPort, listenAddress);

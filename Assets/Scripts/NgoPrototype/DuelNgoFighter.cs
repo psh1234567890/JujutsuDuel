@@ -512,9 +512,13 @@ namespace JujutsuDuel.NgoPrototype
 
         private void PublishMovementSnapshot()
         {
-            if (simulatedMotionSequence != 0 && IsSpawned)
-                ReceiveMovementSnapshotRpc(NetworkManager.ServerTime.Tick, simulatedMotionSequence,
-                    transform.position, simulatedMotionSeconds, serverAllowsPrediction);
+            if (simulatedMotionSequence == 0 || !IsSpawned) return;
+            int tick = NetworkManager.ServerTime.Tick;
+            Vector3 position = transform.position;
+#if DEVELOPMENT_BUILD
+            if (!IsOwner) Diagnostics.NgoAgentDuel.RecordMovement(tick, position);
+#endif
+            ReceiveMovementSnapshotRpc(tick, simulatedMotionSequence, position, simulatedMotionSeconds, serverAllowsPrediction);
         }
 
         [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
@@ -525,18 +529,28 @@ namespace JujutsuDuel.NgoPrototype
                 movementPrediction == null || (receivedMovementSnapshot && unchecked(tick - lastMovementSnapshotTick) <= 0)) return;
             receivedMovementSnapshot = true;
             lastMovementSnapshotTick = tick;
+#if DEVELOPMENT_BUILD
+            Diagnostics.NgoAgentDuel.RecordMovement(tick, position);
+#endif
             movementPrediction.Acknowledge(sequence, position, appliedSeconds, allowed, Time.unscaledTimeAsDouble);
         }
 
         private void CollectLocalInput()
         {
             Keyboard keyboard = Keyboard.current;
+            Mouse mouse = Mouse.current;
+#if DEVELOPMENT_BUILD
+            if (Diagnostics.NgoAgentDuel.Active)
+            {
+                keyboard = Diagnostics.NgoAgentDuel.VirtualKeyboard;
+                mouse = Diagnostics.NgoAgentDuel.VirtualMouse;
+            }
+#endif
             if (keyboard == null)
             {
                 return;
             }
 
-            Mouse mouse = Mouse.current;
             bool shift = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
             bool adjustsRange = Gojo && shift && (AoPhase.Value == (byte)SpellState.Holding ||
                 AkaPhase.Value == (byte)SpellState.Holding);
@@ -668,6 +682,9 @@ namespace JujutsuDuel.NgoPrototype
                 Health == null || Health.IsDefeated || Health.ActionsLocked ||
                 Time.unscaledTime - lastActionAt[index] < (ability == Technique.Range ? .025f : .08f))
             {
+#if DEVELOPMENT_BUILD
+                if (IsServer && Diagnostics.NgoAgentDuel.Active) Diagnostics.NgoAgentDuel.RecordAction(this, ability.ToString(), "request rejected");
+#endif
                 return;
             }
 
@@ -678,62 +695,71 @@ namespace JujutsuDuel.NgoPrototype
             // the original local game components on the server.
             Vector3 aim = AimPoint(Mathf.Repeat(yaw + 180f, 360f) - 180f,
                 Mathf.Clamp(pitch, -80f, 80f), firstPerson);
+            bool accepted = false;
             switch (ability)
             {
                 case Technique.RepairBrain:
-                    recovery?.TryRepair();
+                    accepted = recovery?.TryRepair() == true;
                     break;
                 case Technique.AerialDash:
                     if (detail >= 0 && detail <= 8)
                     {
                         Quaternion orientation = Quaternion.Euler(0f, Mathf.Repeat(yaw + 180f, 360f) - 180f, 0f);
-                        Motor?.TryAerialDash(orientation * new Vector3(detail % 3 - 1, 0f, detail / 3 - 1));
+                        accepted = Motor?.TryAerialDash(orientation * new Vector3(detail % 3 - 1, 0f, detail / 3 - 1)) == true;
                     }
                     break;
                 case Technique.Domain:
-                    domain?.TryExpand();
+                    accepted = domain?.TryExpand() == true;
                     break;
                 case Technique.SimpleDomain:
-                    if (Gojo) simple?.TryToggle();
+                    accepted = Gojo && simple?.TryToggle() == true;
                     break;
                 case Technique.Punch:
                     if (detail < 0 || detail > 2) break;
                     bool hook = detail == 2 && combo != null && combo.empoweredHook != null;
-                    if (combo != null && combo.isActiveAndEnabled) combo.RequestPunch(detail == 1 || hook, hook);
-                    else Punch?.TryPunch(detail == 1);
+                    accepted = combo != null && combo.isActiveAndEnabled
+                        ? combo.RequestPunch(detail == 1 || hook, hook) : Punch?.TryPunch(detail == 1) == true;
                     break;
                 case Technique.Focus:
-                    if (Punch != null) blackFlash?.TryFocus(Punch.ImpactGrace);
+                    accepted = Punch != null && blackFlash?.TryFocus(Punch.ImpactGrace) == true;
                     break;
                 case Technique.Range:
-                    if (Gojo && detail >= -3 && detail <= 3) SelectedHeldSpell()?.TryAdjustRange(detail);
+                    accepted = Gojo && detail >= -3 && detail <= 3 && SelectedHeldSpell()?.TryAdjustRange(detail) == true;
                     break;
                 case Technique.Primary:
-                    if (Gojo) ToggleHeldSpell(Ao, aim);
-                    else if (Dismantle?.TryFire(aim, true) == true) PresentSukunaVoiceRpc(AttackKind.Dismantle);
+                    accepted = Gojo ? ToggleHeldSpell(Ao, aim) : Dismantle?.TryFire(aim, true) == true;
+                    if (!Gojo && accepted) PresentSukunaVoiceRpc(AttackKind.Dismantle);
                     break;
                 case Technique.Secondary:
-                    if (Gojo) ToggleHeldSpell(Aka, aim);
-                    else if (Cleave?.TryCleave() == true) PresentSukunaVoiceRpc(AttackKind.Cleave);
+                    accepted = Gojo ? ToggleHeldSpell(Aka, aim) : Cleave?.TryCleave() == true;
+                    if (!Gojo && accepted) PresentSukunaVoiceRpc(AttackKind.Cleave);
                     break;
                 case Technique.Special:
-                    if (Gojo) Fusion?.TryToggle(aim, true);
-                    else summon?.TrySummon(ClosestOpponent(), ClosestOpponent);
+                    accepted = Gojo ? Fusion?.TryToggle(aim, true) == true
+                        : summon?.TrySummon(ClosestOpponent(), ClosestOpponent) == true;
+#if DEVELOPMENT_BUILD
+                    if (!Gojo && accepted && Diagnostics.NgoAgentDuel.Active)
+                        Diagnostics.NgoAgentDuel.RecordSummon(this, summon.Active.Health);
+#endif
                     break;
                 case Technique.BorrowWheel:
-                    if (!Gojo) summon?.TryBorrowWheel();
+                    accepted = !Gojo && summon?.TryBorrowWheel() == true;
                     break;
                 case Technique.Defense:
-                    if (Gojo) Infinity?.TryToggle();
-                    else Amplification?.TryToggle();
+                    accepted = Gojo ? Infinity?.TryToggle() == true : Amplification?.TryToggle() == true;
                     break;
             }
+#if DEVELOPMENT_BUILD
+            if (Diagnostics.NgoAgentDuel.Active)
+                Diagnostics.NgoAgentDuel.RecordAction(this, ability.ToString(), accepted ? "accepted" : "unavailable");
+#endif
         }
 
-        private void ToggleHeldSpell(HeldSpell spell, Vector3 aim)
+        private bool ToggleHeldSpell(HeldSpell spell, Vector3 aim)
         {
-            if (spell != null && spell.TryToggle(aim, true))
-                rangeSelection = spell;
+            if (spell == null || !spell.TryToggle(aim, true)) return false;
+            rangeSelection = spell;
+            return true;
         }
 
         private HeldSpell SelectedHeldSpell()
@@ -908,11 +934,19 @@ namespace JujutsuDuel.NgoPrototype
         private void PresentAkaLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Aka, orb);
         private void PresentPurpleAim(Vector3 aimPoint, bool spatialAim) => PresentPurpleAimRpc(aimPoint, spatialAim);
         private void PresentPurpleLaunch(SpellOrb orb) => PresentSpellLaunch(AttackKind.Murasaki, orb);
-        private void PresentSpellLaunch(AttackKind kind, SpellOrb orb) =>
+        private void PresentSpellLaunch(AttackKind kind, SpellOrb orb)
+        {
+#if DEVELOPMENT_BUILD
+            if (Diagnostics.NgoAgentDuel.Active) Diagnostics.NgoAgentDuel.RecordAction(this, kind.ToString(), "launched");
+#endif
             PresentSpellCastRpc(kind, true, orb.transform.position, orb.transform.forward, 0d);
+        }
 
         private void SendCastCancellation(AttackKind kind)
         {
+#if DEVELOPMENT_BUILD
+            if (Diagnostics.NgoAgentDuel.Active) Diagnostics.NgoAgentDuel.RecordAction(this, kind.ToString(), "interrupted");
+#endif
             if (IsSpawned) CancelSpellPresentationRpc(kind);
         }
 

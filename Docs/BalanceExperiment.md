@@ -66,3 +66,51 @@ Infinity, both fighters omitted healing, and fusion and Mahoraga were not
 exercised. Improve and cross-match policies before considering numerical
 balance changes. The host/client comparison does not substitute for a
 multi-PC/latency test or screen-based play.
+## Screen-based agent playtest
+
+The same development player supports a second loopback mode driven by one
+controller per player. Start the graphical executable twice. Use a fresh,
+shared absolute output directory for each match and a free UDP port.
+
+    JujutsuDuelNGO.exe --ngo-host --ngo-port=27991 --ngo-character=gojo --ngo-agent-qa=<directory>
+    JujutsuDuelNGO.exe --ngo-client --ngo-address=127.0.0.1 --ngo-port=27991 --ngo-character=sukuna --ngo-agent-qa=<directory>
+
+Quote the entire directory argument when it contains spaces. Use the
+development-build procedure above and keep both game windows visible. The host
+starts the round when the two players are connected.
+
+- Read the PNG for your role and current step. The initial view is
+  `host-0.png` or `client-0.png`. Its matching JSON appears once the image is
+  ready. For a screen-only playtest, give each agent its own PNG and control
+  reference. Keep the observation JSON and combat log with the match operator.
+- Submit the next action through `host-command-1.json` or
+  `client-command-1.json`, incrementing the number every turn. Write to a
+  temporary file first, then rename it into place. Example content:
+  `{"step":1,"keys":["W","C"],"dx":0,"dy":0,"left":false,"right":false}`.
+  Keys apply for the two-second interval by default. Set `holdSeconds` from
+  0.1 to 2 to release them sooner. Camera delta and mouse buttons are applied
+  on its first input frame.
+- The host schedules the interval on the NGO clock once both commands arrive,
+  then freezes the host's gameplay clock at the boundary. NGO continues to
+  replicate to both windows. Wait for the next image before deciding again.
+- The game records each player's outcome in `<role>-result.txt`. A controller
+  can submit `"quit":true` to stop at the next boundary. The development harness
+  also stops on disconnection, a command timeout, or 80 turns.
+
+The host's `combat.jsonl` records action acceptance, Gojo spell launches and
+interruptions, Mahoraga summons, and HP damage as independent events. An accepted input may prepare a cast, buffer an attack, or activate a
+technique. Use actual damage, summon HP and the resulting state to determine
+what happened. Each observation includes root and presentation positions.
+For a direct transport comparison, join host and client `movementSamples` by
+tick. These samples are the host's sent and client's received owner movement
+snapshots for the client character. The two screenshots can still render
+different interpolation frames.
+
+The first screen-only match used Gojo as host and Sukuna as client. Two
+independent agents sent 30 input turns based on their own PNGs. Sukuna won
+at 59.97 seconds of host gameplay. The final HP was Gojo 0/1000 and
+Sukuna 1995/2000. All 31 paired observations agreed on HP and 2279 paired
+owner movement samples matched their sent positions at the same server ticks.
+The controlled role-swap smoke exercised Gojo on the client and Sukuna as
+host, including a verified Mahoraga summon and a refused early Red release.
+The Windows NGO combat and rejoin smoke passed with agent mode disabled.
