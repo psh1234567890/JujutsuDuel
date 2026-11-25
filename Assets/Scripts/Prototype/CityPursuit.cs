@@ -103,7 +103,16 @@ namespace JujutsuDuel.Prototype
             {
                 // The horizontal city route can pass more than one obstruction.
                 const float lookAhead = 2.5f;
-                waypoint = from + Direction(target, 0f, lookAhead, out _) * lookAhead;
+                Vector3 bypass = Direction(target, 0f, lookAhead, out _) * lookAhead;
+                waypoint = from + bypass;
+                if (bypass.sqrMagnitude <= WaypointTolerance * WaypointTolerance)
+                {
+                    // The ground route can be blocked by a second building. Gain height
+                    // in a clear column and evaluate the forward path again next tick.
+                    float rise = Mathf.Min(lookAhead, CityArena.FlightCeiling - from.y);
+                    Vector3 upper = from + Vector3.up * rise;
+                    if (rise > WaypointTolerance && CanPass(from, upper)) waypoint = upper;
+                }
             }
             return true;
         }

@@ -14,31 +14,41 @@ namespace JujutsuDuel.Prototype
     {
         private static GUIStyle label;
 
-        internal static string Text(bool focusWindow, AkaAimStatus aka) => focusWindow ? "흑섬 · 지금 우클릭" : aka switch
+        internal static string Text(bool focusWindow, AkaAimStatus aka, bool domainCasting = false,
+            bool aoHolding = false, bool aoReady = false)
         {
-            AkaAimStatus.Chanting => "아카 · 영창 중",
-            AkaAimStatus.Ready => "아카 · E 발사 가능",
-            AkaAimStatus.Aiming => "아카 · 조준 중",
-            _ => null
-        };
+            if (focusWindow) return "흑섬 · 지금 우클릭";
+            if (domainCasting) return "영역전개 · 전개 중";
+            return aka switch
+            {
+                AkaAimStatus.Chanting => "아카 · 영창 중",
+                AkaAimStatus.Ready => "아카 · E 발사 가능",
+                AkaAimStatus.Aiming => "아카 · 조준 중",
+                _ => aoHolding ? (aoReady ? "아오 · Q 발사 가능" : "아오 · 영창 중") : null
+            };
+        }
 
-        internal static void Draw(Camera view, bool focusWindow, AkaAimStatus aka)
+        internal static void Draw(Camera view, bool focusWindow, AkaAimStatus aka,
+            bool domainCasting, bool aoHolding, bool aoReady)
         {
-            string cue = Text(focusWindow, aka);
+            string cue = Text(focusWindow, aka, domainCasting, aoHolding, aoReady);
             if (cue == null) return;
 
             label ??= new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 16,
+                wordWrap = false,
+                clipping = TextClipping.Overflow,
                 font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16),
                 padding = new RectOffset(10, 10, 4, 4),
                 normal = { textColor = Color.white }
             };
             var content = new GUIContent(cue);
-            float width = Mathf.Max(150f, label.CalcSize(content).x);
+            float width = Mathf.Max(190f, label.CalcSize(content).x + 8f);
+            float height = Mathf.Max(34f, label.CalcHeight(content, width));
             Vector2 center = view.pixelRect.center;
-            var area = new Rect(center.x - width * .5f, Screen.height - center.y + 20f, width, 28f);
+            var area = new Rect(center.x - width * .5f, Screen.height - center.y + 20f, width, height);
             GUI.DrawTexture(area, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f,
                 new Color(.06f, .07f, .09f, .86f), 0f, 4f);
             GUI.Label(area, content, label);

@@ -297,8 +297,14 @@ namespace JujutsuDuel.Prototype
             // its source clock or borrowing another punch/walking animation.
             bool heavyStrike = attacking && (networkPresentation ? networkHeavy : combo.UsesEmpoweredClip);
             bool originalStrike = combo.useOriginalStrikePlayback;
-            attackWeight = originalStrike ? (attacking ? 1f : 0f) : heavyStrike ? Mathf.SmoothStep(0f, 1f, elapsed / HeavyEntryBlendSeconds)
-                : Mathf.MoveTowards(attackWeight, attacking ? 1f : 0f, blend);
+            if (originalStrike && combo.SixHitEnabled && combo.trimDuelStrikes)
+                attackWeight = attacking ? TrimmedStrikeBlend(elapsed,
+                    networkPresentation ? networkWindup : combo.Punch.WindupDuration,
+                    networkPresentation ? networkRecovery : combo.Punch.RecoveryDuration) : 0f;
+            else
+                attackWeight = originalStrike ? (attacking ? 1f : 0f)
+                    : heavyStrike ? Mathf.SmoothStep(0f, 1f, elapsed / HeavyEntryBlendSeconds)
+                    : Mathf.MoveTowards(attackWeight, attacking ? 1f : 0f, blend);
             walkWeight = Mathf.MoveTowards(walkWeight, walking ? 1f : 0f, groundDash ? dt / GroundDashBlendIn : blend);
             // During fade-out retain the last strike, not the preceding jab input.
             int displayStage = attacking ? stage : VisibleStage;
@@ -383,16 +389,14 @@ namespace JujutsuDuel.Prototype
                 fingerMotion.Add(hitMotion?.ActiveClip, hitMotion?.ActiveTime ?? 0f, 1f - baseWeight);
                 fingerMotion.Apply();
             }
-            if (mixamoMotion != null)
+            float locomotionWeight = 1f - (hitMotion?.ActiveWeight ?? 0f);
+            if (!attacking || !originalStrike || attackWeight < 1f)
             {
-                if (attacking && originalStrike)
-                    mixamoMotion.Apply(combo.SixHitEnabled ? combo.DuelClip(stage) : combo.CurrentClip, SourceTime, 1f);
-                else
-                    mixamoMotion.Apply(idle, (float)idlePlayable.GetTime(), mixer.GetInputWeight(0) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
+                mixamoMotion?.Apply(idle, (float)idlePlayable.GetTime(), mixer.GetInputWeight(0) * locomotionWeight);
+                runMotion?.Apply(walk, (float)walkPlayable.GetTime(), mixer.GetInputWeight(1) * locomotionWeight);
             }
-            if (!attacking || !originalStrike)
-                runMotion?.Apply(walk, (float)walkPlayable.GetTime(),
-                    mixer.GetInputWeight(1) * (1f - (hitMotion?.ActiveWeight ?? 0f)));
+            if (attacking && originalStrike)
+                mixamoMotion?.Apply(combo.SixHitEnabled ? combo.DuelClip(stage) : combo.CurrentClip, SourceTime, attackWeight);
             if (domainWeight > 0f)
                 domainPose?.Apply(domainProgress, domainWeight, rightArmOnly: aerialDomain);
             if (combo.SixHitEnabled)
@@ -406,6 +410,16 @@ namespace JujutsuDuel.Prototype
             if (!attacking && attackWeight <= 0.001f) { VisibleStage = -1; VisibleEmpoweredPunch = VisibleHook = false; }
             ShowFists(attacking && empowered && stage == 0 && !VisibleEmpoweredPunch,
                 attacking && empowered && (VisibleEmpoweredPunch || stage == 1));
+        }
+
+        internal static float TrimmedStrikeBlend(float elapsed, float windup, float recovery)
+        {
+            // Ease only the edges. The sampled Mixamo contact pose is still full weight.
+            float entry = Mathf.Min(.045f, windup * .65f);
+            float exit = Mathf.Min(.055f, recovery * .4f);
+            float entering = entry > 0f ? Mathf.Clamp01(elapsed / entry) : 1f;
+            float leaving = exit > 0f ? Mathf.Clamp01((windup + recovery - elapsed) / exit) : 1f;
+            return Mathf.SmoothStep(0f, 1f, Mathf.Min(entering, leaving));
         }
 
         private void ApplyAerialPose(bool airborne, bool groundDash, Vector3 velocity, float dt, bool retainAerialPoseDuringCast)

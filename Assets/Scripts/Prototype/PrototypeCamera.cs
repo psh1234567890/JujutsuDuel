@@ -36,7 +36,7 @@ namespace JujutsuDuel.Prototype
         private Camera viewCamera;
         private PlayerInputReader playerInput;
         private BlackFlashPunch blackFlash;
-        private HeldSpell aka;
+        private HeldSpell aka, ao;
         private SkinnedMeshRenderer[] bodyRenderers;
         private bool[] previousBodyVisibility;
         private Vector3 currentFocus;
@@ -79,6 +79,7 @@ namespace JujutsuDuel.Prototype
                     blackFlash = target.GetComponent<BlackFlashPunch>();
                     foreach (var spell in target.GetComponents<HeldSpell>())
                         if (spell.Kind == AttackKind.Aka) aka = spell;
+                        else if (spell.Kind == AttackKind.Ao) ao = spell;
                 }
                 if (playerInput != null && playerInput.SpatialAimView == viewCamera && viewCamera != null)
                 {
@@ -360,7 +361,9 @@ namespace JujutsuDuel.Prototype
             if (Event.current.type != EventType.Repaint || viewCamera == null || !UsesRearFollow
                 || playerHealth == null || playerHealth.IsDefeated || playerHealth.IsDamageStopped
                 || PracticeSessionControls.BlocksInput(this)) return;
-            CombatAimCue.Draw(viewCamera, blackFlash != null && blackFlash.FocusWindow, aka?.AkaStatus ?? AkaAimStatus.None);
+            CombatAimCue.Draw(viewCamera, blackFlash != null && blackFlash.FocusWindow, aka?.AkaStatus ?? AkaAimStatus.None,
+                cameraDomain?.IsCasting == true, ao?.State == SpellState.Holding && !DuelTechniqueRecovery.BlocksInnate(ao),
+                ao?.ReadyToRelease == true);
             if (target == null || impactOpponent == null || !impactOpponent.isActiveAndEnabled
                 || impactOpponent.IsDefeated) return;
 

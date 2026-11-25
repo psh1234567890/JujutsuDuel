@@ -238,6 +238,17 @@ namespace JujutsuDuel.Diagnostics
                 !SummonOcclusionCue.HasClearSight(cueEye, cueActor, cueOpponent));
             Destroy(cueWall);
 
+            CheckThat("Trimmed combo blends at entry and recovery while retaining full contact pose",
+                GojoTwoHitMotion.TrimmedStrikeBlend(0f, .06f, .18f) == 0f
+                && GojoTwoHitMotion.TrimmedStrikeBlend(.02f, .06f, .18f) > 0f
+                && GojoTwoHitMotion.TrimmedStrikeBlend(.06f, .06f, .18f) == 1f
+                && GojoTwoHitMotion.TrimmedStrikeBlend(.22f, .06f, .18f) < 1f);
+            CheckThat("Aim cue distinguishes Blue chanting and readiness",
+                CombatAimCue.Text(false, AkaAimStatus.None, false, true, false) == "아오 · 영창 중"
+                && CombatAimCue.Text(false, AkaAimStatus.None, false, true, true) == "아오 · Q 발사 가능");
+            CheckThat("Domain startup takes precedence over held spell prompts",
+                CombatAimCue.Text(false, AkaAimStatus.Ready, true, true, true) == "영역전개 · 전개 중");
+
             CheckThat("Combo early buffer extends normal grace by 120ms",
                 Mathf.Abs(GojoTwoHitCombo.BufferWindow(.3f) - .42f) < .001f);
             CheckThat("Combo early input accepted within extended window only",

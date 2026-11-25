@@ -211,6 +211,9 @@ namespace JujutsuDuel.NgoPrototype
         internal int BlackFlashCount => blackFlashCount.Value;
         internal float HeldRange => heldRange.Value;
         internal AkaAimStatus AkaStatus => akaStatus.Value;
+        internal bool AoHoldingForAim => AoPhase.Value == (byte)SpellState.Holding && BurnoutSeconds == 0;
+        internal bool AoReadyForAim => IsServer ? Ao?.ReadyToRelease == true
+            : spellChant != null && spellChant.CanRelease(AttackKind.Ao);
         internal bool HasMovementPrediction => movementPrediction != null;
         internal Vector3 PresentationPosition => movementPrediction != null ? movementPrediction.Position : transform.position;
         internal bool FocusWindow
