@@ -53,6 +53,24 @@ is incompatible with the v8 updater, connection protocol and binary.
   throttling is tracked per ability, so Q+E pressed together no longer
   silently discard one command merely because of a shared 80 ms gate.
 
+## Internet play with a room code
+
+Use the same Relay-enabled Windows build on both PCs. Each player can connect
+from a different internet connection. Choose **ONLINE CODE** and a character.
+The host clicks **CREATE ROOM** and **COPY CODE**. The guest pastes the code into
+**ROOM CODE**, then clicks **JOIN ROOM**. When at least two players are listed,
+the host clicks **START ROUND**.
+
+The game signs players in anonymously through Unity Gaming Services. Unity
+Relay carries the existing NGO traffic over secure WebSockets, and the host
+still runs the match. The room code is valid while the host keeps the room
+open. If the host leaves, create a new room and share its new code.
+
+For a new Relay build, link the Unity project to a Cloud project with Relay
+and anonymous Authentication available before building the saved NGO scene.
+The checkout's Cloud link is local configuration. Builds can still use **LAN**
+and a local address for direct connections.
+
 ## Manual preparation and launch
 
 1. Open the project in Unity Editor (required version 6000.5.5f1).

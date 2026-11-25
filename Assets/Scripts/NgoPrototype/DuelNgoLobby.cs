@@ -8,6 +8,10 @@ using System.Net.Sockets;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
+using Unity.Services.Relay;
+using Unity.Services.Relay.Models;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -29,6 +33,7 @@ namespace JujutsuDuel.NgoPrototype
             Sukuna
         }
 
+        private static readonly string[] RoomModes = { "LAN", "ONLINE CODE" };
         private static readonly string[] CharacterLabels = { "Auto", "Gojo", "Sukuna" };
         private static readonly int[] JoinDelaysMs = { 0, 40, 85, 150 };
         private static readonly string[] JoinDelayLabels = { "Off", "40 ms", "85 ms", "150 ms" };
@@ -62,6 +67,13 @@ namespace JujutsuDuel.NgoPrototype
         private string portInput;
         private string joiningEndpoint;
         private bool cancelingJoin;
+        private bool relayMode, relayBusy;
+        private string relayCode = "";
+        private string relayInvite;
+#if DEVELOPMENT_BUILD
+        private string relayTestCodeFile;
+        private string relayTestProfile;
+#endif
         private List<(string Address, string Adapter, bool Gateway)> hostAddresses;
         private int hostAddressIndex;
         private bool inviteCopied;
@@ -86,6 +98,7 @@ namespace JujutsuDuel.NgoPrototype
             Application.runInBackground = true;
             Application.targetFrameRate = Application.isBatchMode ? 30 : 60;
             portInput = port.ToString(CultureInfo.InvariantCulture);
+            relayMode = !string.IsNullOrEmpty(Application.cloudProjectId);
             manager = GetComponent<NetworkManager>();
             transport = GetComponent<UnityTransport>();
             manager.NetworkConfig.NetworkTransport = transport;
@@ -155,6 +168,30 @@ namespace JujutsuDuel.NgoPrototype
                 }
             }
 
+#if DEVELOPMENT_BUILD
+            if (!host && !client)
+            {
+                foreach (string arg in args)
+                {
+                    if (arg.StartsWith("--ngo-relay-host-code-file=", StringComparison.Ordinal))
+                    {
+                        relayTestCodeFile = arg.Substring("--ngo-relay-host-code-file=".Length);
+                        relayTestProfile = "relay-qa-host";
+                        relayMode = true;
+                        BeginRelayConnection(true);
+                        return;
+                    }
+                    if (arg.StartsWith("--ngo-relay-join=", StringComparison.Ordinal))
+                    {
+                        relayCode = arg.Substring("--ngo-relay-join=".Length);
+                        relayTestProfile = "relay-qa-client";
+                        relayMode = true;
+                        BeginRelayConnection(false);
+                        return;
+                    }
+                }
+            }
+#endif
             if (host && !client) StartHost();
             else if (client && !host) StartClient();
         }
@@ -180,7 +217,7 @@ namespace JujutsuDuel.NgoPrototype
 
         public void StartHost()
         {
-            if (manager.IsListening || manager.ShutdownInProgress) return;
+            if (manager.IsListening || manager.ShutdownInProgress || relayBusy) return;
             if (!TryReadPort(portInput, out ushort requestedPort))
             {
                 status = "Enter a UDP port from 1024 to 65535.";
@@ -188,19 +225,9 @@ namespace JujutsuDuel.NgoPrototype
             }
             RegisterPrefabs();
             if (!registered) return;
-            joiningEndpoint = null;
-            cancelingJoin = false;
-            activeJoinDelayMs = 0;
-            slots.Clear();
-            approvedChoices.Clear();
-            pendingCity.Clear();
-            nextCitySendAt = 0f;
-            roundActive = false;
-            roundNumber = 0;
-            cityBreach?.Restore();
-            SetConnectionChoice();
-            Time.fixedDeltaTime = 1f / 60f;
-            transport.DisconnectTimeoutMS = 8000;
+            relayMode = false;
+            PrepareHostRound();
+            transport.UseWebSockets = false;
             string listenAddress = "0.0.0.0";
 #if DEVELOPMENT_BUILD
             if (JujutsuDuel.Diagnostics.NgoAgentDuel.Requested || (Application.isBatchMode
@@ -222,9 +249,28 @@ namespace JujutsuDuel.NgoPrototype
             Debug.Log("[NGO LAN] " + status);
         }
 
+        private void PrepareHostRound()
+        {
+            joiningEndpoint = null;
+            cancelingJoin = false;
+            activeJoinDelayMs = 0;
+            relayInvite = null;
+            inviteCopied = false;
+            slots.Clear();
+            approvedChoices.Clear();
+            pendingCity.Clear();
+            nextCitySendAt = 0f;
+            roundActive = false;
+            roundNumber = 0;
+            cityBreach?.Restore();
+            SetConnectionChoice();
+            Time.fixedDeltaTime = 1f / 60f;
+            transport.DisconnectTimeoutMS = 8000;
+        }
+
         public void StartClient()
         {
-            if (manager.IsListening || manager.ShutdownInProgress) return;
+            if (manager.IsListening || manager.ShutdownInProgress || relayBusy) return;
             RegisterPrefabs();
             if (!registered) return;
             if (!TryReadEndpoint(address, portInput, out string host, out ushort requestedPort, out string error))
@@ -232,22 +278,18 @@ namespace JujutsuDuel.NgoPrototype
                 status = error;
                 return;
             }
+            relayMode = false;
             SetConnectionChoice();
             // A stale address should return to the LAN menu promptly.
             transport.ConnectTimeoutMS = 1000;
             transport.MaxConnectAttempts = 8;
+            transport.UseWebSockets = false;
             transport.SetConnectionData(host, requestedPort);
             port = transport.ConnectionData.Port;
             portInput = port.ToString(CultureInfo.InvariantCulture);
             address = transport.ConnectionData.Address;
             string endpoint = FormatEndpoint(address, port);
-            joiningEndpoint = endpoint;
-            cancelingJoin = false;
-            activeJoinDelayMs = JoinDelaysMs[joinDelayChoice];
-            lastRttMs = 0;
-            nextRttSampleAt = 0f;
-            status = "Connecting to " + joiningEndpoint;
-            cityBreach?.Restore();
+            PrepareClientJoin(endpoint, JoinDelaysMs[joinDelayChoice]);
             if (!DuelNgoClientDelayDriver.StartClient(manager, activeJoinDelayMs))
             {
                 status = "Could not start the connection to " + endpoint + ".";
@@ -256,6 +298,110 @@ namespace JujutsuDuel.NgoPrototype
             else manager.CustomMessagingManager.RegisterNamedMessageHandler(CityStateMessage, ReceiveCityState);
             Debug.Log("[NGO LAN] " + status);
             if (activeJoinDelayMs > 0) Debug.Log("[NGO LAN] JOIN_TEST_DELAY ms_each_way=" + activeJoinDelayMs);
+        }
+
+        private void PrepareClientJoin(string endpoint, int joinDelay)
+        {
+            joiningEndpoint = endpoint;
+            cancelingJoin = false;
+            activeJoinDelayMs = joinDelay;
+            lastRttMs = 0;
+            nextRttSampleAt = 0f;
+            status = "Connecting to " + endpoint;
+            cityBreach?.Restore();
+        }
+
+#if DEVELOPMENT_BUILD
+        internal void RejoinForCombatVerification()
+        {
+            if (relayMode) BeginRelayConnection(false);
+            else StartClient();
+        }
+#endif
+
+        private async void BeginRelayConnection(bool host)
+        {
+            if (manager.IsListening || manager.ShutdownInProgress || relayBusy) return;
+            string code = relayCode.Trim().ToUpperInvariant();
+            if (!host && string.IsNullOrEmpty(code))
+            {
+                status = "Enter the host's room code.";
+                return;
+            }
+            RegisterPrefabs();
+            if (!registered) return;
+
+            relayBusy = true;
+            status = host ? "Creating an online room..." : "Checking the room code...";
+            const string connectionType = "wss";
+            try
+            {
+                if (UnityServices.State != ServicesInitializationState.Initialized)
+                {
+                    var options = new InitializationOptions();
+#if DEVELOPMENT_BUILD
+                    if (relayTestProfile != null) options.SetProfile(relayTestProfile);
+#endif
+                    await UnityServices.InitializeAsync(options);
+                }
+                if (!AuthenticationService.Instance.IsSignedIn)
+                    await AuthenticationService.Instance.SignInAnonymouslyAsync();
+                if (this == null) return;
+
+                if (host)
+                {
+                    var allocation = await RelayService.Instance.CreateAllocationAsync(maxPlayers - 1);
+                    string invite = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
+                    if (this == null) return;
+
+                    PrepareHostRound();
+                    transport.UseWebSockets = true;
+                    transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, connectionType));
+                    if (!manager.StartHost())
+                    {
+                        status = "Could not start the online room.";
+                        return;
+                    }
+                    relayInvite = invite;
+                    status = "Online room ready.";
+                    Debug.Log("[NGO RELAY] HOST_READY");
+#if DEVELOPMENT_BUILD
+                    if (!string.IsNullOrEmpty(relayTestCodeFile))
+                        System.IO.File.WriteAllText(relayTestCodeFile, invite);
+#endif
+                }
+                else
+                {
+                    var allocation = await RelayService.Instance.JoinAllocationAsync(code);
+                    if (this == null) return;
+
+                    SetConnectionChoice();
+                    transport.UseWebSockets = true;
+                    transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, connectionType));
+                    transport.ConnectTimeoutMS = 1000;
+                    transport.MaxConnectAttempts = 10;
+                    PrepareClientJoin("online room", 0);
+                    if (!manager.StartClient())
+                    {
+                        status = "Could not start the online connection.";
+                        joiningEndpoint = null;
+                        return;
+                    }
+                    manager.CustomMessagingManager.RegisterNamedMessageHandler(CityStateMessage, ReceiveCityState);
+                }
+            }
+            catch (Exception error)
+            {
+                if (this == null) return;
+                status = host ? "Could not create the online room. Check the internet connection."
+                    : "Could not join. Check the room code and internet connection.";
+                joiningEndpoint = null;
+                Debug.LogWarning("[NGO RELAY] " + error.GetType().Name + ": " + error.Message);
+            }
+            finally
+            {
+                if (this != null) relayBusy = false;
+            }
         }
 
         private static bool TryReadPort(string value, out ushort result) =>
@@ -455,6 +601,7 @@ namespace JujutsuDuel.NgoPrototype
             else if (joiningEndpoint != null)
             {
                 status = cancelingJoin ? "Join canceled." :
+                    relayMode ? "Could not join the online room. Check the code, host and game version." :
                     "Could not join " + joiningEndpoint + ". Check the host, same Wi-Fi and game build.";
                 if (!cancelingJoin && !string.IsNullOrWhiteSpace(manager.DisconnectReason))
                     status += "\n" + manager.DisconnectReason;
@@ -566,7 +713,7 @@ namespace JujutsuDuel.NgoPrototype
 
         private enum LobbyAction : byte
         {
-            None, Host, Join, CancelJoin, Disconnect, StartRound,
+            None, Host, Join, RelayHost, RelayJoin, CancelJoin, Disconnect, StartRound,
             Expand, Minimize, RefreshAdapters
         }
 
@@ -580,6 +727,8 @@ namespace JujutsuDuel.NgoPrototype
             {
                 case LobbyAction.Host: StartHost(); break;
                 case LobbyAction.Join: StartClient(); break;
+                case LobbyAction.RelayHost: BeginRelayConnection(true); break;
+                case LobbyAction.RelayJoin: BeginRelayConnection(false); break;
                 case LobbyAction.CancelJoin:
                     cancelingJoin = true;
                     status = "Join canceled.";
@@ -589,6 +738,7 @@ namespace JujutsuDuel.NgoPrototype
                 case LobbyAction.Disconnect:
                     manager.Shutdown();
                     status = "Disconnected";
+                    relayInvite = null;
                     expandWhileFighting = false;
                     break;
                 case LobbyAction.StartRound: StartRound(); break;
@@ -790,7 +940,7 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Space(10);
             GUILayout.Label("JUJUTSU  DUEL", titleStyle);
             GUILayout.FlexibleSpace();
-            GUILayout.Label("LAN  /  P" + manager.NetworkConfig.ProtocolVersion, fineStyle);
+            GUILayout.Label((relayMode ? "ONLINE" : "LAN") + "  /  P" + manager.NetworkConfig.ProtocolVersion, fineStyle);
             GUILayout.Space(10);
             GUILayout.EndHorizontal();
 
@@ -913,13 +1063,21 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
 
+            if (relayBusy)
+            {
+                GUILayout.Space(20);
+                GUILayout.Label("Connecting to Unity Relay...", subStyle);
+                return;
+            }
             if (joiningEndpoint != null)
             {
                 GUILayout.Space(20);
-                GUILayout.Label("Waiting for UDP connection approval and host response.", subStyle);
+                GUILayout.Label(relayMode ? "Waiting for the online host." :
+                    "Waiting for UDP connection approval and host response.", subStyle);
                 if (GUILayout.Button("CANCEL JOIN", actionStyle))
                     pendingUiAction = LobbyAction.CancelJoin;
-                GUILayout.Label("No internet matchmaking. Both machines must be on the same LAN.", fineStyle);
+                GUILayout.Label(relayMode ? "Use the same game build as the host." :
+                    "Both machines must be on the same LAN.", fineStyle);
                 return;
             }
             if (!manager.IsListening) DrawJoinForm();
@@ -930,35 +1088,52 @@ namespace JujutsuDuel.NgoPrototype
         {
             float scrollHeight = Mathf.Max(70f, hudBounds.height - 200f);
             scrollPosition = GUILayout.BeginScrollView(scrollPosition, false, true, GUILayout.Height(scrollHeight));
-            GUILayout.Label("HOST ADDRESS / UDP PORT", sectionStyle);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("IP:port", fineStyle, GUILayout.Width(52));
-            GUI.SetNextControlName("NgoHostIp");
-            address = GUILayout.TextField(address, 256, GUILayout.ExpandWidth(true));
-            GUILayout.Label("UDP", fineStyle, GUILayout.Width(32));
-            portInput = GUILayout.TextField(portInput, 5, GUILayout.Width(63));
-            GUILayout.EndHorizontal();
-            GUILayout.Label("Paste IP:port from the host or enter a local address.", fineStyle);
+            relayMode = GUILayout.Toolbar(relayMode ? 1 : 0, RoomModes) == 1;
+            GUILayout.Space(12);
+            if (relayMode)
+            {
+                GUILayout.Label("ROOM CODE", sectionStyle);
+                GUI.SetNextControlName("NgoRelayCode");
+                relayCode = GUILayout.TextField(relayCode, 16, GUILayout.ExpandWidth(true));
+                GUILayout.Label("Create a room to get a code, or paste a friend's code to join.", fineStyle);
+            }
+            else
+            {
+                GUILayout.Label("HOST ADDRESS / UDP PORT", sectionStyle);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("IP:port", fineStyle, GUILayout.Width(52));
+                GUI.SetNextControlName("NgoHostIp");
+                address = GUILayout.TextField(address, 256, GUILayout.ExpandWidth(true));
+                GUILayout.Label("UDP", fineStyle, GUILayout.Width(32));
+                portInput = GUILayout.TextField(portInput, 5, GUILayout.Width(63));
+                GUILayout.EndHorizontal();
+                GUILayout.Label("Paste IP:port from the host or enter a local address.", fineStyle);
+            }
             GUILayout.Space(16);
             GUILayout.Label("CHOOSE CHARACTER", sectionStyle);
             characterChoice = (CharacterChoice)GUILayout.SelectionGrid((int)characterChoice,
                 CharacterLabels, CharacterLabels.Length);
             GUILayout.Label("Auto alternates Gojo/Sukuna. Duplicates are allowed.", fineStyle);
-            GUILayout.Space(16);
-            GUILayout.Label("OPTIONAL NETWORK DELAY TEST", sectionStyle);
-            joinDelayChoice = GUILayout.SelectionGrid(joinDelayChoice,
-                JoinDelayLabels, JoinDelayLabels.Length);
-            GUILayout.Label("Off for normal games; +40/85/150ms each direction for tests.", fineStyle);
-            GUILayout.Space(16);
-            GUILayout.Label("1. Create the host room.  2. Copy its LAN address.\n3. Other players join.  4. Host starts at 2+ players.", subStyle);
+            if (!relayMode)
+            {
+                GUILayout.Space(16);
+                GUILayout.Label("OPTIONAL NETWORK DELAY TEST", sectionStyle);
+                joinDelayChoice = GUILayout.SelectionGrid(joinDelayChoice,
+                    JoinDelayLabels, JoinDelayLabels.Length);
+                GUILayout.Label("Off for normal games; +40/85/150ms each direction for tests.", fineStyle);
+                GUILayout.Space(16);
+                GUILayout.Label("1. Create the host room.  2. Copy its LAN address.\n3. Other players join.  4. Host starts at 2+ players.", subStyle);
+            }
             GUILayout.EndScrollView();
             GUILayout.BeginHorizontal();
             GUILayout.Space(12);
-            if (GUILayout.Button("CREATE ROOM", actionStyle)) pendingUiAction = LobbyAction.Host;
-            if (GUILayout.Button("JOIN ROOM", actionStyle)) pendingUiAction = LobbyAction.Join;
+            if (GUILayout.Button("CREATE ROOM", actionStyle))
+                pendingUiAction = relayMode ? LobbyAction.RelayHost : LobbyAction.Host;
+            if (GUILayout.Button("JOIN ROOM", actionStyle))
+                pendingUiAction = relayMode ? LobbyAction.RelayJoin : LobbyAction.Join;
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
-            GUILayout.Label("PRIVATE LAN ONLY / NO PUBLIC PORT FORWARDING", fineStyle);
+            GUILayout.Label(relayMode ? "PRIVATE ROOM / INVITE BY CODE" : "PRIVATE LAN", fineStyle);
         }
 
         private void DrawConnectedRoom(DuelNgoFighter fighter, bool fighting)
@@ -1012,7 +1187,7 @@ namespace JujutsuDuel.NgoPrototype
                 pendingUiAction = LobbyAction.Disconnect;
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
-            GUILayout.Label("FRIENDS-ONLY LAN / NO MATCHMAKING OR READY CHECK", fineStyle);
+            GUILayout.Label(relayMode ? "PRIVATE ONLINE ROOM / SHARE THE CODE" : "FRIENDS-ONLY LAN", fineStyle);
         }
 
         private void DrawRoster()
@@ -1079,6 +1254,17 @@ namespace JujutsuDuel.NgoPrototype
 
         private void DrawHostInvite()
         {
+            if (relayMode && !string.IsNullOrEmpty(relayInvite))
+            {
+                GUILayout.Label("SHARE ROOM CODE", sectionStyle);
+                GUILayout.Label(relayInvite, stateStyle);
+                if (GUILayout.Button(inviteCopied ? "COPIED" : "COPY CODE", smallButtonStyle))
+                {
+                    GUIUtility.systemCopyBuffer = relayInvite;
+                    inviteCopied = true;
+                }
+                return;
+            }
             if (hostAddresses == null || hostAddresses.Count == 0)
             {
                 GUILayout.Label("No private LAN IPv4 detected. Same PC: " +

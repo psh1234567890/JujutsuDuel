@@ -132,7 +132,7 @@ namespace JujutsuDuel.Diagnostics
                 NetworkManager.Singleton.Shutdown();
                 yield return Until(() => !NetworkManager.Singleton.IsListening && !NetworkManager.Singleton.ShutdownInProgress);
                 yield return new WaitForSeconds(.35f);
-                lobby.StartClient();
+                lobby.RejoinForCombatVerification();
             }
             else
             {
