@@ -183,16 +183,20 @@ namespace JujutsuDuel.Diagnostics
             yield return Until(() => !chant.isPlaying);
             yield return new WaitForSeconds(.15f);
             var gojoHands = gojo.GetComponentInChildren<GojoSpellHands>();
-            float releaseRequestedAt = Time.time;
             if (!host) yield return Tap(keyboard, Key.E);
+            // Both peers can observe when the host accepts the input. Only the guest sends it.
+            yield return Until(() => gojo.AkaStatus == AkaAimStatus.Aiming);
+            if (!Check("Aka enters the aiming state on this peer", gojo.AkaStatus == AkaAimStatus.Aiming))
+                yield break;
+            float aimStartedAt = Time.time;
             yield return new WaitForSeconds(HeldSpell.AkaFireDelay * .5f);
             if (!Check("Aka points before releasing the held orb on both peers",
                 gojo.AkaPhase.Value == (byte)SpellState.Holding
                 && gojoHands != null && gojoHands.AkaPhase == AkaCastPhase.Aiming)) yield break;
             yield return Until(() => gojo.AkaPhase.Value == (byte)SpellState.Flying);
-            if (!Check("remote Aka automatically launches half a second after release input",
+            if (!Check("Aka automatically launches after half a second of aiming",
                 gojo.AkaPhase.Value == (byte)SpellState.Flying
-                && Mathf.Abs(Time.time - releaseRequestedAt - HeldSpell.AkaFireDelay) < .2f)) yield break;
+                && Mathf.Abs(Time.time - aimStartedAt - HeldSpell.AkaFireDelay) < .2f)) yield break;
 
             yield return Tap(keyboard, Key.C);
             yield return Until(() => gojo.Defending && sukuna.Defending);
