@@ -1529,6 +1529,12 @@ MonoBehaviour:
   gojoButton: {fileID: 1418250330}
   sukunaButton: {fileID: 1557520437}
   status: {fileID: 1372660043}
+  nightArena: {fileID: 2800000, guid: 44c1c1af36f9452c931cbab085880bbe, type: 3}
+  gojoPortrait: {fileID: 919132149155446097, guid: 5bdded9be7a3593409c2867c377725b7, type: 3}
+  sukunaPortrait: {fileID: 919132149155446097, guid: 8fc01dd8a9870c34ebb110e3000ae09a, type: 3}
+  gojoIdle: {fileID: -203655887218126122, guid: aece8795563bac84fb17a10bd96d88b6, type: 3}
+  sukunaIdle: {fileID: -203655887218126122, guid: c3d200db1ca1beb49929b1f9afdbc20c, type: 3}
+  gojoPortraitMaterial: {fileID: 2100000, guid: 60c2ff4e1d6ef6940a41ab7048338369, type: 2}
 --- !u!114 &1893626067
 MonoBehaviour:
   m_ObjectHideFlags: 0

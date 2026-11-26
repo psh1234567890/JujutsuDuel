@@ -256,15 +256,46 @@ namespace JujutsuDuel.EditorTools
                 throw new ArgumentException("Supply a Windows .exe path for -ngo-build-output.");
             var buildOptions = Array.IndexOf(arguments, "-ngo-development") >= 0
                 ? BuildOptions.Development : BuildOptions.None;
-            BuildSavedArena(path, buildOptions);
+            if (Array.IndexOf(arguments, "-club-configure-menu") >= 0) ConnectClubMenuAssets();
+            BuildSavedArena(path, buildOptions, Array.IndexOf(arguments, "-club-combined") >= 0);
         }
 
-        private static void BuildSavedArena(string path, BuildOptions buildOptions = BuildOptions.None)
+        private static void ConnectClubMenuAssets()
+        {
+            var previous = EditorSceneManager.GetSceneManagerSetup();
+            var scene = EditorSceneManager.OpenScene(LocalDuelMenu.SelectionScene, OpenSceneMode.Single);
+            var menu = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<LocalDuelMenu>()).Single();
+            var data = new SerializedObject(menu);
+            const string gojo = "Assets/Art/Characters/GojoV10/";
+            const string sukuna = "Assets/Art/Characters/SukunaV22/";
+            void Assign(string property, Object asset)
+            {
+                if (asset == null) throw new InvalidOperationException("Club menu asset missing: " + property);
+                data.FindProperty(property).objectReferenceValue = asset;
+                if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(asset, out string _, out long fileId))
+                    Debug.Log("[Club Menu] " + property + " → " + asset.name + " (" + fileId + ")");
+            }
+            Assign("nightArena", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/DuelMenu/NightArena.png"));
+            Assign("gojoPortrait", AssetDatabase.LoadAssetAtPath<GameObject>(gojo + "GojoV10.fbx"));
+            Assign("sukunaPortrait", AssetDatabase.LoadAssetAtPath<GameObject>(sukuna + "SukunaV22.fbx"));
+            Assign("gojoPortraitMaterial", AssetDatabase.LoadAssetAtPath<Material>(gojo + "GojoV10_Lit.mat"));
+            Assign("gojoIdle", AssetDatabase.LoadAllAssetsAtPath(gojo + "Motions/GojoV10_MixamoIdle.fbx")
+                .OfType<AnimationClip>().Single(clip => clip.name == "GojoV10_MixamoIdle"));
+            Assign("sukunaIdle", AssetDatabase.LoadAllAssetsAtPath(sukuna + "Motions/SukunaV22_MixamoIdle.fbx")
+                .OfType<AnimationClip>().Single(clip => clip.name == "SukunaV22_MixamoIdle"));
+            data.ApplyModifiedProperties();
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save club menu asset references.");
+            if (previous.Any(entry => entry.isActive)) EditorSceneManager.RestoreSceneManagerSetup(previous);
+        }
+
+        private static void BuildSavedArena(string path, BuildOptions buildOptions = BuildOptions.None, bool combined = false)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { ScenePath },
+                scenes = combined
+                    ? new[] { LocalDuelMenu.SelectionScene, LocalDuelMenu.GojoScene, LocalDuelMenu.SukunaScene, ScenePath }
+                    : new[] { ScenePath },
                 target = BuildTarget.StandaloneWindows64,
                 locationPathName = path,
                 options = buildOptions

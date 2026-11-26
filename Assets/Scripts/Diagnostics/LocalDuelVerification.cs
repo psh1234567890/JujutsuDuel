@@ -1452,7 +1452,8 @@ namespace JujutsuDuel.Diagnostics
         {
             Canvas.ForceUpdateCanvases();
             var content = menu.transform.Find("Selection content");
-            var buttons = menu.GetComponentsInChildren<UnityEngine.UI.Button>();
+            var buttons = content == null ? Array.Empty<UnityEngine.UI.Button>()
+                : content.GetComponentsInChildren<UnityEngine.UI.Button>();
             string size = $"{Screen.width}x{Screen.height}";
             CheckThat("Selection layout has four independent actions " + size,
                 content != null && buttons.Length == 4 && buttons.All(b => b.interactable));
@@ -1581,7 +1582,8 @@ namespace JujutsuDuel.Diagnostics
             menu.gojoButton.onClick.Invoke();
             CheckThat("Duplicate start rejected", menu.IsLoading && !menu.TryStart(CombatCharacter.Sukuna));
             CheckThat("Loading guards all four actions",
-                menu.GetComponentsInChildren<UnityEngine.UI.Button>().All(b => !b.interactable));
+                menu.transform.Find("Selection content").GetComponentsInChildren<UnityEngine.UI.Button>()
+                    .All(b => !b.interactable));
             yield return WaitScene(LocalDuelMenu.GojoScene);
             var nav = Nav(); QuietOpponent();
             CheckThat("Selection click and Q do not leak", nav.player.GetComponent<GojoTwoHitCombo>().StartedAttacks == 0

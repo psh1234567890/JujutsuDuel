@@ -39,12 +39,16 @@ namespace JujutsuDuel.Diagnostics
             if (arg == null) return;
             output = Path.GetFullPath(arg.Substring(ArgumentPrefix.Length));
             var host = new GameObject("Opt-in NGO Lobby UI geometry verification");
+            DontDestroyOnLoad(host);
             host.AddComponent<NgoLobbyUiVerification>();
         }
 
         private IEnumerator Start()
         {
             yield return null;
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (FindAnyObjectByType<DuelNgoLobby>() == null && Time.realtimeSinceStartup < deadline)
+                yield return null;
             var report = new Report();
             void CheckThat(string name, bool passed) =>
                 report.checks.Add(new Check { name = name, passed = passed });

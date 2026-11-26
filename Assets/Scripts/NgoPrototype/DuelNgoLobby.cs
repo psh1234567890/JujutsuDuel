@@ -26,6 +26,7 @@ namespace JujutsuDuel.NgoPrototype
     [RequireComponent(typeof(NetworkManager), typeof(UnityTransport))]
     public sealed class DuelNgoLobby : MonoBehaviour
     {
+        internal const string ArenaScene = "Assets/Scenes/NgoPrototype/NgoFriendsArena.unity";
         public Font UiFont;
 
         private enum CharacterChoice : byte
@@ -130,6 +131,9 @@ namespace JujutsuDuel.NgoPrototype
 
         private void Start()
         {
+#if DEVELOPMENT_BUILD
+            JujutsuDuel.Diagnostics.DuelNgoCombatVerification.StartIfRequested(this);
+#endif
             // NetworkManager persists outside the active arena scene.
             cityBreach = CityBreach.ForScene(SceneManager.GetActiveScene());
             if (cityBreach != null) cityBreach.Changed += QueueCityState;
@@ -751,7 +755,7 @@ namespace JujutsuDuel.NgoPrototype
         private enum LobbyAction : byte
         {
             None, Host, Join, RelayHost, RelayJoin, CancelJoin, Disconnect, StartRound,
-            Expand, Minimize, RefreshAdapters, ToggleLanguage
+            Expand, Minimize, RefreshAdapters, ToggleLanguage, MainMenu
         }
 
         private LobbyAction pendingUiAction;
@@ -783,7 +787,17 @@ namespace JujutsuDuel.NgoPrototype
                 case LobbyAction.Minimize: expandWhileFighting = false; break;
                 case LobbyAction.RefreshAdapters: RefreshHostAddresses(); break;
                 case LobbyAction.ToggleLanguage: DuelGuiLanguage.SetKorean(!DuelGuiLanguage.Korean); break;
+                case LobbyAction.MainMenu: TryReturnToMainMenu(); break;
             }
+        }
+
+        internal bool TryReturnToMainMenu()
+        {
+            if (relayBusy || manager.IsListening || manager.ShutdownInProgress ||
+                !Application.CanStreamedLevelBeLoaded(LocalDuelMenu.SelectionScene)) return false;
+            Destroy(gameObject);
+            SceneManager.LoadSceneAsync(LocalDuelMenu.SelectionScene);
+            return true;
         }
         private GUIStyle titleStyle, subStyle, sectionStyle, stateStyle, fineStyle, actionStyle, smallButtonStyle;
 
@@ -1096,6 +1110,10 @@ namespace JujutsuDuel.NgoPrototype
             GUILayout.FlexibleSpace();
             if (fighting && GUILayout.Button(L("접기", "MINIMIZE"), smallButtonStyle, GUILayout.Width(115)))
                 pendingUiAction = LobbyAction.Minimize;
+            if (!manager.IsListening && !relayBusy && joiningEndpoint == null
+                && Application.CanStreamedLevelBeLoaded(LocalDuelMenu.SelectionScene)
+                && GUILayout.Button(L("‹ 메인 화면", "‹ MAIN MENU"), smallButtonStyle, GUILayout.Width(132)))
+                pendingUiAction = LobbyAction.MainMenu;
             GUILayout.Space(12);
             GUILayout.EndHorizontal();
 

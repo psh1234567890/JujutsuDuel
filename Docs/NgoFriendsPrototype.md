@@ -55,6 +55,12 @@ is incompatible with the v8 updater, connection protocol and binary.
 
 ## Internet play with a room code
 
+The club Windows build opens a shared main menu. **로컬 대전 / LOCAL BATTLE**
+opens CPU battles and stationary-target practice. **온라인 대전 / ONLINE BATTLE**
+opens the NGO lobby. For a combined build from source, use
+`DuelNgoSetup.BuildSavedArenaFromCommandLine` with `-club-combined` and
+`-ngo-build-output <Windows exe path>`.
+
 The lobby, combat HUD and results default to Korean. Use **English** or
 **한국어** in the lobby header to change the display language on your PC.
 

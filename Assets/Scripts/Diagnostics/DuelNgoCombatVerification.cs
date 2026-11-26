@@ -13,12 +13,9 @@ namespace JujutsuDuel.Diagnostics
 {
     internal sealed class DuelNgoCombatVerification : MonoBehaviour
     {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void StartIfRequested()
+        internal static void StartIfRequested(DuelNgoLobby lobby)
         {
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "--ngo-combat-smoke") < 0) return;
-            var lobby = FindAnyObjectByType<DuelNgoLobby>();
-            if (lobby == null) return;
             var test = lobby.gameObject.AddComponent<DuelNgoCombatVerification>();
             test.StartCoroutine(test.Run(lobby));
         }

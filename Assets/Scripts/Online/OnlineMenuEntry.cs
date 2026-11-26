@@ -18,7 +18,8 @@ internal static class OnlineMenuEntry
     }
     static void Loaded(Scene scene, LoadSceneMode mode)
     {
-        if (!launchRequested && Array.Exists(Environment.GetCommandLineArgs(), a => a == "--online"))
+        if (!launchRequested && Application.CanStreamedLevelBeLoaded(OnlineDuelClient.ScenePath)
+            && Array.Exists(Environment.GetCommandLineArgs(), a => a == "--online"))
         {
             launchRequested = true;
             if (scene.path != OnlineDuelClient.ScenePath)
