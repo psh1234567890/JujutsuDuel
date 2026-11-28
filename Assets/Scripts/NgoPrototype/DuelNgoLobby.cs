@@ -113,7 +113,7 @@ namespace JujutsuDuel.NgoPrototype
             manager.NetworkConfig.EnableSceneManagement = false;
             manager.NetworkConfig.TickRate = 30;
             // Changed when adding authoritative 57-bit adaptation overview replication.
-            manager.NetworkConfig.ProtocolVersion = 43;
+            manager.NetworkConfig.ProtocolVersion = 44;
             manager.NetworkConfig.PlayerPrefab = null;
             manager.ConnectionApprovalCallback += ApproveClient;
             manager.OnClientConnectedCallback += Connected;

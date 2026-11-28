@@ -4339,7 +4339,7 @@ MonoBehaviour:
   castOrigin: {fileID: 5870009331556249705}
   slashPrefab: {fileID: 7183554928920217097, guid: 23b5a4dcbf71a684b936795f933efd96, type: 3}
   energyCost: 15
-  cooldown: 0.6
+  cooldown: 0.9
 --- !u!114 &8874628725806645266
 MonoBehaviour:
   m_ObjectHideFlags: 0

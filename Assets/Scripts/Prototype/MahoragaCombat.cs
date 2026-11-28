@@ -15,6 +15,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private AnimationClip rightSlash, slam, leftSwing, headHit, bodyHit;
         private static readonly int Idle = Animator.StringToHash("Base Layer.04_Idle");
         private static readonly int Walk = Animator.StringToHash("Base Layer.CombatWalk");
+        private static readonly int Appearing = Animator.StringToHash("JujutsuDuel.Mahoraga.Appearing");
         private static readonly int Right = Animator.StringToHash("Base Layer.01_RightSlash");
         private static readonly int WorldSlash = Animator.StringToHash("JujutsuDuel.Mahoraga.WorldSlash");
         private static readonly int VoidBreak = Animator.StringToHash("JujutsuDuel.Mahoraga.VoidBreak");
@@ -48,6 +49,7 @@ namespace JujutsuDuel.Prototype
         private const float AscendSpeed = 28f;
         private const float DescendSpeed = 18f;
         private const float LaunchMotionSeconds = .25f;
+        internal const float AppearanceSeconds = .8f;
         private const float VerticalStrikeRange = 1.8f;
         private const float WorldSlashCooldown = 4f;
         private const int WorldSlashDamage = 100;
@@ -61,7 +63,7 @@ namespace JujutsuDuel.Prototype
         private CombatMotion combatMotion;
         private CityPursuit pursuit;
         private MahoragaAirMotion airMotion;
-        private float firstAttackAt, impactAt, actionEndsAt, blackFlashRecoveryEndsAt;
+        private float firstAttackAt, impactAt, actionEndsAt, blackFlashRecoveryEndsAt, appearsUntil;
         private float nextWorldSlashAt;
         private double nextRegenAt;
         private int currentPose, moveIndex, pendingDamage;
@@ -133,9 +135,9 @@ namespace JujutsuDuel.Prototype
             retarget = findNextTarget;
             if (inherited != null) adaptation = inherited;
             if (wheel != null) wheel.SetSpin(WheelAngle);
-            firstAttackAt = Time.time + 0.4f;
+            appearsUntil = firstAttackAt = Time.time + AppearanceSeconds;
             started = true;
-            SetPose(Idle);
+            SetPose(Appearing);
         }
 
         internal int FilterDamage(AttackContext attack)
@@ -250,6 +252,19 @@ namespace JujutsuDuel.Prototype
                 airVelocity = Vector3.zero;
                 slamWarning.enabled = false;
                 SetPose(Idle);
+                return;
+            }
+            if (now < appearsUntil) return;
+            Vector3 targetCenter = target.TryGetComponent(out CharacterController targetBody) && targetBody.enabled
+                ? targetBody.bounds.center : target.transform.position + Vector3.up;
+            if (DuelDomain.Separates(gameObject.scene, controller.bounds.center, targetCenter))
+            {
+                pendingDamage = 0;
+                pendingInterception = null;
+                actionEndsAt = now;
+                airVelocity = Vector3.zero;
+                slamWarning.enabled = false;
+                SetPose(airPursuit ? Flight : Idle);
                 return;
             }
             TickCombat(now);
@@ -508,7 +523,8 @@ namespace JujutsuDuel.Prototype
             int previousState = AnimatorStateFor(currentPose);
             currentPose = pose;
             poseRevision++;
-            airMotion?.SetMotion(pose == Flight, pose != Flight && pose != Idle && pose != Walk);
+            airMotion?.SetMotion(pose == Flight, pose != Flight && pose != Idle && pose != Walk && pose != Appearing);
+            if (pose == Appearing) airMotion?.Appear();
             bool parry = pose == AkaParry;
             animator.speed = pose == Leap ? LaunchPlaybackSpeed :
                 pose == Right || pose == Slam || pose == Left || pose == VoidBreak || pose == WorldSlash || parry ? AttackSpeed : 1f;
@@ -519,7 +535,7 @@ namespace JujutsuDuel.Prototype
 
         private static int AnimatorStateFor(int pose)
         {
-            if (pose == Flight) return Idle;
+            if (pose == Flight || pose == Appearing) return Idle;
             return pose == AkaParry || pose == VoidBreak || pose == WorldSlash ? Right : pose;
         }
 

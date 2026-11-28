@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
@@ -8,6 +9,7 @@ namespace JujutsuDuel.Prototype
     internal sealed class DomainField : MonoBehaviour
     {
         internal const int MaxVisibleSlashes = 16;
+        internal const float NoShrineYaw = -1f;
         private const int Segments = 64;
         private const int LatitudeBands = 32;
         private const float ShrineClearance = 1.5f;
@@ -28,10 +30,14 @@ namespace JujutsuDuel.Prototype
         private int nextSlash;
         internal Vector3 ShrinePosition { get; private set; }
         internal float ShrineLift { get; private set; }
+        internal bool HasShrine { get; private set; }
+        private Bounds shrineBounds;
+        private float shrineRoofY;
 
         internal static DomainField Create(Scene scene, Vector3 center, float radius, bool closed,
             Material material, GameObject shrinePrefab, bool physical = true, bool preview = false,
-            float shrineYaw = 0f, bool shrineUnderCaster = false, Vector3? shrinePosition = null)
+            float shrineYaw = 0f, bool shrineUnderCaster = false, Vector3? shrinePosition = null,
+            Health caster = null, IEnumerable<Health> fighters = null)
         {
             var root = new GameObject(closed ? "Unlimited Void barrier" : "Malevolent Shrine");
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -44,7 +50,12 @@ namespace JujutsuDuel.Prototype
             {
                 float height = radius * .24f;
                 field.AddRing(Mathf.Sqrt(radius * radius - height * height), height, radius * .004f);
-                if (!preview) field.AddShrine(shrinePrefab, shrineYaw, shrineUnderCaster, shrinePosition);
+                if (!preview)
+                {
+                    field.slashes = new Slash[MaxVisibleSlashes];
+                    if (shrineYaw != NoShrineYaw)
+                        field.AddShrine(shrinePrefab, shrineYaw, shrineUnderCaster, shrinePosition, caster, fighters);
+                }
             }
             field.AddSphere(radius, closed, physical);
             return field;
@@ -129,7 +140,8 @@ namespace JujutsuDuel.Prototype
             renderer.receiveShadows = false;
         }
 
-        private void AddShrine(GameObject shrinePrefab, float yaw, bool underCaster, Vector3? position)
+        private void AddShrine(GameObject shrinePrefab, float yaw, bool underCaster, Vector3? position,
+            Health caster, IEnumerable<Health> fighters)
         {
             var shrine = Instantiate(shrinePrefab, transform, false);
             var renderers = shrine.GetComponentsInChildren<MeshRenderer>();
@@ -140,8 +152,23 @@ namespace JujutsuDuel.Prototype
             var colliders = shrine.GetComponentsInChildren<MeshCollider>();
             float roofHeight = FindRoofHeight(colliders, shrine.transform.position, bounds);
             var facing = Quaternion.Euler(0f, yaw, 0f);
-            ShrinePosition = position ?? PlaceShrine(bounds, roofHeight, facing, underCaster);
+            Vector3 preferred = position ?? PlaceShrine(bounds, roofHeight, facing, underCaster);
+            if (position != null)
+            {
+                ShrinePosition = preferred;
+            }
+            else if (!TryFindShrinePosition(preferred, facing, bounds, underCaster, caster, fighters))
+            {
+                shrine.SetActive(false);
+                Destroy(shrine);
+                return;
+            }
+
             shrine.transform.SetPositionAndRotation(ShrinePosition, facing);
+            HasShrine = true;
+            shrineRoofY = ShrinePosition.y + roofHeight;
+            shrineBounds = renderers[0].bounds;
+            foreach (var renderer in renderers) shrineBounds.Encapsulate(renderer.bounds);
 
             int geometryLayer = LayerMask.NameToLayer(CityArena.GeometryLayer);
             foreach (var collider in colliders)
@@ -154,7 +181,88 @@ namespace JujutsuDuel.Prototype
             var support = roof.GetComponent<BoxCollider>();
             support.center = new Vector3(bounds.center.x, roofHeight - RoofThickness / 2f, bounds.center.z);
             support.size = new Vector3(1.4f, RoofThickness, 1.4f);
-            slashes = new Slash[MaxVisibleSlashes];
+        }
+
+        private bool TryFindShrinePosition(Vector3 preferred, Quaternion facing, Bounds bounds,
+            bool underCaster, Health caster, IEnumerable<Health> fighters)
+        {
+            if (FitsShrine(preferred, facing, bounds, underCaster ? null : caster, fighters))
+            {
+                ShrinePosition = preferred;
+                return true;
+            }
+
+            ShrineLift = 0f;
+            float step = Mathf.Max(bounds.size.x, bounds.size.z) + ShrineClearance;
+            Vector3 right = facing * Vector3.right;
+            Vector3 back = facing * Vector3.back;
+            Vector3[] directions = { right, -right, back, back + right, back - right, -back };
+            for (int ring = 1; ring <= 2; ring++)
+            {
+                foreach (Vector3 direction in directions)
+                {
+                    Vector3 candidate = preferred + direction.normalized * (step * ring);
+                    if (FitsShrine(candidate, facing, bounds, caster, fighters))
+                    {
+                        ShrinePosition = candidate;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool FitsShrine(Vector3 origin, Quaternion facing, Bounds bounds, Health caster,
+            IEnumerable<Health> fighters)
+        {
+            Vector3 center = origin + facing * bounds.center;
+            float reach = new Vector2(bounds.extents.x, bounds.extents.z).magnitude;
+            if (Mathf.Abs(center.x) + reach > CityArena.HalfSize || Mathf.Abs(center.z) + reach > CityArena.HalfSize
+                || IntersectsFighter(caster, origin, facing, bounds)) return false;
+            if (fighters != null)
+                foreach (Health fighter in fighters)
+                    if (IntersectsFighter(fighter, origin, facing, bounds)) return false;
+            return true;
+        }
+
+        private static bool IntersectsFighter(Health fighter, Vector3 origin, Quaternion facing, Bounds bounds)
+        {
+            if (fighter == null || fighter.IsDefeated || !fighter.TryGetComponent(out CharacterController body)
+                || !body.enabled) return false;
+            Bounds capsuleBounds = body.bounds;
+            Vector3 point = Quaternion.Inverse(facing) * (capsuleBounds.center - origin);
+            float radius = Mathf.Max(capsuleBounds.extents.x, capsuleBounds.extents.z) + .08f;
+            float dx = point.x - Mathf.Clamp(point.x, bounds.min.x, bounds.max.x);
+            float dz = point.z - Mathf.Clamp(point.z, bounds.min.z, bounds.max.z);
+            return capsuleBounds.min.y < origin.y + bounds.max.y && capsuleBounds.max.y > origin.y + bounds.min.y
+                && dx * dx + dz * dz < radius * radius;
+        }
+
+        internal bool TryGetShrineExit(Vector3 from, Vector3 towards, out Vector3 waypoint)
+        {
+            waypoint = towards;
+            if (!HasShrine) return false;
+            Bounds footprint = shrineBounds;
+            footprint.Expand(new Vector3(2.4f, 0f, 2.4f));
+            if (from.y < shrineRoofY - .35f || from.y > footprint.max.y + 2f
+                || from.x < footprint.min.x || from.x > footprint.max.x
+                || from.z < footprint.min.z || from.z > footprint.max.z) return false;
+
+            float height = Mathf.Min(CityArena.FlightCeiling, footprint.max.y + .9f);
+            // Clear the roof ornaments before advancing horizontally.
+            if (from.y < height - .25f)
+            {
+                waypoint = new Vector3(from.x, height, from.z);
+                return true;
+            }
+            Vector3 direction = Vector3.ProjectOnPlane(towards - from, Vector3.up).normalized;
+            if (direction.sqrMagnitude < .01f) direction = transform.forward;
+            float x = direction.x > 0f ? footprint.max.x - from.x : footprint.min.x - from.x;
+            float z = direction.z > 0f ? footprint.max.z - from.z : footprint.min.z - from.z;
+            float edge = Mathf.Min(Mathf.Abs(direction.x) > .001f ? x / direction.x : float.PositiveInfinity,
+                Mathf.Abs(direction.z) > .001f ? z / direction.z : float.PositiveInfinity);
+            waypoint = from + direction * (edge + .8f);
+            return true;
         }
 
         private static float FindRoofHeight(MeshCollider[] colliders, Vector3 origin, Bounds bounds)

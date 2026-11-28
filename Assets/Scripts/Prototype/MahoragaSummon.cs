@@ -129,24 +129,38 @@ namespace JujutsuDuel.Prototype
             Vector3 lower = Vector3.up * (radius + 0.03f);
             Vector3 upper = Vector3.up * (body.height * body.transform.lossyScale.y - radius + 0.03f);
             bool airSpawn = stayNearOwner && PlayerMotor.IsAboveSurface(transform.position);
+            var barriers = FindObjectsByType<DuelDomain>();
+            Vector3 ownerCenter = ownerBody != null ? ownerBody.bounds.center : transform.position + Vector3.up;
+            // Prefer the original nearby positions before widening the search.
+            for (int ring = 1; ring <= 3; ring++)
             for (int i = 0; i < 4; i++)
             {
                 Vector3 side = Quaternion.AngleAxis(90f * i, Vector3.up) * transform.right;
-                point = transform.position + side * clearance;
-                if (airSpawn)
+                point = transform.position + side * (clearance * ring);
+                if (!airSpawn)
                 {
-                    if (!Physics.CheckCapsule(point + lower, point + upper, radius,
-                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return true;
-                    continue;
+                    if (!Physics.Raycast(point + Vector3.up, Vector3.down, out var floor,
+                            2f + Mathf.Max(0f, point.y), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                        || floor.normal.y <= .7f) continue;
+                    point = floor.point + Vector3.up * .03f;
                 }
-                if (Physics.Raycast(point + Vector3.up, Vector3.down, out var floor, 2f + Mathf.Max(0f, point.y), Physics.DefaultRaycastLayers,
-                        QueryTriggerInteraction.Ignore) && Vector3.Dot(floor.normal, Vector3.up) > 0.7f
-                    && !Physics.CheckCapsule(floor.point + lower, floor.point + upper, radius,
-                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+
+                Vector3 lowerEnd = point + lower;
+                Vector3 upperEnd = point + upper;
+                if (Physics.CheckCapsule(lowerEnd, upperEnd, radius, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore)) continue;
+                bool blocked = false;
+                foreach (DuelDomain barrier in barriers)
                 {
-                    point = floor.point + Vector3.up * 0.03f;
-                    return true;
+                    if (barrier.gameObject.scene != gameObject.scene || !barrier.HasClosedBarrier
+                        || (!barrier.IsCasting && !barrier.IsActive)) continue;
+                    Vector3 center = (lowerEnd + upperEnd) * .5f;
+                    if (!barrier.CrossesBarrier(lowerEnd, upperEnd, radius)
+                        && barrier.Contains(center) == barrier.Contains(ownerCenter)) continue;
+                    blocked = true;
+                    break;
                 }
+                if (!blocked) return true;
             }
             point = default;
             return false;

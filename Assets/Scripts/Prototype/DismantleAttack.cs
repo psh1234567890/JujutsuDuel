@@ -13,7 +13,7 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private Transform castOrigin;
         [SerializeField] private SpellOrb slashPrefab;
         [SerializeField, Min(1)] private int energyCost = 15;
-        [SerializeField, Min(0f)] private float cooldown = 0.6f;
+        [SerializeField, Min(0f)] private float cooldown = 0.9f;
 
         private readonly List<SpellOrb> shots = new List<SpellOrb>();
         private Health health;

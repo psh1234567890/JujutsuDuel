@@ -236,7 +236,8 @@ namespace JujutsuDuel.Prototype
             CancelCast(paid && !HasClosedBarrier);
             if (!paid) return;
             field = DomainField.Create(gameObject.scene, castCenter, Radius, HasClosedBarrier, lineMaterial, shrinePrefab,
-                shrineYaw: ShrineYaw, shrineUnderCaster: shrineUnderCaster);
+                shrineYaw: ShrineYaw, shrineUnderCaster: shrineUnderCaster, caster: caster, fighters: ShrineOccupants());
+            if (!HasClosedBarrier && !field.HasShrine) ShrineYaw = DomainField.NoShrineYaw;
             if (field.ShrineLift > 0f) RaiseCasterOntoShrine(field.ShrineLift);
             activeDomains.Add(this);
             barrierHealth = BarrierMaximum;
@@ -400,7 +401,36 @@ namespace JujutsuDuel.Prototype
         private bool IsOpposing(DuelDomain other) => other != this && other.IsActive
             && other.gameObject.scene == gameObject.scene && other.caster != caster;
 
-        private bool Contains(Vector3 point) => (point - castCenter).sqrMagnitude < Radius * Radius;
+        internal bool Contains(Vector3 point) => (point - castCenter).sqrMagnitude < Radius * Radius;
+
+        internal bool TryGetShrineExit(Vector3 from, Vector3 towards, out Vector3 waypoint)
+        {
+            waypoint = towards;
+            return !HasClosedBarrier && IsActive && !Contains(towards) &&
+                field.TryGetShrineExit(from, towards, out waypoint);
+        }
+
+        internal static bool Separates(UnityEngine.SceneManagement.Scene scene, Vector3 from, Vector3 target)
+        {
+            foreach (DuelDomain domain in activeDomains)
+                if (domain.IsActive && domain.HasClosedBarrier && domain.gameObject.scene == scene
+                    && domain.Contains(from) != domain.Contains(target)) return true;
+            return false;
+        }
+
+        internal bool CrossesBarrier(Vector3 lower, Vector3 upper, float capsuleRadius)
+        {
+            if (!HasClosedBarrier || (!IsCasting && !IsActive)) return false;
+
+            Vector3 height = upper - lower;
+            float fraction = height.sqrMagnitude > .0001f
+                ? Mathf.Clamp01(Vector3.Dot(castCenter - lower, height) / height.sqrMagnitude) : 0f;
+            float nearest = Vector3.Distance(castCenter, lower + fraction * height) - capsuleRadius;
+            float farthest = Mathf.Max(Vector3.Distance(castCenter, lower),
+                Vector3.Distance(castCenter, upper)) + capsuleRadius;
+            const float clearance = .15f;
+            return nearest < Radius + clearance && farthest > Radius - clearance;
+        }
 
         internal static bool AreasOverlap(Vector3 first, float firstRadius, Vector3 second, float secondRadius)
         {
@@ -458,6 +488,13 @@ namespace JujutsuDuel.Prototype
         {
             if (networkTargets != null) return networkTargets();
             return LocalTargets();
+        }
+
+        private IEnumerable<Health> ShrineOccupants()
+        {
+            foreach (Health actor in Targets()) yield return actor;
+            if (caster.TryGetComponent(out MahoragaSummon summoner) && summoner.Active != null)
+                yield return summoner.Active.Health;
         }
 
         private IEnumerable<Health> LocalTargets()

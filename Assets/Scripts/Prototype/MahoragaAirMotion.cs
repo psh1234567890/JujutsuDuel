@@ -21,6 +21,7 @@ namespace JujutsuDuel.Prototype
         private Vector3 originalHipsPosition, previousPosition, localVelocity;
         private float previousYaw, bank, flightWeight;
         private float landedAt = float.NegativeInfinity;
+        private float appearedAt = float.NegativeInfinity;
         private bool flying, playingAction;
         private bool applied;
 
@@ -47,7 +48,10 @@ namespace JujutsuDuel.Prototype
             flying = inFlight;
             playingAction = action;
             if (inFlight) landedAt = float.NegativeInfinity;
+            if (action || inFlight) appearedAt = float.NegativeInfinity;
         }
+
+        internal void Appear() => appearedAt = Time.time;
 
         internal void Land()
         {
@@ -81,12 +85,14 @@ namespace JujutsuDuel.Prototype
                 ? Mathf.SmoothStep(.32f, 1f, landingTime / LandingCompressionSeconds)
                 : 1f - Mathf.SmoothStep(0f, 1f,
                     Mathf.InverseLerp(LandingCompressionSeconds, LandingSeconds, landingTime));
-            if (flightWeight <= 0f && compression <= 0f) return;
+            float emerging = 1f - Mathf.SmoothStep(0f, 1f, (Time.time - appearedAt) / MahoragaCombat.AppearanceSeconds);
+            if (flightWeight <= 0f && compression <= 0f && emerging <= 0f) return;
 
             originalHipsPosition = Joint(Bone.Hips).localPosition;
             for (int i = 0; i < bones.Length; i++) originalRotations[i] = bones[i].localRotation;
             applied = true;
-            if (compression > 0f) ApplyLanding(compression);
+            if (emerging > 0f) ApplyLanding(emerging);
+            else if (compression > 0f) ApplyLanding(compression);
             else ApplyFlight(flightWeight);
         }
 

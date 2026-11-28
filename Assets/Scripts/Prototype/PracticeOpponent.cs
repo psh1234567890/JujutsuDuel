@@ -28,7 +28,7 @@ namespace JujutsuDuel.Prototype
         private float readyAt;
         private float nextPunchAt;
         private float nextTechniqueAt, counterAt;
-        private bool domainUsed, prepareAka;
+        private bool domainUsed, prepareAka, retreatingFromSummon;
         private Health summonTarget;
 
         public bool IsPassive { get; private set; }
@@ -138,14 +138,47 @@ namespace JujutsuDuel.Prototype
             if (cleaveRange > .1f && Mathf.Abs(heightDifference) < .45f && Time.time >= nextTechniqueAt
                 && !(enemyInfinity != null && enemyInfinity.IsActive && targetHealth.transform == target))
                 stopAt = Mathf.Min(stopAt, cleaveRange - .1f);
-            Vector3 movement = pursuit.Direction(targetPosition, stopAt, motor.WalkSpeed * Time.deltaTime, out bool detouring);
+            retreatingFromSummon = ao != null && targetHealth == summonTarget && Mathf.Abs(heightDifference) < 2.5f
+                && distance < (retreatingFromSummon || held != null ? 4.8f : 3.4f);
+            float step = PlayerMotor.HorizontalSpeed(motor.WalkSpeed, motor.IsAirborne) * Time.deltaTime;
+            bool detouring = false;
+            Vector3 exit = targetPosition;
+            bool leavingShrine = domain != null && domain.TryGetShrineExit(transform.position, targetPosition, out exit);
+            Vector3 movement;
+            if (leavingShrine)
+            {
+                Vector3 route = exit - transform.position;
+                heightDifference = route.y;
+                movement = Vector3.ProjectOnPlane(route, Vector3.up).normalized;
+            }
+            else if (retreatingFromSummon)
+            {
+                movement = RetreatDirection(offset);
+            }
+            else
+            {
+                movement = pursuit.Direction(targetPosition, stopAt, step, out detouring);
+                if (domain != null && detouring && Mathf.Abs(heightDifference) > .65f
+                    && pursuit.TryFlightDetour(targetPosition, out Vector3 waypoint))
+                {
+                    Vector3 route = waypoint - transform.position;
+                    heightDifference = route.y;
+                    movement = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(route, Vector3.up) / Mathf.Max(.01f, step), 1f);
+                }
+            }
+
             Vector3 facingPoint = detouring && movement.sqrMagnitude > .001f
                 ? transform.position + movement * 10f : targetPosition;
             if (domain != null)
             {
-                motor.TickAerial(movement, facingPoint, Time.deltaTime, heightDifference > .65f,
+                bool wantsDash = retreatingFromSummon ? distance < 2.5f : !detouring && distance >= 16f && held == null;
+                if (!leavingShrine && wantsDash && movement.sqrMagnitude > .5f && !punch.IsAttacking
+                    && (cleave == null || !cleave.IsAttacking)
+                    && pursuit.CanPass(transform.position, transform.position + movement * 14.5f))
+                    motor.TryAerialDash(movement);
+                motor.TickAerial(movement, facingPoint, Time.deltaTime, heightDifference > (leavingShrine ? .25f : .65f),
                     heightDifference < -.14f, null);
-                if (TryDuelAction(targetHealth, held, cleaveRange)) return;
+                if (leavingShrine || TryDuelAction(targetHealth, held, cleaveRange)) return;
             }
             else motor.Tick(movement, facingPoint, Time.deltaTime);
 
@@ -156,6 +189,17 @@ namespace JujutsuDuel.Prototype
                 // Reuse normal windup, reach, wall checks and damage. No direct or guaranteed hit.
                 nextPunchAt = Time.time + attackInterval;
             }
+        }
+
+        private Vector3 RetreatDirection(Vector3 offset)
+        {
+            Vector3 away = offset.sqrMagnitude > .001f ? -offset.normalized : -transform.forward;
+            Vector3 origin = transform.position;
+            if (pursuit.CanPass(origin, origin + away * 2.5f)) return away;
+            Vector3 angled = Quaternion.AngleAxis(55f, Vector3.up) * away;
+            if (pursuit.CanPass(origin, origin + angled * 2.5f)) return angled;
+            angled = Quaternion.AngleAxis(-55f, Vector3.up) * away;
+            return pursuit.CanPass(origin, origin + angled * 2.5f) ? angled : Vector3.zero;
         }
 
         private bool TryDuelAction(Health targetHealth, HeldSpell held, float cleaveRange)
@@ -170,7 +214,7 @@ namespace JujutsuDuel.Prototype
             {
                 if (held.ReadyToRelease && visible && range < held.SelectedRange - .5f)
                     held.TryToggle(aim, true);
-                else if (range < attackDistance || range > 24f) held.ConsumeHeld();
+                else if ((range < attackDistance && targetHealth != summonTarget) || range > 24f) held.ConsumeHeld();
                 // Finish the chant and aiming sequence before returning to melee.
                 return held.State == SpellState.Holding;
             }
@@ -185,7 +229,7 @@ namespace JujutsuDuel.Prototype
             }
 
             if (!visible || punch.IsAttacking || Time.time < nextTechniqueAt) return false;
-            bool used = domain.HasClosedBarrier ? TryGojoSpell(aim, range)
+            bool used = domain.HasClosedBarrier ? TryGojoSpell(aim, range, targetHealth == summonTarget)
                 : range <= 22f && summon != null && (targetPosition.y > 3f && PlayerMotor.IsAboveSurface(targetPosition) ||
                     health.CurrentHealth <= health.MaximumHealth * .70f) && summon.TrySummon(targetHealth)
                     || range <= cleaveRange && cleave != null && cleave.TryCleave()
@@ -195,9 +239,9 @@ namespace JujutsuDuel.Prototype
             return true;
         }
 
-        private bool TryGojoSpell(Vector3 aim, float range)
+        private bool TryGojoSpell(Vector3 aim, float range, bool againstMahoraga)
         {
-            if (range < 3f || range > 13f) return false;
+            if (range < (againstMahoraga ? 1.8f : 3f) || range > 13f) return false;
             HeldSpell spell = prepareAka ? aka : ao;
             if (spell == null || !spell.CanPrepare || !spell.TryToggle(aim, true)) return false;
             spell.TryAdjustRange(1);
