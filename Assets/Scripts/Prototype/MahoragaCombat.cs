@@ -39,8 +39,9 @@ namespace JujutsuDuel.Prototype
         private const double RegenDelay = 0.6d;
         private const double RegenInterval = 0.125d;
         private const int RegenPerTick = 8;
-        private const float MoveSpeed = 18f;
-        private const float AirMoveSpeed = MoveSpeed * PlayerMotor.AirMoveMultiplier;
+        private const float MoveSpeed = 16f;
+        private const float LaunchSpeed = 45f;
+        private const float AirPursuitSpeed = 36f;
         private const int SlamDamage = 64;
         private const int SwingDamage = 32;
         private const float AirAcceleration = 105f;
@@ -328,8 +329,10 @@ namespace JujutsuDuel.Prototype
             float stopDistance = detouring ? 0f : (closeSwing ? 1.55f : 1.85f) * BodyScale;
             float remaining = course.magnitude;
             Vector3 heading = remaining > .05f ? course / remaining : detouring ? Vector3.zero : transform.forward;
+            bool launching = now - airStartedAt < LaunchMotionSeconds;
+            float speedLimit = launching ? LaunchSpeed : AirPursuitSpeed;
             Vector3 desired = Vector3.ClampMagnitude((heading * (remaining - stopDistance) + Vector3.up * climb) * 7f,
-                AirMoveSpeed);
+                speedLimit);
             float verticalLimit = desired.y >= 0f ? AscendSpeed : DescendSpeed;
             if (Mathf.Abs(desired.y) > verticalLimit) desired *= verticalLimit / Mathf.Abs(desired.y);
             airVelocity = Vector3.MoveTowards(airVelocity, desired, AirAcceleration * PlayerMotor.AirMoveMultiplier * dt);
@@ -347,7 +350,7 @@ namespace JujutsuDuel.Prototype
             }
             if (now < actionEndsAt) return;
             if (!airPursuit) SetPose(Idle);
-            else if (now - airStartedAt < LaunchMotionSeconds) SetPose(Leap);
+            else if (launching) SetPose(Leap);
             else if (!TryStrikeInReach(distance, height, now)) SetPose(Flight);
         }
 
