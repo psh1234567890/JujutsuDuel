@@ -25,6 +25,7 @@ namespace JujutsuDuel.Prototype
         private static long nextAttackId;
 
         public long AttackId { get; }
+        internal long ExposureId { get; }
         public Transform Attacker { get; }
         public AttackKind Kind { get; }
         public int RequestedDamage { get; }
@@ -32,9 +33,10 @@ namespace JujutsuDuel.Prototype
         internal bool IsDomainSureHit { get; }
 
         private AttackContext(long attackId, Transform attacker, AttackKind kind,
-            int requestedDamage, Vector3 direction, bool isDomainSureHit = false)
+            int requestedDamage, Vector3 direction, bool isDomainSureHit = false, long exposureId = 0)
         {
             AttackId = attackId;
+            ExposureId = exposureId == 0 ? attackId : exposureId;
             Attacker = attacker;
             Kind = kind;
             RequestedDamage = requestedDamage;
@@ -56,15 +58,19 @@ namespace JujutsuDuel.Prototype
                 targetHasCursedEnergy ? AttackKind.Cleave : AttackKind.Dismantle, damage, direction, isDomainSureHit: true);
         }
 
+        internal AttackContext DamageTick(int damage) =>
+            new AttackContext(Interlocked.Increment(ref nextAttackId), Attacker, Kind, damage, Direction,
+                IsDomainSureHit, ExposureId);
+
         internal AttackContext WithDirection(Vector3 direction)
         {
-            return new AttackContext(AttackId, Attacker, Kind, RequestedDamage, direction, IsDomainSureHit);
+            return new AttackContext(AttackId, Attacker, Kind, RequestedDamage, direction, IsDomainSureHit, ExposureId);
         }
 
         internal AttackContext WithImpact(AttackKind kind, int requestedDamage)
         {
             // A timed enhancement is the same hit, never a second damage event.
-            return new AttackContext(AttackId, Attacker, kind, requestedDamage, Direction, IsDomainSureHit);
+            return new AttackContext(AttackId, Attacker, kind, requestedDamage, Direction, IsDomainSureHit, ExposureId);
         }
     }
 }

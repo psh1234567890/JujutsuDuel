@@ -139,7 +139,7 @@ namespace JujutsuDuel.Prototype
             {
                 // GojoSpellHands (order 180) restored full launch size before we read it.
                 unpulsedScale = visual.localScale;
-                visualRadius = Mathf.Max(unpulsedScale.x, unpulsedScale.y, unpulsedScale.z) * 0.5f;
+                visualRadius = Mathf.Max(unpulsedScale.x, unpulsedScale.y, unpulsedScale.z) * .5f * orb.ReleasedVisualScale;
                 ownsScale = true;
                 launched = true;
                 launchedAt = Time.time;
@@ -159,7 +159,7 @@ namespace JujutsuDuel.Prototype
 
             float elapsed = Time.time - launchedAt;
             float pulse = 1f + Mathf.Sin(elapsed * (flying ? 32f : 18f)) * pulseAmount;
-            visual.localScale = unpulsedScale * pulse;
+            visual.localScale = unpulsedScale * pulse * orb.ReleasedVisualScale;
             bool showRing = flying && elapsed < launchRingSeconds;
             launchRing.enabled = showRing;
             if (showRing)

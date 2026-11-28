@@ -20,6 +20,7 @@ namespace JujutsuDuel.NgoPrototype
         private readonly LineRenderer launchRing;
         private readonly LineRenderer pullBoundary;
         private readonly float pullRadius;
+        private readonly float releasedScale;
         private byte previousPhase;
         private float phaseStartedAt;
 
@@ -55,6 +56,7 @@ namespace JujutsuDuel.NgoPrototype
 
             visual = cloned.transform;
             baseScale = visual.localScale;
+            releasedScale = originalPrefab != null ? originalPrefab.ReleasedVisualScale : 1f;
 
             Renderer renderer = cloned.GetComponentInChildren<Renderer>(true);
             Material material = renderer != null ? renderer.sharedMaterial : null;
@@ -187,7 +189,7 @@ namespace JujutsuDuel.NgoPrototype
             }
 
             float pulse = 1f + Mathf.Sin(elapsed * (flying ? 32f : 18f)) * 0.035f;
-            visual.localScale = baseScale * pulse * (attached ? heldScale : 1f);
+            visual.localScale = baseScale * pulse * (phase == (byte)SpellState.Holding ? heldScale : releasedScale);
 
             if (pullBoundary == null) return;
             bool field = phase == (byte)SpellState.Persistent;

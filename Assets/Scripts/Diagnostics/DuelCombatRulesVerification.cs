@@ -23,7 +23,7 @@ namespace JujutsuDuel.Diagnostics
             var root = new GameObject(nameof(DuelCombatRulesVerification));
             DontDestroyOnLoad(root);
             var smoke = root.AddComponent<DuelCombatRulesVerification>();
-            smoke.deadline = Time.realtimeSinceStartup + 82f;
+            smoke.deadline = Time.realtimeSinceStartup + 100f;
             smoke.StartCoroutine(smoke.Run());
         }
 
@@ -223,6 +223,7 @@ namespace JujutsuDuel.Diagnostics
             yield return CheckShrinePlacementAndPursuit();
             yield return CheckSummonAtBarrier();
             yield return CheckGojoCountersSummon();
+            yield return CheckAoAndAkaFlights();
             Finish();
         }
 
@@ -357,6 +358,92 @@ namespace JujutsuDuel.Diagnostics
             }
             Check("Gojo makes room against a nearby Mahoraga", furthest - spawn.x > 3.3f);
             Check("Gojo follows the retreat with a technique", preparedSpell);
+        }
+
+        private IEnumerator CheckAoAndAkaFlights()
+        {
+            yield return SceneManager.LoadSceneAsync(LocalDuelMenu.GojoScene);
+            var nav = FindAnyObjectByType<LocalDuelNavigation>();
+            DisableInputs(nav);
+            yield return new WaitUntil(() => !LocalDuelNavigation.BlocksInput(nav.player));
+            Health gojo = nav.player;
+            Place(gojo, Vector3.zero);
+            Place(nav.opponent, Vector3.back * 12f);
+            var near = MakeFlightTarget(new Vector3(4f, 0f, 0f));
+            var far = MakeFlightTarget(new Vector3(8f, 0f, 0f));
+            var origin = Vector3.up * 1.4f;
+            var prefabField = typeof(HeldSpell).GetField("orbPrefab", BindingFlags.Instance | BindingFlags.NonPublic);
+            SpellOrb bluePrefab = null, redPrefab = null;
+            foreach (HeldSpell spell in gojo.GetComponents<HeldSpell>())
+            {
+                var prefab = (SpellOrb)prefabField.GetValue(spell);
+                if (prefab.Kind == AttackKind.Ao) bluePrefab = prefab;
+                if (prefab.Kind == AttackKind.Aka) redPrefab = prefab;
+            }
+
+            var red = Instantiate(redPrefab, origin, Quaternion.identity);
+            red.Initialize(gojo.transform);
+            red.Launch(Vector3.right, true, 16f);
+            yield return new WaitForSeconds(.4f);
+            Check("Aka pierces two fighters and hits each once", near.CurrentHealth == 420 && far.CurrentHealth == 420
+                && red == null);
+
+            var blue = Instantiate(bluePrefab, origin, Quaternion.identity);
+            blue.Initialize(gojo.transform);
+            var visual = blue.transform.Find("Visual");
+            float heldScale = visual.localScale.x;
+            blue.Launch(Vector3.right, true, 16f);
+            yield return new WaitUntil(() => blue == null || blue.IsPersistent);
+            Check("Ao pierces both fighters and starts a field at the selected endpoint", blue != null
+                && Mathf.Abs(blue.transform.position.x - 16f) < .1f && near.CurrentHealth == 380 && far.CurrentHealth == 380);
+            if (blue == null) yield break;
+            yield return null;
+            Check("Ao visuals grow only after release", visual.localScale.x > heldScale * 2.3f);
+            Check("Ao field uses the expanded radius and pull rate", blue.ConfiguredPullRadius == 30f
+                && blue.ConfiguredPullSpeed == 9f);
+
+            Place(near, Vector3.right * 16f + Vector3.forward * 20f);
+            Place(far, Vector3.right * 16f);
+            int pulses = 0;
+            long exposure = 0;
+            bool sameExposure = true;
+            far.Damaged += result =>
+            {
+                if (result.Attack.Kind != AttackKind.Ao || result.ActualDamage != 6) return;
+                if (pulses == 0) exposure = result.Attack.ExposureId;
+                else sameExposure &= exposure == result.Attack.ExposureId;
+                pulses++;
+            };
+            yield return new WaitForSeconds(.67f);
+            Check("Expanded Ao pulls a fighter beyond its old radius", near.transform.position.z < 16f);
+            Check("Only the Ao core applies repeated contact damage", pulses >= 2 && sameExposure
+                && far.CurrentHealth == 380 - 6 * pulses && near.CurrentHealth == 380);
+
+            Place(near, Vector3.back * 16f);
+            Place(far, Vector3.back * 18f);
+            Place(gojo, new Vector3(0f, 0f, 6f));
+            red = Instantiate(redPrefab, gojo.transform.position + origin, Quaternion.identity);
+            red.Initialize(gojo.transform);
+            bool fused = false;
+            red.RemoteFusionCreated += _ => fused = true;
+            red.Launch(Vector3.right, true, 50f);
+            float until = Time.time + .85f;
+            yield return new WaitUntil(() => fused || red == null || Time.time > until);
+            Check("Ao bends an off-axis Aka into a remote fusion", fused && !blue.IsAvailable);
+        }
+
+        private static Health MakeFlightTarget(Vector3 position)
+        {
+            var target = new GameObject("Spell flight test target");
+            target.transform.position = position;
+            var body = target.AddComponent<CharacterController>();
+            body.radius = .45f;
+            body.height = 2f;
+            body.center = Vector3.up;
+            var health = target.AddComponent<Health>();
+            health.SetDuelMaximum(500);
+            Physics.SyncTransforms();
+            return health;
         }
 
         private IEnumerator CheckSpellInterceptions(MahoragaCombat mahoraga, Health gojo)

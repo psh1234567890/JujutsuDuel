@@ -27,6 +27,12 @@ namespace JujutsuDuel.Prototype
         [SerializeField] private LineRenderer fusionRange;
         [SerializeField] private RemoteMurasaki remoteFusionPrefab;
 
+        private const float AoCoreRadius = .9f;
+        private const int AoContactDamage = 6;
+        private const float AoContactInterval = .25f;
+        private const float AkaMaximumTurnSpeed = 9f;
+        private static readonly HashSet<SpellOrb> activeFields = new HashSet<SpellOrb>();
+
         private readonly HashSet<Health> pulledTargets = new HashSet<Health>();
         private readonly HashSet<Health> piercedTargets = new HashSet<Health>();
         private Transform owner;
@@ -35,6 +41,7 @@ namespace JujutsuDuel.Prototype
         private float distanceRemaining;
         private bool finished;
         private float persistentUntil;
+        private float nextContactAt;
         private AttackContext attack;
         private bool consumed;
         private int launchedFrame;
@@ -49,6 +56,11 @@ namespace JujutsuDuel.Prototype
         public Transform Owner => owner;
         internal RemoteMurasaki RemoteFusionSource => remoteFusionPrefab;
         internal AttackKind Kind => attackKind;
+        internal float ReleasedVisualScale => attackKind == AttackKind.Ao ? 2.5f : 1f;
+        private float FlightRadius => radius * ReleasedVisualScale;
+        private bool PiercesFighters => attackKind == AttackKind.Ao || attackKind == AttackKind.Aka;
+        private bool HasLiveField => IsPersistent && IsAvailable && Time.time < persistentUntil
+            && owner != null && owner.gameObject.activeInHierarchy;
         internal event System.Action<Vector3> RemoteFusionCreated;
         internal float MaximumDistance => cityBreach != null
             ? Mathf.Max(maximumDistance, CityBreach.PurpleRange) : maximumDistance;
@@ -133,10 +145,9 @@ namespace JujutsuDuel.Prototype
             Vector3 handOffset = transform.position - bodyOrigin;
 
             float blockedHandDistance = 0f;
-            bool geometryOnly = attackKind == AttackKind.Murasaki;
-            if (TryOverlap(bodyOrigin, out Collider bodyBlocker, geometryOnly)
+            if (TryOverlap(bodyOrigin, out Collider bodyBlocker, checkingHand: true)
                 || TrySweep(bodyOrigin, handOffset.normalized, handOffset.magnitude,
-                    out bodyBlocker, out blockedHandDistance, geometryOnly))
+                    out bodyBlocker, out blockedHandDistance, checkingHand: true))
             {
                 // A blocked launch is not a valid field placement beyond the blocker.
                 Impact(bodyBlocker, false, bodyOrigin + handOffset.normalized * blockedHandDistance);
@@ -149,12 +160,13 @@ namespace JujutsuDuel.Prototype
         private void Update()
         {
             if (PracticeSessionControls.IsSimulationPaused(this)) return;
-            // The flight and its one impact are finished, but an Ao field still has a lifetime.
+            // A stopped Ao remains active as a field until its own expiry.
             if (IsPersistent)
             {
                 if (Time.time >= persistentUntil)
                 {
                     IsPersistent = false;
+                    activeFields.Remove(this);
                     Destroy(gameObject);
                 }
 
@@ -171,30 +183,25 @@ namespace JujutsuDuel.Prototype
                 return;
             }
 
+            if (attackKind == AttackKind.Aka) TurnTowardField(Time.deltaTime);
             float distance = Mathf.Min(speed * Time.deltaTime, distanceRemaining);
-
-            bool blocked = TrySweep(transform.position, direction, distance,
-                out Collider hit, out float hitDistance);
-            if (TryFindFusion(transform.position, direction, distance, out SpellOrb field,
-                out float fusionDistance)
-                && (!blocked || fusionDistance < hitDistance - 0.0001f
-                    || (Mathf.Abs(fusionDistance - hitDistance) <= 0.0001f
-                        && hit.GetComponentInParent<Health>() != null))
-                && TryFuse(field))
+            while (distance > 0f)
             {
-                return;
-            }
+                bool blocked = TrySweep(transform.position, direction, distance,
+                    out Collider hit, out float hitDistance);
+                if (TryFindFusion(transform.position, direction, distance, out SpellOrb field, out float fusionDistance)
+                    && (!blocked || fusionDistance < hitDistance - .0001f
+                        || (Mathf.Abs(fusionDistance - hitDistance) <= .0001f
+                            && hit.GetComponentInParent<Health>() != null))
+                    && TryFuse(field)) return;
+                if (!blocked) break;
 
-            while (blocked)
-            {
-                // Stop the sphere's center at contact, not at the beginning of this frame.
                 transform.position += direction * hitDistance;
                 Impact(hit, travelAfterContact: Mathf.Max(0f, distanceRemaining - hitDistance));
                 if (finished || !IsAvailable) return;
                 distanceRemaining -= hitDistance;
                 distance -= hitDistance;
                 if (ResolveOverlap()) return;
-                blocked = TrySweep(transform.position, direction, distance, out hit, out hitDistance);
             }
 
             transform.position += direction * distance;
@@ -215,14 +222,33 @@ namespace JujutsuDuel.Prototype
             }
         }
 
+        private void TurnTowardField(float deltaTime)
+        {
+            Vector3 origin = transform.position;
+            Vector3 pull = Vector3.zero;
+            float strongest = 0f;
+            foreach (SpellOrb field in activeFields)
+            {
+                if (!field.HasLiveField || field.gameObject.scene != gameObject.scene || field.pullRadius <= 0f) continue;
+                Vector3 toField = field.transform.position - origin;
+                float distance = toField.magnitude;
+                if (distance <= .001f || distance >= field.pullRadius || !CanSeeField(origin, field)) continue;
+                float strength = 1f - distance / field.pullRadius;
+                pull += toField / distance * strength;
+                strongest = Mathf.Max(strongest, strength);
+            }
+
+            if (pull.sqrMagnitude < .0001f) return;
+            direction = Vector3.RotateTowards(direction, pull.normalized, AkaMaximumTurnSpeed * strongest * deltaTime, 0f);
+            transform.rotation = Quaternion.LookRotation(direction);
+            attack = attack.WithDirection(direction);
+        }
+
         private void FixedUpdate()
         {
-            if (PracticeSessionControls.IsSimulationPaused(this)) return;
-            if (!IsPersistent || Time.time >= persistentUntil || pullRadius <= 0f || pullSpeed <= 0f
-                || owner == null || !owner.gameObject.activeInHierarchy)
-            {
-                return;
-            }
+            if (!HasLiveField || PracticeSessionControls.IsSimulationPaused(this)) return;
+            ApplyFieldContactDamage();
+            if (pullRadius <= 0f || pullSpeed <= 0f) return;
 
             pulledTargets.Clear();
             float step = pullSpeed * Mathf.Min(Time.fixedDeltaTime, persistentUntil - Time.time);
@@ -266,6 +292,33 @@ namespace JujutsuDuel.Prototype
                     CombatMotion.Move(target, displacement);
                 }
             }
+        }
+
+        private void ApplyFieldContactDamage()
+        {
+            if (Time.time < nextContactAt) return;
+            nextContactAt += AoContactInterval;
+            AttackContext pulse = attack.DamageTick(AoContactDamage);
+            pulledTargets.Clear();
+            foreach (Collider collider in Physics.OverlapSphere(transform.position, AoCoreRadius,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                var target = collider.GetComponentInParent<Health>();
+                if (target == null || BelongsToOwner(collider) || !IsFighter(target) || !pulledTargets.Add(target)) continue;
+                var center = target.GetComponent<CharacterController>().bounds.center;
+                if (HasPullSight(target, center)) target.ApplyDamage(pulse.WithDirection((center - transform.position).normalized));
+            }
+        }
+
+        private bool CanSeeField(Vector3 from, SpellOrb field)
+        {
+            Vector3 offset = field.transform.position - from;
+            foreach (RaycastHit hit in Physics.RaycastAll(from, offset.normalized, offset.magnitude,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (!hit.transform.IsChildOf(owner) && hit.collider.GetComponentInParent<Health>() == null) return false;
+            }
+            return true;
         }
 
         private bool HasPullSight(Health target, Vector3 targetCenter)
@@ -327,13 +380,11 @@ namespace JujutsuDuel.Prototype
                 return false;
             }
 
-            foreach (var candidate in FindObjectsByType<SpellOrb>())
+            foreach (SpellOrb candidate in activeFields)
             {
                 // Require an established field at launch; simultaneous dual shots stay independent.
-                if (candidate == this || !candidate.IsAvailable || candidate.owner != owner
-                    || candidate.attackKind != AttackKind.Ao || !candidate.IsPersistent
-                    || candidate.persistentFrame >= launchedFrame
-                    || Time.time >= candidate.persistentUntil || candidate.fusionContactRadius <= 0f)
+                if (!candidate.HasLiveField || candidate.owner != owner
+                    || candidate.persistentFrame >= launchedFrame || candidate.fusionContactRadius <= 0f)
                 {
                     continue;
                 }
@@ -363,20 +414,7 @@ namespace JujutsuDuel.Prototype
                     continue;
                 }
 
-                Vector3 contact = origin + castDirection * distance;
-                Vector3 toCenter = candidate.transform.position - contact;
-                bool occluded = false;
-                foreach (var wall in Physics.RaycastAll(contact, toCenter.normalized, toCenter.magnitude,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                {
-                    if (!BelongsToOwner(wall.collider) && wall.collider.GetComponentInParent<Health>() == null)
-                    {
-                        occluded = true;
-                        break;
-                    }
-                }
-
-                if (!occluded)
+                if (CanSeeField(origin + castDirection * distance, candidate))
                 {
                     field = candidate;
                     contactDistance = distance;
@@ -417,15 +455,24 @@ namespace JujutsuDuel.Prototype
             Destroy(gameObject);
         }
 
-        private bool TryOverlap(Vector3 position, out Collider result, bool geometryOnly = false)
+        private void OnDisable() => activeFields.Remove(this);
+
+        private static bool IsFighter(Health target) =>
+            target.TryGetComponent(out CharacterController body) && body.enabled;
+
+        private bool SkipTarget(Health target, bool checkingHand) => target != null
+            && (piercedTargets.Contains(target) || (checkingHand
+                && (attackKind == AttackKind.Murasaki || PiercesFighters && IsFighter(target))));
+
+        private bool TryOverlap(Vector3 position, out Collider result, bool checkingHand = false)
         {
             result = null;
 
-            foreach (Collider candidate in Physics.OverlapSphere(position, radius,
+            foreach (Collider candidate in Physics.OverlapSphere(position, checkingHand ? radius : FlightRadius,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 var target = candidate.GetComponentInParent<Health>();
-                if (BelongsToOwner(candidate) || (target != null && (geometryOnly || piercedTargets.Contains(target))))
+                if (BelongsToOwner(candidate) || SkipTarget(target, checkingHand))
                 {
                     continue;
                 }
@@ -444,7 +491,7 @@ namespace JujutsuDuel.Prototype
         }
 
         private bool TrySweep(Vector3 origin, Vector3 castDirection, float distance,
-            out Collider result, out float hitDistance, bool geometryOnly = false)
+            out Collider result, out float hitDistance, bool checkingHand = false)
         {
             result = null;
             hitDistance = 0f;
@@ -456,11 +503,11 @@ namespace JujutsuDuel.Prototype
 
             float closest = float.PositiveInfinity;
 
-            foreach (RaycastHit hit in Physics.SphereCastAll(origin, radius, castDirection, distance,
+            foreach (RaycastHit hit in Physics.SphereCastAll(origin, checkingHand ? radius : FlightRadius, castDirection, distance,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 var target = hit.collider.GetComponentInParent<Health>();
-                if (!BelongsToOwner(hit.collider) && !(target != null && (geometryOnly || piercedTargets.Contains(target)))
+                if (!BelongsToOwner(hit.collider) && !SkipTarget(target, checkingHand)
                     && (hit.distance < closest || (hit.distance == closest && target == null)))
                 {
                     closest = hit.distance;
@@ -477,6 +524,8 @@ namespace JujutsuDuel.Prototype
             IsPersistent = true;
             persistentFrame = Time.frameCount;
             persistentUntil = Time.time + persistenceDuration;
+            nextContactAt = Time.time + AoContactInterval;
+            activeFields.Add(this);
             if (fusionRange == null || fusionContactRadius <= 0f) return;
 
             fusionRange.enabled = true;
@@ -503,11 +552,12 @@ namespace JujutsuDuel.Prototype
                     travelAfterContact >= 0f ? travelAfterContact : distanceRemaining))
                 return;
 
-            finished = true;
-            if (allowPersistence && persistenceDuration > 0f)
-                BeginPersistence();
-
             var target = collider.GetComponentInParent<Health>();
+            bool pierced = allowPersistence && PiercesFighters && target != null && IsFighter(target);
+            finished = !pierced;
+            if (pierced) piercedTargets.Add(target);
+            if (finished && allowPersistence && persistenceDuration > 0f)
+                BeginPersistence();
             DamageResult appliedDamage = default;
             Vector3 impactPoint = transform.position;
             Vector3 appliedPushDirection = Vector3.zero;
@@ -538,13 +588,13 @@ namespace JujutsuDuel.Prototype
                 }
             }
 
-            bool pierced = allowPersistence && attackKind == AttackKind.Murasaki && appliedDamage.Applied;
-            if (pierced)
+            if (allowPersistence && attackKind == AttackKind.Murasaki && appliedDamage.Applied)
             {
                 piercedTargets.Add(target);
+                pierced = true;
                 finished = false;
             }
-            else if (!IsPersistent)
+            if (finished && !IsPersistent)
             {
                 Destroy(gameObject);
             }

@@ -191,15 +191,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JujutsuDuel.Prototype.AoOrb
   damage: 40
   attackKind: 3
-  speed: 30
+  speed: 45
   maximumDistance: 60
   radius: 0.24
   persistenceDuration: 8
-  pullRadius: 15
-  pullSpeed: 3
+  pullRadius: 30
+  pullSpeed: 9
   knockbackDistance: 0
   knockbackDuration: 0
-  fusionContactRadius: 0.6
+  fusionContactRadius: 0.9
   fusionRange: {fileID: 2220688882065794563}
   remoteFusionPrefab: {fileID: 0}
 --- !u!114 &7488021733657135748

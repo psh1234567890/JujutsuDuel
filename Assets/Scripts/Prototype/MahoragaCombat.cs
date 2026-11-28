@@ -33,7 +33,7 @@ namespace JujutsuDuel.Prototype
         private const float SlamContactSeconds = 35f / 30f;
         // Use the source clips' original impact times after trimming their recovery tails.
         private const float SlashContactSeconds = 40f / 30f * 0.56f;
-        private const float ParryContactSeconds = 0.15f;
+        private const float ParryContactSeconds = 0.10f;
         private const float ParryClipOffset = SlashContactSeconds - ParryContactSeconds;
         private const float InterceptionReach = 2.35f;
         private const float SwingContactSeconds = 106f / 30f * 0.47f;
@@ -153,7 +153,7 @@ namespace JujutsuDuel.Prototype
                 _ => null
             };
             if (!phenomenon.HasValue) return attack.RequestedDamage;
-            int stage = phenomenon == Phenomenon.Blue ? adaptation.ObserveBlue(attack.AttackId, AdaptationPaused)
+            int stage = phenomenon == Phenomenon.Blue ? adaptation.ObserveBlue(attack.ExposureId, AdaptationPaused)
                 : adaptation.Observe(phenomenon.Value, AdaptationPaused);
             int percent = phenomenon is Phenomenon.Blue or Phenomenon.Red
                 ? MahoragaAdaptation.OrbEffectPercent(stage)
@@ -164,7 +164,7 @@ namespace JujutsuDuel.Prototype
         internal float AttractionScale(AttackContext attack)
         {
             if (!started || attack.Kind != AttackKind.Ao) return 1f;
-            int stage = adaptation.ObserveBlue(attack.AttackId, AdaptationPaused);
+            int stage = adaptation.ObserveBlue(attack.ExposureId, AdaptationPaused);
             return MahoragaAdaptation.OrbEffectPercent(stage) / 100f;
         }
 

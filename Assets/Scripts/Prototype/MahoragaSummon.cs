@@ -60,7 +60,7 @@ namespace JujutsuDuel.Prototype
         internal void ObserveBorrowedAttack(AttackContext attack)
         {
             if (!CanObserve || attack.Attacker == null || attack.Attacker.root == transform.root) return;
-            if (attack.Kind == AttackKind.Ao) borrowed.ObserveBlue(attack.AttackId);
+            if (attack.Kind == AttackKind.Ao) borrowed.ObserveBlue(attack.ExposureId);
             else if (attack.Kind == AttackKind.Aka) borrowed.Observe(Phenomenon.Red);
         }
 
