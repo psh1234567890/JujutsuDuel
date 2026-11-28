@@ -29,6 +29,7 @@ namespace JujutsuDuel.Prototype
         private Slash[] slashes;
         private int nextSlash;
         internal Vector3 ShrinePosition { get; private set; }
+        internal float ShrineYaw { get; private set; } = NoShrineYaw;
         internal float ShrineLift { get; private set; }
         internal bool HasShrine { get; private set; }
         private Bounds shrineBounds;
@@ -157,7 +158,7 @@ namespace JujutsuDuel.Prototype
             {
                 ShrinePosition = preferred;
             }
-            else if (!TryFindShrinePosition(preferred, facing, bounds, underCaster, caster, fighters))
+            else if (!TryFindShrinePosition(preferred, ref facing, bounds, underCaster, caster, fighters))
             {
                 shrine.SetActive(false);
                 Destroy(shrine);
@@ -166,6 +167,7 @@ namespace JujutsuDuel.Prototype
 
             shrine.transform.SetPositionAndRotation(ShrinePosition, facing);
             HasShrine = true;
+            ShrineYaw = facing.eulerAngles.y;
             shrineRoofY = ShrinePosition.y + roofHeight;
             shrineBounds = renderers[0].bounds;
             foreach (var renderer in renderers) shrineBounds.Encapsulate(renderer.bounds);
@@ -183,33 +185,50 @@ namespace JujutsuDuel.Prototype
             support.size = new Vector3(1.4f, RoofThickness, 1.4f);
         }
 
-        private bool TryFindShrinePosition(Vector3 preferred, Quaternion facing, Bounds bounds,
+        private bool TryFindShrinePosition(Vector3 preferred, ref Quaternion facing, Bounds bounds,
             bool underCaster, Health caster, IEnumerable<Health> fighters)
         {
-            if (FitsShrine(preferred, facing, bounds, underCaster ? null : caster, fighters))
+            Vector3 right = facing * Vector3.right;
+            Vector3 back = facing * Vector3.back;
+            Vector3 centerOffset = Vector3.ProjectOnPlane(bounds.center, Vector3.up);
+            Vector3 preferredCenter = preferred + facing * centerOffset;
+            Vector3 casterPosition = caster != null ? caster.transform.position : transform.position;
+            Quaternion look = ShrineFacing(preferredCenter, casterPosition, back);
+            Vector3 origin = preferredCenter - look * centerOffset;
+            if (FitsShrine(origin, look, bounds, underCaster ? null : caster, fighters))
             {
-                ShrinePosition = preferred;
+                facing = look;
+                ShrinePosition = origin;
                 return true;
             }
 
             ShrineLift = 0f;
             float step = Mathf.Max(bounds.size.x, bounds.size.z) + ShrineClearance;
-            Vector3 right = facing * Vector3.right;
-            Vector3 back = facing * Vector3.back;
             Vector3[] directions = { right, -right, back, back + right, back - right, -back };
             for (int ring = 1; ring <= 2; ring++)
             {
                 foreach (Vector3 direction in directions)
                 {
-                    Vector3 candidate = preferred + direction.normalized * (step * ring);
-                    if (FitsShrine(candidate, facing, bounds, caster, fighters))
+                    Vector3 center = preferredCenter + direction.normalized * (step * ring);
+                    look = ShrineFacing(center, casterPosition, back);
+                    origin = center - look * centerOffset;
+                    if (FitsShrine(origin, look, bounds, caster, fighters))
                     {
-                        ShrinePosition = candidate;
+                        facing = look;
+                        ShrinePosition = origin;
                         return true;
                     }
                 }
             }
             return false;
+        }
+
+        private static Quaternion ShrineFacing(Vector3 center, Vector3 caster, Vector3 roofFacing)
+        {
+            Vector3 towardCaster = Vector3.ProjectOnPlane(caster - center, Vector3.up);
+            // The prefab's entrance points along local -Z after its import rotation.
+            // Directly under the caster, use their cast heading for the entrance.
+            return Quaternion.LookRotation(towardCaster.sqrMagnitude > .0001f ? -towardCaster : roofFacing);
         }
 
         private static bool FitsShrine(Vector3 origin, Quaternion facing, Bounds bounds, Health caster,

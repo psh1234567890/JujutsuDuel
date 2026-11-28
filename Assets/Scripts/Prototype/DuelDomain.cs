@@ -237,7 +237,7 @@ namespace JujutsuDuel.Prototype
             if (!paid) return;
             field = DomainField.Create(gameObject.scene, castCenter, Radius, HasClosedBarrier, lineMaterial, shrinePrefab,
                 shrineYaw: ShrineYaw, shrineUnderCaster: shrineUnderCaster, caster: caster, fighters: ShrineOccupants());
-            if (!HasClosedBarrier && !field.HasShrine) ShrineYaw = DomainField.NoShrineYaw;
+            if (!HasClosedBarrier) ShrineYaw = field.ShrineYaw;
             if (field.ShrineLift > 0f) RaiseCasterOntoShrine(field.ShrineLift);
             activeDomains.Add(this);
             barrierHealth = BarrierMaximum;

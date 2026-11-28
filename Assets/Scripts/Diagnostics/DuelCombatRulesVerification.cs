@@ -241,6 +241,10 @@ namespace JujutsuDuel.Diagnostics
             yield return new WaitForSeconds(shrine.CastSeconds + .12f);
             Check("Shrine offsets its physical model away from nearby Gojo", shrine.IsActive
                 && shrine.ShrineYaw >= 0f && Mathf.Abs(shrine.ShrinePosition.x - sukuna.transform.position.x) > 2f);
+            Vector3 towardSukuna = Vector3.ProjectOnPlane(sukuna.transform.position - shrine.ShrinePosition,
+                Vector3.up).normalized;
+            Vector3 entrance = Quaternion.Euler(0f, shrine.ShrineYaw, 0f) * Vector3.back;
+            Check("Offset Shrine entrance faces Sukuna", Vector3.Dot(entrance, towardSukuna) > .99f);
             var gojoMotor = gojo.GetComponent<PlayerMotor>();
             Vector3 from = gojo.transform.position;
             gojoMotor.TickAerial(Vector3.forward, from + Vector3.forward, .08f, false, false, null);
@@ -261,6 +265,8 @@ namespace JujutsuDuel.Diagnostics
             Vector3 start = sukuna.transform.position;
             Check("Sukuna stands on the unoccupied Shrine roof", shrine.IsActive && start.y > 4f
                 && !PlayerMotor.IsAboveSurface(start));
+            Vector3 roofEntrance = Quaternion.Euler(0f, shrine.ShrineYaw, 0f) * Vector3.back;
+            Check("Shrine directly below Sukuna follows his cast heading", Vector3.Dot(roofEntrance, Vector3.forward) > .99f);
             var ai = sukuna.GetComponent<PracticeOpponent>();
             var motor = sukuna.GetComponent<PlayerMotor>();
             ai.enabled = true;
@@ -274,6 +280,19 @@ namespace JujutsuDuel.Diagnostics
             Check("Sukuna leaves the roof and chases a fighter outside the Shrine",
                 sukuna.transform.position.z - start.z > 16f && sukuna.transform.position.y < start.y);
             Check("Sukuna uses a dash while pursuing", dashed);
+
+            shrine.StopDuelCast();
+            ai.enabled = false;
+            Place(sukuna, Vector3.zero);
+            sukuna.transform.rotation = Quaternion.Euler(0f, 65f, 0f);
+            Check("Ground Shrine starts while Sukuna faces away from world forward", shrine.TryExpand());
+            yield return new WaitForSeconds(shrine.CastSeconds + .12f);
+            Vector3 towardCaster = Vector3.ProjectOnPlane(sukuna.transform.position - shrine.ShrinePosition,
+                Vector3.up).normalized;
+            Vector3 groundEntrance = Quaternion.Euler(0f, shrine.ShrineYaw, 0f) * Vector3.back;
+            Check("Ground Shrine entrance faces Sukuna", shrine.IsActive
+                && Vector3.Dot(groundEntrance, towardCaster) > .99f
+                && Vector3.Dot(towardCaster, sukuna.transform.forward) > .95f);
         }
 
         private IEnumerator CheckSummonAtBarrier()
